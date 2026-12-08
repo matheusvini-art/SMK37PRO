@@ -146,6 +146,14 @@ jobs:
           grep -q 'loadBuiltinPadKit' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
           grep -q 'versionName = "1.9.1"' "$PROJECT_DIR/app/build.gradle.kts"
           grep -q '58 ANIMAÇÕES FÍSICAS' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/RgbControlScreen.kt"
+          base64 --decode .smk37-update-v17/patch.b64 > "$RUNNER_TEMP/smk37-update-v17.patch.gz"
+          gzip --test "$RUNNER_TEMP/smk37-update-v17.patch.gz"
+          gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v17.patch.gz" > "$RUNNER_TEMP/smk37-update-v17.patch"
+          (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v17.patch")
+          grep -q 'versionName = "1.9.2"' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'setLayerVolume' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
+          grep -q 'faderCcMapFlow' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/PresetDataStore.kt"
+          grep -q 'MIXER DOS 4 FADERS' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/components/FaderLayerMixerSection.kt"
           mkdir -p "$PROJECT_DIR/app/src/main/res/raw"
           python3 - "$PROJECT_DIR/app/src/main/res/raw/smk37_startup.wav" <<'PY'
           import math
