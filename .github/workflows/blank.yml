@@ -70,6 +70,15 @@ jobs:
           gzip --test "$RUNNER_TEMP/smk37-update-v12.patch.gz"
           gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v12.patch.gz" > "$RUNNER_TEMP/smk37-update-v12.patch"
           (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v12.patch")
+          base64 --decode .smk37-update-v13/patch.b64 > "$RUNNER_TEMP/smk37-update-v13.patch.gz"
+          echo "97c04e7c6a1c05614d5e93fb471a055f97e141b83c6d5131fc0765f83b4ad580  $RUNNER_TEMP/smk37-update-v13.patch.gz" | sha256sum --check
+          gzip --test "$RUNNER_TEMP/smk37-update-v13.patch.gz"
+          gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v13.patch.gz" > "$RUNNER_TEMP/smk37-update-v13.patch"
+          (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v13.patch")
+          grep -q 'versionName = "1.9.0"' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'id = "booms_transitions"' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/DrumKitCatalog.kt"
+          grep -q 'synthesizeAmbientPad' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
+          grep -q 'releaseFrames' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
           grep -q 'versionName = "1.8.0"' "$PROJECT_DIR/app/build.gradle.kts"
           grep -q 'id = "worship_atmos"' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/DrumKitCatalog.kt"
           grep -q 'id = "stage_drums"' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/DrumKitCatalog.kt"
