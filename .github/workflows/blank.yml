@@ -108,7 +108,7 @@ jobs:
               ),
               (
                   "releaseGain = std::clamp(static_cast<float>(voice.releaseFrames) / (mSampleRate * 0.42f), 0.0f, 1.0f);",
-                  "const float releasePosition = std::clamp(static_cast<float>(voice.releaseFrames) / (mSampleRate * 4.5f), 0.0f, 1.0f);\\n                releaseGain *= releasePosition * releasePosition * (3.0f - 2.0f * releasePosition);"
+                  "const float releasePosition = std::clamp(static_cast<float>(voice.releaseFrames) / (mSampleRate * 4.5f), 0.0f, 1.0f);\n                releaseGain *= releasePosition * releasePosition * (3.0f - 2.0f * releasePosition);"
               )
           ]
           for before, after in replacements:
