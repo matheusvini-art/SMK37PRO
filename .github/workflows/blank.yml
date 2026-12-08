@@ -25,6 +25,20 @@ jobs:
           test -f "$PROJECT_DIR/app/build.gradle.kts"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
+      - name: Restore the bundled GeneralUser GS SoundFont
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$PROJECT_DIR/app/src/main/assets"
+          curl --fail --location --retry 3 \\
+            "https://raw.githubusercontent.com/mrbumpy409/GeneralUser-GS/684543d5e5efaef08d02be50dcda8d552478fa60/GeneralUser-GS.sf2" \\
+            -o "$PROJECT_DIR/app/src/main/assets/GeneralUser-GS.sf2"
+          echo "9575028c7a1f589f5770fccc8cff2734566af40cd26ed836944e9a5152688cfe  $PROJECT_DIR/app/src/main/assets/GeneralUser-GS.sf2" | sha256sum --check
+          curl --fail --location --retry 3 \\
+            "https://raw.githubusercontent.com/mrbumpy409/GeneralUser-GS/684543d5e5efaef08d02be50dcda8d552478fa60/documentation/LICENSE.txt" \\
+            -o "$PROJECT_DIR/app/src/main/assets/GeneralUser-GS-LICENSE.txt"
+          test -s "$PROJECT_DIR/app/src/main/assets/GeneralUser-GS-LICENSE.txt"
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
