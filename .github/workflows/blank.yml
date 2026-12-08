@@ -79,7 +79,7 @@ jobs:
           grep -q 'id = "booms_transitions"' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/DrumKitCatalog.kt"
           grep -q 'synthesizeAmbientPad' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
           grep -q 'releaseFrames' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
-          grep -q 'versionName = "1.8.0"' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'versionName = "1.9.0"' "$PROJECT_DIR/app/build.gradle.kts"
           grep -q 'id = "worship_atmos"' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/DrumKitCatalog.kt"
           grep -q 'id = "stage_drums"' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/DrumKitCatalog.kt"
           grep -q 'id = "chromatic_pad"' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/DrumKitCatalog.kt"
@@ -90,7 +90,7 @@ jobs:
           grep -q 'id = "worship"' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/DrumKitCatalog.kt"
           grep -q 'id = "trap"' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/DrumKitCatalog.kt"
           grep -q 'loadBuiltinPadKit' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
-          grep -q 'versionName = "1.8.0"' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'versionName = "1.9.0"' "$PROJECT_DIR/app/build.gradle.kts"
           grep -q '58 ANIMAÇÕES FÍSICAS' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/RgbControlScreen.kt"
           mkdir -p "$PROJECT_DIR/app/src/main/res/raw"
           python3 - "$PROJECT_DIR/app/src/main/res/raw/smk37_startup.wav" <<'PY'
