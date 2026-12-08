@@ -32,6 +32,45 @@ jobs:
           base64 --decode .smk37-update-v3/patch.b64 > "$RUNNER_TEMP/smk37-update-v3.patch.gz"
           gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v3.patch.gz" > "$RUNNER_TEMP/smk37-update-v3.patch"
           (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v3.patch")
+          base64 --decode .smk37-update-v4/patch.b64 > "$RUNNER_TEMP/smk37-update-v4.patch.gz"
+          gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v4.patch.gz" > "$RUNNER_TEMP/smk37-update-v4.patch"
+          (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v4.patch")
+          mkdir -p "$PROJECT_DIR/app/src/main/res/raw"
+          python3 - "$PROJECT_DIR/app/src/main/res/raw/smk37_startup.wav" <<'PY'
+          import math
+          import struct
+          import sys
+          import wave
+
+          sample_rate = 44100
+          duration = 0.72
+          notes = [(523.25, 0.00, 0.32), (659.25, 0.11, 0.34), (783.99, 0.22, 0.38), (1046.50, 0.34, 0.56)]
+          frames = []
+          for sample_index in range(int(sample_rate * duration)):
+              time_value = sample_index / sample_rate
+              signal = 0.0
+              for frequency, start, length in notes:
+                  local_time = time_value - start
+                  if 0 <= local_time < length:
+                      attack = min(1.0, local_time / 0.012)
+                      release = min(1.0, (length - local_time) / 0.16)
+                      envelope = max(0.0, min(attack, release))
+                      signal += 0.19 * envelope * (
+                          math.sin(2 * math.pi * frequency * local_time)
+                          + 0.18 * math.sin(2 * math.pi * frequency * 2.01 * local_time)
+                      )
+              signal = max(-0.8, min(0.8, signal))
+              pcm = int(signal * 32767)
+              frames.append(struct.pack("<hh", pcm, pcm))
+
+          with wave.open(sys.argv[1], "wb") as wav_file:
+              wav_file.setnchannels(2)
+              wav_file.setsampwidth(2)
+              wav_file.setframerate(sample_rate)
+              wav_file.writeframes(b"".join(frames))
+          PY
+          test -f "$PROJECT_DIR/app/src/main/java/com/smk37/companion/audio/StartupChime.kt"
+          test -s "$PROJECT_DIR/app/src/main/res/raw/smk37_startup.wav"
           test -f "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/StudioRecorderScreen.kt"
           test -f "$PROJECT_DIR/app/src/main/java/com/smk37/companion/recording/StudioMediaMuxer.kt"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
