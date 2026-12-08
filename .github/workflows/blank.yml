@@ -26,6 +26,9 @@ jobs:
           cat .smk37-update/patch.part*.b64 | base64 --decode > "$RUNNER_TEMP/smk37-update.patch.gz"
           gzip --decompress --stdout "$RUNNER_TEMP/smk37-update.patch.gz" > "$RUNNER_TEMP/smk37-update.patch"
           (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update.patch")
+          base64 --decode .smk37-update-v2/patch.b64 > "$RUNNER_TEMP/smk37-update-v2.patch.gz"
+          gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v2.patch.gz" > "$RUNNER_TEMP/smk37-update-v2.patch"
+          (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v2.patch")
           test -f "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/StudioRecorderScreen.kt"
           test -f "$PROJECT_DIR/app/src/main/java/com/smk37/companion/recording/StudioMediaMuxer.kt"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
