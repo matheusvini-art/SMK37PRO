@@ -174,6 +174,18 @@ jobs:
           grep -q 'setLayerOctaveShift' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/audio/NativeAudioEngine.kt"
           grep -q 'Subgrave' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/PerformanceLayerCatalog.kt"
           grep -q 'onSelectLayerProgram' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/StageScreen.kt"
+          base64 --decode .smk37-update-v20/patch.b64 > "$RUNNER_TEMP/smk37-update-v20.patch.gz"
+          echo "1575862f8724a4a27c46b213e8090916f65ebff46f8f326e03881f409068688d  .smk37-update-v20/patch.b64" | sha256sum --check
+          echo "ae91b5f953d6406db2545f0e62c0bb85f0db2c75254b2e592d63d814d3b4eb58  $RUNNER_TEMP/smk37-update-v20.patch.gz" | sha256sum --check
+          gzip --test "$RUNNER_TEMP/smk37-update-v20.patch.gz"
+          gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v20.patch.gz" > "$RUNNER_TEMP/smk37-update-v20.patch"
+          echo "4fb563df0e2f3addc0781ab2b6a83e17926e200dc7e87eda343d66d4dba32965  $RUNNER_TEMP/smk37-update-v20.patch" | sha256sum --check
+          (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v20.patch")
+          grep -q 'versionName = "1.9.5"' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'ChannelAftertouch' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/midi/MidiController.kt"
+          grep -q 'PitchBend' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/midi/MidiController.kt"
+          grep -q 'globalMidiMapFlow' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/PresetDataStore.kt"
+          grep -q 'saveGlobalMidiMap' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
           mkdir -p "$PROJECT_DIR/app/src/main/res/raw"
           python3 - "$PROJECT_DIR/app/src/main/res/raw/smk37_startup.wav" <<'PY'
           import math
