@@ -43,8 +43,13 @@ jobs:
           gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v7.patch.gz" > "$RUNNER_TEMP/smk37-update-v7.patch"
           echo "9b7876345b349b31fa558e32a0e98fff362eda3d408cd5529ca6fbed56acb053  $RUNNER_TEMP/smk37-update-v7.patch" | sha256sum --check
           (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v7.patch")
-          grep -q 'versionName = "1.5.0"' "$PROJECT_DIR/app/build.gradle.kts"
-          grep -q '40 ANIMAÇÕES FÍSICAS' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/RgbControlScreen.kt"
+          base64 --decode .smk37-update-v8/patch.b64 > "$RUNNER_TEMP/smk37-update-v8.patch.gz"
+          echo "74ab505401ab0fba6f7ecd467d133f2f155e9a2e462147811583f9cec9db9150  $RUNNER_TEMP/smk37-update-v8.patch.gz" | sha256sum --check
+          gzip --test "$RUNNER_TEMP/smk37-update-v8.patch.gz"
+          gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v8.patch.gz" > "$RUNNER_TEMP/smk37-update-v8.patch"
+          (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v8.patch")
+          grep -q 'versionName = "1.5.1"' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q '49 ANIMAÇÕES FÍSICAS' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/RgbControlScreen.kt"
           mkdir -p "$PROJECT_DIR/app/src/main/res/raw"
           python3 - "$PROJECT_DIR/app/src/main/res/raw/smk37_startup.wav" <<'PY'
           import math
