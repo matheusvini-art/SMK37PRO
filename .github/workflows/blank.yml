@@ -26,39 +26,6 @@ jobs:
           cat .smk37-update/patch.part*.b64 | base64 --decode > "$RUNNER_TEMP/smk37-update.patch.gz"
           gzip --decompress --stdout "$RUNNER_TEMP/smk37-update.patch.gz" > "$RUNNER_TEMP/smk37-update.patch"
           (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update.patch")
-          python3 - "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp" <<'PY'
-          from pathlib import Path
-          import sys
-
-          source_path = Path(sys.argv[1])
-          source = source_path.read_text(encoding="utf-8")
-
-          duplicate_block = (
-              "    mTsf = loaded;\n"
-              "    mCurrentPresetIndex = 0;\n"
-              "    const int presetCount = tsf_get_presetcount(mTsf);\n"
-              "    if (presetCount > 0) {\n"
-              "        for (int channel = 0; channel < 16; ++channel) {\n"
-              "            tsf_channel_set_presetindex(mTsf, channel, 0);\n"
-              "        }\n"
-              "    }\n"
-              '    LOGI("SoundFont loaded (%d presets) from %s", presetCount, path.c_str());\n'
-          )
-          corrected_block = (
-              "    mTsf = loaded;\n"
-              "    mCurrentPresetIndex = 0;\n"
-              '    LOGI("SoundFont loaded (%d presets) from %s", presetCount, path.c_str());\n'
-          )
-
-          occurrences = source.count(duplicate_block)
-          if occurrences != 1:
-              raise SystemExit(
-                  f"Esperava encontrar exatamente um bloco duplicado em AudioEngine.cpp; encontrei {occurrences}."
-              )
-
-          source_path.write_text(source.replace(duplicate_block, corrected_block, 1), encoding="utf-8")
-          print("AudioEngine.cpp corrigido: removida a segunda declaração de presetCount e a inicialização duplicada.")
-          PY
           test -f "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/StudioRecorderScreen.kt"
           test -f "$PROJECT_DIR/app/src/main/java/com/smk37/companion/recording/StudioMediaMuxer.kt"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
