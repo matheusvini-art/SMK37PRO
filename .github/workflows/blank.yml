@@ -35,9 +35,14 @@ jobs:
           base64 --decode .smk37-update-v4/patch.b64 > "$RUNNER_TEMP/smk37-update-v4.patch.gz"
           gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v4.patch.gz" > "$RUNNER_TEMP/smk37-update-v4.patch"
           (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v4.patch")
-          base64 --decode .smk37-update-v5/patch.b64 > "$RUNNER_TEMP/smk37-update-v5.patch.gz"
-          gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v5.patch.gz" > "$RUNNER_TEMP/smk37-update-v5.patch"
-          (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v5.patch")
+          cat .smk37-update-v7/part*.b64 > "$RUNNER_TEMP/smk37-update-v7.patch.b64"
+          echo "2ab48393c99fb427174b4309e77625820f9254d131a0eeecd88cd2dc39957819  $RUNNER_TEMP/smk37-update-v7.patch.b64" | sha256sum --check
+          base64 --decode "$RUNNER_TEMP/smk37-update-v7.patch.b64" > "$RUNNER_TEMP/smk37-update-v7.patch.gz"
+          echo "8a73a5efad7a9ca646067d7523bb1e3432b7793d65f96138ca1570741f50df81  $RUNNER_TEMP/smk37-update-v7.patch.gz" | sha256sum --check
+          gzip --test "$RUNNER_TEMP/smk37-update-v7.patch.gz"
+          gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v7.patch.gz" > "$RUNNER_TEMP/smk37-update-v7.patch"
+          echo "9b7876345b349b31fa558e32a0e98fff362eda3d408cd5529ca6fbed56acb053  $RUNNER_TEMP/smk37-update-v7.patch" | sha256sum --check
+          (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v7.patch")
           grep -q 'versionName = "1.5.0"' "$PROJECT_DIR/app/build.gradle.kts"
           grep -q '40 ANIMAÇÕES FÍSICAS' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/RgbControlScreen.kt"
           mkdir -p "$PROJECT_DIR/app/src/main/res/raw"
