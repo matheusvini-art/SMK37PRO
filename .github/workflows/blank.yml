@@ -81,12 +81,21 @@ jobs:
           gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v14.patch.gz" > "$RUNNER_TEMP/smk37-update-v14.patch"
           echo "fc32bcc682b27894928556404bec80548c0a91a1f49e0b8910b89c6774760536  $RUNNER_TEMP/smk37-update-v14.patch" | sha256sum --check
           (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v14.patch")
+          base64 --decode .smk37-update-v15/patch.b64 > "$RUNNER_TEMP/smk37-update-v15.patch.gz"
+          echo "9b11ee57cbbfbcb1b654ecc4a67294093cfca31454f282e8784c40faec8b804c  $RUNNER_TEMP/smk37-update-v15.patch.gz" | sha256sum --check
+          gzip --test "$RUNNER_TEMP/smk37-update-v15.patch.gz"
+          gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v15.patch.gz" > "$RUNNER_TEMP/smk37-update-v15.patch"
+          echo "2262115d5b3456ef4395f8bb739fb6113346c065bd52e0e89a8a30f17d98a101  $RUNNER_TEMP/smk37-update-v15.patch" | sha256sum --check
+          (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v15.patch")
+          grep -q 'versionName = "1.9.1"' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'const double breathe = 0.84' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
+          grep -q 'const double airL' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp")
           grep -q "Eight-second, phase-coherent stereo loop" "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
-          grep -q 'versionName = "1.9.0"' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'versionName = "1.9.1"' "$PROJECT_DIR/app/build.gradle.kts"
           grep -q 'id = "booms_transitions"' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/DrumKitCatalog.kt"
           grep -q 'synthesizeAmbientPad' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
           grep -q 'releaseFrames' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
-          grep -q 'versionName = "1.9.0"' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'versionName = "1.9.1"' "$PROJECT_DIR/app/build.gradle.kts"
           grep -q 'id = "worship_atmos"' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/DrumKitCatalog.kt"
           grep -q 'id = "stage_drums"' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/DrumKitCatalog.kt"
           grep -q 'id = "chromatic_pad"' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/DrumKitCatalog.kt"
@@ -97,7 +106,7 @@ jobs:
           grep -q 'id = "worship"' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/DrumKitCatalog.kt"
           grep -q 'id = "trap"' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/DrumKitCatalog.kt"
           grep -q 'loadBuiltinPadKit' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
-          grep -q 'versionName = "1.9.0"' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'versionName = "1.9.1"' "$PROJECT_DIR/app/build.gradle.kts"
           grep -q '58 ANIMAÇÕES FÍSICAS' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/RgbControlScreen.kt"
           mkdir -p "$PROJECT_DIR/app/src/main/res/raw"
           python3 - "$PROJECT_DIR/app/src/main/res/raw/smk37_startup.wav" <<'PY'
