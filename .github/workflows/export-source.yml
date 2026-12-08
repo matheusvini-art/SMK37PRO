@@ -1,0 +1,19 @@
+name: Export SMK37 source for inspection
+
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+jobs:
+  export-source:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Export source archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: SMK37-Companion-Source-ZIP
+          path: SMK37-Companion.zip
+          if-no-files-found: error
