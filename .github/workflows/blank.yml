@@ -54,7 +54,16 @@ jobs:
           gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v9.patch.gz" > "$RUNNER_TEMP/smk37-update-v9.patch"
           echo "979c528897350c2618e4ea8459ac8d7ecbb83cb013d11d12f8bf004a0cbd6766  $RUNNER_TEMP/smk37-update-v9.patch" | sha256sum --check
           (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v9.patch")
-          grep -q 'versionName = "1.5.2"' "$PROJECT_DIR/app/build.gradle.kts"
+          base64 --decode .smk37-update-v10/patch.b64 > "$RUNNER_TEMP/smk37-update-v10.patch.gz"
+          echo "6bd8a79598dbedb2d966140807b967f8da1c1f974c5d7a0914cb0e7c2ae116cb  $RUNNER_TEMP/smk37-update-v10.patch.gz" | sha256sum --check
+          gzip --test "$RUNNER_TEMP/smk37-update-v10.patch.gz"
+          gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v10.patch.gz" > "$RUNNER_TEMP/smk37-update-v10.patch"
+          echo "9ed8da735f0d745a0b7b70a0203265868d40e3de6a9d55ca3350d283e687183c  $RUNNER_TEMP/smk37-update-v10.patch" | sha256sum --check
+          (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v10.patch")
+          grep -q 'id = "worship"' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/DrumKitCatalog.kt"
+          grep -q 'id = "trap"' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/DrumKitCatalog.kt"
+          grep -q 'loadBuiltinPadKit' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
+          grep -q 'versionName = "1.6.0"' "$PROJECT_DIR/app/build.gradle.kts"
           grep -q '58 ANIMAÇÕES FÍSICAS' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/RgbControlScreen.kt"
           mkdir -p "$PROJECT_DIR/app/src/main/res/raw"
           python3 - "$PROJECT_DIR/app/src/main/res/raw/smk37_startup.wav" <<'PY'
