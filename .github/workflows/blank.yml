@@ -65,14 +65,23 @@ jobs:
           gzip --test "$RUNNER_TEMP/smk37-update-v11.patch.gz"
           gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v11.patch.gz" > "$RUNNER_TEMP/smk37-update-v11.patch"
           (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v11.patch")
-          grep -q 'versionName = "1.7.0"' "$PROJECT_DIR/app/build.gradle.kts"
+          base64 --decode .smk37-update-v12/patch.b64 > "$RUNNER_TEMP/smk37-update-v12.patch.gz"
+          echo "d19f267cddf46efb6491d1511b14e51ded3af3d0e59dcc90875649a16ac7a5c5  $RUNNER_TEMP/smk37-update-v12.patch.gz" | sha256sum --check
+          gzip --test "$RUNNER_TEMP/smk37-update-v12.patch.gz"
+          gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v12.patch.gz" > "$RUNNER_TEMP/smk37-update-v12.patch"
+          (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v12.patch")
+          grep -q 'versionName = "1.8.0"' "$PROJECT_DIR/app/build.gradle.kts"
           grep -q 'id = "worship_atmos"' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/DrumKitCatalog.kt"
+          grep -q 'id = "stage_drums"' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/DrumKitCatalog.kt"
+          grep -q 'id = "chromatic_pad"' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/DrumKitCatalog.kt"
+          grep -q 'kitId == 4' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
+          grep -q 'kitId > 5' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
           grep -q 'loadPadWavFromAsset' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/audio/NativeAudioEngine.kt"
           grep -q 'kitId == 3' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
           grep -q 'id = "worship"' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/DrumKitCatalog.kt"
           grep -q 'id = "trap"' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/DrumKitCatalog.kt"
           grep -q 'loadBuiltinPadKit' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
-          grep -q 'versionName = "1.7.0"' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'versionName = "1.8.0"' "$PROJECT_DIR/app/build.gradle.kts"
           grep -q '58 ANIMAÇÕES FÍSICAS' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/RgbControlScreen.kt"
           mkdir -p "$PROJECT_DIR/app/src/main/res/raw"
           python3 - "$PROJECT_DIR/app/src/main/res/raw/smk37_startup.wav" <<'PY'
