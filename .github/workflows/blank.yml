@@ -84,7 +84,7 @@ jobs:
           grep -q 'id = "stage_drums"' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/DrumKitCatalog.kt"
           grep -q 'id = "chromatic_pad"' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/DrumKitCatalog.kt"
           grep -q 'kitId == 4' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
-          grep -q 'kitId > 5' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
+          grep -q 'kitId > 6' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
           grep -q 'loadPadWavFromAsset' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/audio/NativeAudioEngine.kt"
           grep -q 'kitId == 3' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
           grep -q 'id = "worship"' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/DrumKitCatalog.kt"
