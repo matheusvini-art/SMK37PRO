@@ -90,7 +90,38 @@ jobs:
           base64 --decode .smk37-update-v16/patch.b64 > "$RUNNER_TEMP/smk37-update-v16.patch.gz"
           gzip --test "$RUNNER_TEMP/smk37-update-v16.patch.gz"
           gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v16.patch.gz" > "$RUNNER_TEMP/smk37-update-v16.patch"
-          (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v16.patch")
+          if ! (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v16.patch"); then
+            python3 - "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp" <<'PY'
+          import pathlib
+          import sys
+
+          path = pathlib.Path(sys.argv[1])
+          source = path.read_text()
+          replacements = [
+              (
+                  "if (voice.held) voice.frameCursor = 0;",
+                  "if (voice.held || voice.releaseFrames > 0) voice.frameCursor = 0;"
+              ),
+              (
+                  "float releaseGain = 1.0f;\n            if (!voice.held && voice.releaseFrames > 0) {",
+                  "float releaseGain = 1.0f;\n            if (voice.attackFrames > 0) {\n                const int totalAttack = std::max(1, static_cast<int>(mSampleRate * 0.025));\n                const float attackPosition = 1.0f - static_cast<float>(voice.attackFrames) / totalAttack;\n                releaseGain *= std::clamp(attackPosition, 0.0f, 1.0f);\n                --voice.attackFrames;\n            }\n            if (!voice.held && voice.releaseFrames > 0) {"
+              ),
+              (
+                  "releaseGain = releasePosition * releasePosition * (3.0f - 2.0f * releasePosition);",
+                  "releaseGain *= releasePosition * releasePosition * (3.0f - 2.0f * releasePosition);"
+              )
+          ]
+          for before, after in replacements:
+              count = source.count(before)
+              if count != 1:
+                  raise SystemExit(f"Expected exactly one occurrence of patch target, found {count}: {before[:90]}")
+              source = source.replace(before, after, 1)
+          path.write_text(source)
+          PY
+          fi
+          rm -f "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp.rej" "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp.orig"
+          grep -q 'voice.held || voice.releaseFrames > 0' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
+          grep -q 'voice.attackFrames > 0' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
           grep -q 'attackFrames' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.h"
           grep -q 'ambientKit && v.active' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
           grep -q 'voice.held || voice.releaseFrames > 0' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
