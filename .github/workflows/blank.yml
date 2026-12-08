@@ -87,6 +87,13 @@ jobs:
           gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v15.patch.gz" > "$RUNNER_TEMP/smk37-update-v15.patch"
           echo "2262115d5b3456ef4395f8bb739fb6113346c065bd52e0e89a8a30f17d98a101  $RUNNER_TEMP/smk37-update-v15.patch" | sha256sum --check
           (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v15.patch")
+          base64 --decode .smk37-update-v16/patch.b64 > "$RUNNER_TEMP/smk37-update-v16.patch.gz"
+          gzip --test "$RUNNER_TEMP/smk37-update-v16.patch.gz"
+          gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v16.patch.gz" > "$RUNNER_TEMP/smk37-update-v16.patch"
+          (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v16.patch")
+          grep -q 'attackFrames' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.h"
+          grep -q 'ambientKit && v.active' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
+          grep -q 'voice.held || voice.releaseFrames > 0' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
           grep -q 'versionName = "1.9.1"' "$PROJECT_DIR/app/build.gradle.kts"
           grep -q 'const double breathe = 0.84' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
           grep -q 'const double airL' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
