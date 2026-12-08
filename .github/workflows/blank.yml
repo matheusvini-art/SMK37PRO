@@ -198,6 +198,17 @@ jobs:
           grep -q 'controlMidiMappingsFlow' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/PresetDataStore.kt"
           grep -q 'saveControlMidiMappings' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/PresetDataStore.kt"
           grep -q 'val layerIndex = state.faderCcNumbers.indexOf(ccNumber)' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
+          base64 --decode .smk37-update-v22/patch.b64 > "$RUNNER_TEMP/smk37-update-v22.patch.gz"
+          echo "e7c2c2ff27c01d5ef0f7611e22b6f67ab3c5f99234677e32b2d862f460795b84  $RUNNER_TEMP/smk37-update-v22.patch.gz" | sha256sum --check
+          gzip --test "$RUNNER_TEMP/smk37-update-v22.patch.gz"
+          gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v22.patch.gz" > "$RUNNER_TEMP/smk37-update-v22.patch"
+          echo "6def284610c77f76d952515045a932ebce9844d0e8459af6d238b45b9561004c  $RUNNER_TEMP/smk37-update-v22.patch" | sha256sum --check
+          (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v22.patch")
+          grep -q 'versionName = "1.9.7"' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'List(8) { index -> normalizeGlobalBinding' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/PresetDataStore.kt"
+          grep -q 'if (index !in 0..7) return' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
+          grep -q 'lastMidiInputMessage' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
+          grep -q 'GlobalKnobInfo("K8"' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/components/GlobalKnobControlSection.kt"
           mkdir -p "$PROJECT_DIR/app/src/main/res/raw"
           python3 - "$PROJECT_DIR/app/src/main/res/raw/smk37_startup.wav" <<'PY'
           import math
