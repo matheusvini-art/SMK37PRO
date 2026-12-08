@@ -39,3 +39,10 @@ Edite `app/src/main/java/com/smk37/companion/midi/Smk37RgbProtocol.kt` para refi
 
 ### Contributing RGB Protocol Updates
 Update `app/src/main/java/com/smk37/companion/midi/Smk37RgbProtocol.kt` with verified SMK-37 Pro firmware SysEx/MIDI bytes and open a Pull Request.
+
+
+### PAD Ambiental (v1.9.2)
+- Timbre estéreo em camadas com suboitava, terça, quinta e brilho harmônico suave.
+- Modulação lenta de volume e panorama para uma ambiência em evolução.
+- Sustentação em loop contínuo enquanto a nota permanece pressionada e release suave de 4,5 segundos.
+- Vozes simultâneas para tocar notas e acordes em conjunto.
