@@ -60,6 +60,15 @@ jobs:
           gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v10.patch.gz" > "$RUNNER_TEMP/smk37-update-v10.patch"
           echo "9ed8da735f0d745a0b7b70a0203265868d40e3de6a9d55ca3350d283e687183c  $RUNNER_TEMP/smk37-update-v10.patch" | sha256sum --check
           (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v10.patch")
+          base64 --decode .smk37-update-v11/patch.b64 > "$RUNNER_TEMP/smk37-update-v11.patch.gz"
+          echo "e7e9f61f38a13d71cd7249184b890e71a7e871e8c0c7feabf31147dd35c92ed7  $RUNNER_TEMP/smk37-update-v11.patch.gz" | sha256sum --check
+          gzip --test "$RUNNER_TEMP/smk37-update-v11.patch.gz"
+          gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v11.patch.gz" > "$RUNNER_TEMP/smk37-update-v11.patch"
+          (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v11.patch")
+          grep -q 'versionName = "1.7.0"' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'id = "worship_atmos"' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/DrumKitCatalog.kt"
+          grep -q 'loadPadWavFromAsset' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/audio/NativeAudioEngine.kt"
+          grep -q 'kitId == 3' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
           grep -q 'id = "worship"' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/DrumKitCatalog.kt"
           grep -q 'id = "trap"' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/DrumKitCatalog.kt"
           grep -q 'loadBuiltinPadKit' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
@@ -149,6 +158,30 @@ jobs:
           </vector>
           EOF
           cp "$ICON_DIR/ic_launcher.xml" "$ICON_DIR/ic_launcher_round.xml"
+
+
+      - name: Prepare extended Worship Atmos FX audio
+        shell: bash
+        run: |
+          set -euo pipefail
+          AUDIO_DIR="$PROJECT_DIR/app/src/main/assets/drumkits"
+          mkdir -p "$AUDIO_DIR"
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg
+          curl --fail --location --retry 3 -o "$RUNNER_TEMP/Golden_eagle.ogg" "https://upload.wikimedia.org/wikipedia/commons/4/46/Golden_eagle.ogg"
+          ffmpeg -hide_banner -loglevel error -y -i "$RUNNER_TEMP/Golden_eagle.ogg" -ac 1 -ar 48000 -af "highpass=f=160,lowpass=f=8000,volume=0.88" -c:a pcm_s16le "$AUDIO_DIR/eagle_call.wav"
+          ffmpeg -hide_banner -loglevel error -y -i "$RUNNER_TEMP/Golden_eagle.ogg" -ac 1 -ar 48000 -af "aecho=0.8:0.82:70|145|260|420|680:0.46|0.34|0.24|0.16|0.10,apad=pad_dur=1.7,afade=t=out:st=4.9:d=1.0,lowpass=f=7800,volume=0.78" -c:a pcm_s16le "$AUDIO_DIR/eagle_call_reverb.wav"
+          cat > "$AUDIO_DIR/SOURCES.txt" <<'EOF'
+          Eagle recording: "Golden eagle.ogg" — call of the Golden Eagle (Aquila chrysaetos).
+          Author: Bubulcus. Source: https://commons.wikimedia.org/wiki/File:Golden_eagle.ogg
+          License: Creative Commons Attribution 3.0 Unported (CC BY 3.0):
+          https://creativecommons.org/licenses/by/3.0/
+          Changes: converted to 48 kHz mono WAV; the second copy also has echo/reverb processing and a longer tail.
+          EOF
+          test -s "$AUDIO_DIR/eagle_call.wav"
+          test -s "$AUDIO_DIR/eagle_call_reverb.wav"
+          test -s "$AUDIO_DIR/SOURCES.txt"
+          ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 "$AUDIO_DIR/eagle_call_reverb.wav"
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
