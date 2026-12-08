@@ -161,6 +161,19 @@ jobs:
           grep -q 'KNOBS DE CONTROLE GLOBAL' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/components/GlobalKnobControlSection.kt"
           grep -q 'nativeSetAmbientEnabled' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/audio/NativeAudioEngine.kt"
           grep -q 'saveGlobalCcMap' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/PresetDataStore.kt"
+          cat .smk37-update-v19/part*.b64 > "$RUNNER_TEMP/smk37-update-v19.patch.b64"
+          echo "2363f6549420fde9accd95250e003190b85f5bcc2665d58fcaea1413cd71b45f  $RUNNER_TEMP/smk37-update-v19.patch.b64" | sha256sum --check
+          base64 --decode "$RUNNER_TEMP/smk37-update-v19.patch.b64" > "$RUNNER_TEMP/smk37-update-v19.patch.gz"
+          echo "4754477e3a7650b2c639f43399aebbd239a9fcdd5e0d2bf64fc1b9bd64ffb631  $RUNNER_TEMP/smk37-update-v19.patch.gz" | sha256sum --check
+          gzip --test "$RUNNER_TEMP/smk37-update-v19.patch.gz"
+          gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v19.patch.gz" > "$RUNNER_TEMP/smk37-update-v19.patch"
+          echo "7dcf119743fbe8f3e3a787477a68ba08282b7a5fb74b4cd558dc90efcc0ca2e6  $RUNNER_TEMP/smk37-update-v19.patch" | sha256sum --check
+          (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v19.patch")
+          grep -q 'versionName = "1.9.4"' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'setLayerProgram' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
+          grep -q 'setLayerOctaveShift' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/audio/NativeAudioEngine.kt"
+          grep -q 'Subgrave' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/PerformanceLayerCatalog.kt"
+          grep -q 'onSelectLayerProgram' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/StageScreen.kt"
           mkdir -p "$PROJECT_DIR/app/src/main/res/raw"
           python3 - "$PROJECT_DIR/app/src/main/res/raw/smk37_startup.wav" <<'PY'
           import math
