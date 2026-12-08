@@ -107,8 +107,8 @@ jobs:
                   "float releaseGain = 1.0f;\n            if (voice.attackFrames > 0) {\n                const int totalAttack = std::max(1, static_cast<int>(mSampleRate * 0.025));\n                const float attackPosition = 1.0f - static_cast<float>(voice.attackFrames) / totalAttack;\n                releaseGain *= std::clamp(attackPosition, 0.0f, 1.0f);\n                --voice.attackFrames;\n            }\n            if (!voice.held && voice.releaseFrames > 0) {"
               ),
               (
-                  "releaseGain = releasePosition * releasePosition * (3.0f - 2.0f * releasePosition);",
-                  "releaseGain *= releasePosition * releasePosition * (3.0f - 2.0f * releasePosition);"
+                  "releaseGain = std::clamp(static_cast<float>(voice.releaseFrames) / (mSampleRate * 0.42f), 0.0f, 1.0f);",
+                  "const float releasePosition = std::clamp(static_cast<float>(voice.releaseFrames) / (mSampleRate * 4.5f), 0.0f, 1.0f);\\n                releaseGain *= releasePosition * releasePosition * (3.0f - 2.0f * releasePosition);"
               )
           ]
           for before, after in replacements:
