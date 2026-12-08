@@ -186,6 +186,18 @@ jobs:
           grep -q 'PitchBend' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/midi/MidiController.kt"
           grep -q 'globalMidiMapFlow' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/PresetDataStore.kt"
           grep -q 'saveGlobalMidiMap' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
+          cat .smk37-update-v21/part*.b64 > "$RUNNER_TEMP/smk37-update-v21.patch.b64"
+          echo "b2b2937f4655bdf284fab3bfd0d888e3a5edbbfdb11a7cb185529cc403cef1e8  $RUNNER_TEMP/smk37-update-v21.patch.b64" | sha256sum --check
+          base64 --decode "$RUNNER_TEMP/smk37-update-v21.patch.b64" > "$RUNNER_TEMP/smk37-update-v21.patch.gz"
+          echo "70b6f3d1218529535386053001dababaaf8ae16065dae8b2b61895fc578acff1  $RUNNER_TEMP/smk37-update-v21.patch.gz" | sha256sum --check
+          gzip --test "$RUNNER_TEMP/smk37-update-v21.patch.gz"
+          gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v21.patch.gz" > "$RUNNER_TEMP/smk37-update-v21.patch"
+          echo "2dee6f262de9d40fdd77c992cf8775c7ca73ebf84f372d89772bc9425ee76a7c  $RUNNER_TEMP/smk37-update-v21.patch" | sha256sum --check
+          (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v21.patch")
+          grep -q 'versionName = "1.9.6"' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'controlMidiMappingsFlow' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/PresetDataStore.kt"
+          grep -q 'saveControlMidiMappings' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/PresetDataStore.kt"
+          grep -q 'val layerIndex = state.faderCcNumbers.indexOf(ccNumber)' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
           mkdir -p "$PROJECT_DIR/app/src/main/res/raw"
           python3 - "$PROJECT_DIR/app/src/main/res/raw/smk37_startup.wav" <<'PY'
           import math
