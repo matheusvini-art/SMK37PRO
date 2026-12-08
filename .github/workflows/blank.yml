@@ -75,6 +75,13 @@ jobs:
           gzip --test "$RUNNER_TEMP/smk37-update-v13.patch.gz"
           gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v13.patch.gz" > "$RUNNER_TEMP/smk37-update-v13.patch"
           (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v13.patch")
+          base64 --decode .smk37-update-v14/patch.b64 > "$RUNNER_TEMP/smk37-update-v14.patch.gz"
+          echo "ae011d659606a8a31f1f2196078ed73da8470dc2aa8bb4ca7d7b5ab2c82f2a77  $RUNNER_TEMP/smk37-update-v14.patch.gz" | sha256sum --check
+          gzip --test "$RUNNER_TEMP/smk37-update-v14.patch.gz"
+          gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v14.patch.gz" > "$RUNNER_TEMP/smk37-update-v14.patch"
+          echo "fc32bcc682b27894928556404bec80548c0a91a1f49e0b8910b89c6774760536  $RUNNER_TEMP/smk37-update-v14.patch" | sha256sum --check
+          (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v14.patch")
+          grep -q "Eight-second, phase-coherent stereo loop" "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
           grep -q 'versionName = "1.9.0"' "$PROJECT_DIR/app/build.gradle.kts"
           grep -q 'id = "booms_transitions"' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/DrumKitCatalog.kt"
           grep -q 'synthesizeAmbientPad' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
