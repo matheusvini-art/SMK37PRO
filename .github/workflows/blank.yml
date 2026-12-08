@@ -63,7 +63,10 @@ jobs:
         run: |
           set -euo pipefail
           cd "$PROJECT_DIR"
-          gradle --no-daemon assembleDebug --stacktrace
+          if ! gradle --no-daemon assembleDebug --stacktrace > "$RUNNER_TEMP/gradle-build.log" 2>&1; then
+            cat "$RUNNER_TEMP/gradle-build.log"
+            exit 1
+          fi
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
@@ -71,6 +74,18 @@ jobs:
           name: SMK37-Companion-Debug-APK
           path: ${{ runner.temp }}/smk37-source/SMK37-Companion/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
+      - name: Upload build diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: SMK37-Build-Diagnostics
+          path: |
+            ${{ runner.temp }}/gradle-build.log
+            ${{ runner.temp }}/smk37-source/SMK37-Companion/app/.cxx/**
+            ${{ runner.temp }}/smk37-source/SMK37-Companion/app/build/intermediates/cxx/**
+          include-hidden-files: true
+          if-no-files-found: warn
 
       - name: Upload extracted source snapshot
         if: always()
