@@ -90,7 +90,7 @@ jobs:
           grep -q 'versionName = "1.9.1"' "$PROJECT_DIR/app/build.gradle.kts"
           grep -q 'const double breathe = 0.84' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
           grep -q 'const double airL' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
-          grep -q "Eight-second, phase-coherent stereo loop" "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
+          grep -q "Evolving worship pad" "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
           grep -q 'versionName = "1.9.1"' "$PROJECT_DIR/app/build.gradle.kts"
           grep -q 'id = "booms_transitions"' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/DrumKitCatalog.kt"
           grep -q 'synthesizeAmbientPad' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
