@@ -230,6 +230,14 @@ jobs:
           grep -q 'versionName = "2.0.0"' "$PROJECT_DIR/app/build.gradle.kts"
           grep -q 'PERFORMANCE MIXER' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/StageScreen.kt"
           grep -q 'PAD MATRIX' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/StageScreen.kt"
+          base64 --decode .smk37-update-v26/patch.b64 > "$RUNNER_TEMP/smk37-update-v26.patch.gz"
+          echo "131bf820f2c350c93dde11ac8fdff91fdccd69143b52dc00f114a6c6ba2c7ab2  $RUNNER_TEMP/smk37-update-v26.patch.gz" | sha256sum --check
+          gzip --test "$RUNNER_TEMP/smk37-update-v26.patch.gz"
+          gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v26.patch.gz" > "$RUNNER_TEMP/smk37-update-v26.patch"
+          (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v26.patch")
+          grep -q 'versionName = "2.1.0"' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'MIXER DE PERFORMANCE' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/StageScreen.kt"
+          grep -q 'CONTROLES GLOBAIS' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/StageScreen.kt"
           grep -q 'usbMidiEnabledFlow' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/PresetDataStore.kt"
           grep -q 'setConnectionEnabled' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/midi/MidiController.kt"
           grep -q 'toggleUsbMidiConnection' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
