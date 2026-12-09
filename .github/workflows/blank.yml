@@ -316,6 +316,17 @@ jobs:
           grep -q 'StageQuickAccessBar' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/StageScreen.kt"
           grep -q 'fun clearGlobalControl' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
           grep -q 'fun clearFaderMapping' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
+          base64 --decode .smk37-update-v34/patch.b64 > "$RUNNER_TEMP/smk37-update-v34.patch.gz"
+          echo "ba0618d284243de329a727b835a57640a5d82f927818720015558e8d266d9cda  $RUNNER_TEMP/smk37-update-v34.patch.gz" | sha256sum --check
+          gzip --test "$RUNNER_TEMP/smk37-update-v34.patch.gz"
+          gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v34.patch.gz" > "$RUNNER_TEMP/smk37-update-v34.patch"
+          echo "8b9b22e1df5d2077f970a5e9716c53a71ee20fe947733f4d8e703b43781699e6  $RUNNER_TEMP/smk37-update-v34.patch" | sha256sum --check
+          (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v34.patch")
+          grep -q 'versionName = "2.7.0"' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'MobileStageTab' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/StageScreen.kt"
+          grep -q 'phoneLayout = maxWidth < 620.dp' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/components/TopConnectionBar.kt"
+          grep -q 'val columnCount = if (phoneGrid) 4 else 8' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/components/DrumPadGrid.kt"
+          if sed -n '/android:name=".MainActivity"/,/<\\/activity>/p' "$PROJECT_DIR/app/src/main/AndroidManifest.xml" | grep -q 'screenOrientation'; then exit 1; fi
           mkdir -p "$PROJECT_DIR/app/src/main/res/raw"
           python3 - "$PROJECT_DIR/app/src/main/res/raw/smk37_startup.wav" <<'PY'
           import math
