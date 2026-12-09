@@ -269,6 +269,19 @@ jobs:
           grep -q 'SoundFont drumkit' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
           grep -q 'drumNote = 36 + padIndex' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
           grep -q 'drumNote = 60 + padIndex' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
+          base64 --decode .smk37-update-v30/patch.b64 > "$RUNNER_TEMP/smk37-update-v30.patch.gz"
+          echo "6b7b6de58b8462a79b1ec7e8601699b2f3c2160b42c01c4827063f8dba438861  $RUNNER_TEMP/smk37-update-v30.patch.gz" | sha256sum --check
+          gzip --test "$RUNNER_TEMP/smk37-update-v30.patch.gz"
+          gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v30.patch.gz" > "$RUNNER_TEMP/smk37-update-v30.patch"
+          (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v30.patch")
+          grep -q 'versionName = "2.4.0"' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'fun selectRhythmPack' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
+          grep -q 'rhythmPackId: String' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/PresetModels.kt"
+          grep -q 'AudioEngine::setDrive' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
+          grep -q 'AudioEngine::setStereoWidth' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
+          grep -q 'rock_drive' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
+          grep -q 'funk_punch' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
+          grep -q '5 PROCESSADORES' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/components/EffectsSection.kt"
           mkdir -p "$PROJECT_DIR/app/src/main/res/raw"
           python3 - "$PROJECT_DIR/app/src/main/res/raw/smk37_startup.wav" <<'PY'
           import math
