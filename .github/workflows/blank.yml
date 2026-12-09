@@ -282,6 +282,20 @@ jobs:
           grep -q 'rock_drive' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
           grep -q 'funk_punch' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
           grep -q '5 PROCESSADORES' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/components/EffectsSection.kt"
+          base64 --decode .smk37-update-v31/patch.b64 > "$RUNNER_TEMP/smk37-update-v31.patch.gz"
+          echo "89a78acb631b1179c33c196a33bc777e33015f14b8041e17a01ff1d34dc94a1e  $RUNNER_TEMP/smk37-update-v31.patch.gz" | sha256sum --check
+          gzip --test "$RUNNER_TEMP/smk37-update-v31.patch.gz"
+          gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v31.patch.gz" > "$RUNNER_TEMP/smk37-update-v31.patch"
+          echo "4585eeeb98c450513328d53abb8e3287452c86cd4da97af721537d447adb4155d  $RUNNER_TEMP/smk37-update-v31.patch" | sha256sum --check
+          (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v31.patch")
+          grep -q 'versionName = "2.5.0"' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'id = "worship_morada"' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/DrumKitCatalog.kt"
+          grep -q 'id = "estacoes_dunamis"' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/DrumKitCatalog.kt"
+          grep -q 'fun loadPadWavPack' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
+          grep -q 'padPackSamples' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/PresetModels.kt"
+          grep -q 'ActivityResultContracts.OpenMultipleDocuments' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/MainActivity.kt"
+          grep -q '"estacoes_live" -> current.copy' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
+          grep -q 'IMPORTAR PACK WAV' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/components/DrumPadGrid.kt"
           mkdir -p "$PROJECT_DIR/app/src/main/res/raw"
           python3 - "$PROJECT_DIR/app/src/main/res/raw/smk37_startup.wav" <<'PY'
           import math
