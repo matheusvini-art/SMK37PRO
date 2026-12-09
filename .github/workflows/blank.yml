@@ -216,6 +216,13 @@ jobs:
           gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v23.patch.gz" > "$RUNNER_TEMP/smk37-update-v23.patch"
           echo "eeb8b81018db41c35677e4afbf88dfe9b2352bacdac126e3306ad764d95b0584  $RUNNER_TEMP/smk37-update-v23.patch" | sha256sum --check
           (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v23.patch")
+          base64 --decode .smk37-update-v24/patch.b64 > "$RUNNER_TEMP/smk37-update-v24.patch.gz"
+          echo "ec96202b29d5bd58460c30027d1b9d41a70e56b4cd19fd5a8b6d187181d5d099  $RUNNER_TEMP/smk37-update-v24.patch.gz" | sha256sum --check
+          gzip --test "$RUNNER_TEMP/smk37-update-v24.patch.gz"
+          gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v24.patch.gz" > "$RUNNER_TEMP/smk37-update-v24.patch"
+          (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v24.patch")
+          grep -q "Color(0xFFA78BFA)" "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/theme/Color.kt"
+          grep -q "SMK37 PRO  /  STAGE" "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/StageScreen.kt")
           grep -q 'versionName = "1.9.8"' "$PROJECT_DIR/app/build.gradle.kts"
           grep -q 'usbMidiEnabledFlow' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/PresetDataStore.kt"
           grep -q 'setConnectionEnabled' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/midi/MidiController.kt"
