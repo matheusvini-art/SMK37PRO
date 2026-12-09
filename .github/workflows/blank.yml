@@ -297,12 +297,14 @@ jobs:
           grep -q 'ActivityResultContracts.OpenMultipleDocuments' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/MainActivity.kt"
           grep -q '"estacoes_live" -> current.copy' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
           grep -q 'IMPORTAR PACK WAV' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/components/DrumPadGrid.kt"
-          base64 --decode .smk37-update-v32/patch.b64 > "$RUNNER_TEMP/smk37-update-v32.patch.gz"
-          echo "260b675c257f2cda7b865ec4b5e0adbd157b04ab999add4e7f6ee10d8f65d1b7  $RUNNER_TEMP/smk37-update-v32.patch.gz" | sha256sum --check
-          gzip --test "$RUNNER_TEMP/smk37-update-v32.patch.gz"
-          gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v32.patch.gz" > "$RUNNER_TEMP/smk37-update-v32.patch"
-          echo "9d6202e0c4a94cffaf626a5bc4ef2f40a59267338218a258eac722bd5a586597  $RUNNER_TEMP/smk37-update-v32.patch" | sha256sum --check
-          (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v32.patch")
+          cat .smk37-update-v33/part*.b64 > "$RUNNER_TEMP/smk37-update-v33.patch.b64"
+          echo "dc072732f2491b833b37a24ec03dbd7b317dac2f0b1b0f9989a4c55cae29a43a  $RUNNER_TEMP/smk37-update-v33.patch.b64" | sha256sum --check
+          base64 --decode "$RUNNER_TEMP/smk37-update-v33.patch.b64" > "$RUNNER_TEMP/smk37-update-v33.patch.gz"
+          echo "260b675c257f2cda7b865ec4b5e0adbd157b04ab999add4e7f6ee10d8f65d1b7  $RUNNER_TEMP/smk37-update-v33.patch.gz" | sha256sum --check
+          gzip --test "$RUNNER_TEMP/smk37-update-v33.patch.gz"
+          gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v33.patch.gz" > "$RUNNER_TEMP/smk37-update-v33.patch"
+          echo "9d6202e0c4a94cffaf626a5bc4ef2f40a59267338218a258eac722bd5a586597  $RUNNER_TEMP/smk37-update-v33.patch" | sha256sum --check
+          (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v33.patch")
           grep -q 'versionName = "2.6.0"' "$PROJECT_DIR/app/build.gradle.kts"
           grep -q 'playbackMode: String' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/PresetModels.kt"
           grep -q 'fun updatePadSettings' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
