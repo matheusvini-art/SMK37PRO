@@ -261,6 +261,14 @@ jobs:
           grep -q 'synth bass 1' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/components/SynthSection.kt"
           grep -q 'case 12: drumProgram = 25' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
           grep -q 'id = "urban_808"' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/DrumKitCatalog.kt"
+          base64 --decode .smk37-update-v29/patch.b64 > "$RUNNER_TEMP/smk37-update-v29.patch.gz"
+          echo "5e8a3702101ec9cc5ad71fb4001b6e9b01fcd75691c9b8d7f409b42f535a3a10  $RUNNER_TEMP/smk37-update-v29.patch.gz" | sha256sum --check
+          gzip --test "$RUNNER_TEMP/smk37-update-v29.patch.gz"
+          gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v29.patch.gz" > "$RUNNER_TEMP/smk37-update-v29.patch"
+          (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v29.patch")
+          grep -q 'SoundFont drumkit' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
+          grep -q 'drumNote = 36 + padIndex' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
+          grep -q 'drumNote = 60 + padIndex' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
           mkdir -p "$PROJECT_DIR/app/src/main/res/raw"
           python3 - "$PROJECT_DIR/app/src/main/res/raw/smk37_startup.wav" <<'PY'
           import math
