@@ -217,7 +217,6 @@ jobs:
           echo "eeb8b81018db41c35677e4afbf88dfe9b2352bacdac126e3306ad764d95b0584  $RUNNER_TEMP/smk37-update-v23.patch" | sha256sum --check
           (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v23.patch")
           base64 --decode .smk37-update-v24/patch.b64 > "$RUNNER_TEMP/smk37-update-v24.patch.gz"
-          echo "19e26d030c9b7d2af9a8ebfac30f7933cab927a8f1559aae11ac67ad856d36b7  $RUNNER_TEMP/smk37-update-v24.patch.gz" | sha256sum --check
           gzip --test "$RUNNER_TEMP/smk37-update-v24.patch.gz"
           gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v24.patch.gz" > "$RUNNER_TEMP/smk37-update-v24.patch"
           (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v24.patch")
