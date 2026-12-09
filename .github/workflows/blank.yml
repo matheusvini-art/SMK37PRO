@@ -251,6 +251,16 @@ jobs:
           grep -q 'versionName = "2.2.0"' "$PROJECT_DIR/app/build.gradle.kts"
           grep -q 'PACKS DE RITMOS' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/components/SynthSection.kt"
           grep -q 'RhythmSoundPack("World / Afro"' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/components/SynthSection.kt"
+          base64 --decode .smk37-update-v28/patch.b64 > "$RUNNER_TEMP/smk37-update-v28.patch.gz"
+          echo "f89c348bd80b223d1d17f1b880f8c1cd42b41f34a43d5878091e687ca6033916  $RUNNER_TEMP/smk37-update-v28.patch.gz" | sha256sum --check
+          gzip --test "$RUNNER_TEMP/smk37-update-v28.patch.gz"
+          gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v28.patch.gz" > "$RUNNER_TEMP/smk37-update-v28.patch"
+          (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v28.patch")
+          grep -q 'versionName = "2.3.0"' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'drumKitId: String' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/components/SynthSection.kt"
+          grep -q 'synth bass 1' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/components/SynthSection.kt"
+          grep -q 'case 12: drumProgram = 25' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
+          grep -q 'id = "urban_808"' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/DrumKitCatalog.kt"
           mkdir -p "$PROJECT_DIR/app/src/main/res/raw"
           python3 - "$PROJECT_DIR/app/src/main/res/raw/smk37_startup.wav" <<'PY'
           import math
@@ -359,6 +369,105 @@ jobs:
           test -s "$AUDIO_DIR/eagle_call_reverb.wav"
           test -s "$AUDIO_DIR/SOURCES.txt"
           ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 "$AUDIO_DIR/eagle_call_reverb.wav"
+          # Genre drum packs. Both sample libraries below are released under CC0-1.0.
+          GENRE_DIR="$PROJECT_DIR/app/src/main/assets/drumkits/genres"
+          URBAN="$GENRE_DIR/urban_808"
+          HOUSE="$GENRE_DIR/house_core"
+          JAZZ="$GENRE_DIR/jazz_live"
+          mkdir -p "$URBAN" "$HOUSE" "$JAZZ"
+
+          download_genre_sample() {
+            local source_path="$1"
+            local output_path="$2"
+            local max_seconds="${3:-2.8}"
+            local cache_key
+            cache_key="$(printf '%s' "$source_path" | tr '/.' '__')"
+            local cached_source="$RUNNER_TEMP/genre-sample-$cache_key"
+            if [ ! -s "$cached_source" ]; then
+              curl --fail --location --retry 3 --silent --show-error \
+                -o "$cached_source" "https://raw.githubusercontent.com/octalmusic/octal-samples/main/$source_path"
+            fi
+            ffmpeg -hide_banner -loglevel error -y -i "$cached_source" -t "$max_seconds" \
+              -map 0:a:0 -ac 1 -ar 48000 -af "volume=0.90" -c:a pcm_s16le "$output_path"
+            test -s "$output_path"
+          }
+
+          # Urban 808: long sub hits, punch kicks, trap snares, claps and modern hats.
+          download_genre_sample "samples/kicks/sub-01.wav" "$URBAN/pad01.wav" 2.8
+          download_genre_sample "samples/kicks/sub-02.wav" "$URBAN/pad02.wav" 2.8
+          download_genre_sample "samples/kicks/deep-01.wav" "$URBAN/pad03.wav" 2.8
+          download_genre_sample "samples/kicks/punch-01.wav" "$URBAN/pad04.wav" 2.0
+          download_genre_sample "samples/snares/body-01.wav" "$URBAN/pad05.wav" 1.8
+          download_genre_sample "samples/snares/snap-01.wav" "$URBAN/pad06.wav" 1.8
+          download_genre_sample "samples/claps/classic-01.wav" "$URBAN/pad07.wav" 1.8
+          download_genre_sample "samples/claps/classic-02.wav" "$URBAN/pad08.wav" 1.8
+          download_genre_sample "samples/hats/closed-06.wav" "$URBAN/pad09.wav" 1.0
+          download_genre_sample "samples/hats/closed-09.wav" "$URBAN/pad10.wav" 1.0
+          download_genre_sample "samples/hats/closed-02.wav" "$URBAN/pad11.wav" 1.0
+          download_genre_sample "samples/hats/open-03.wav" "$URBAN/pad12.wav" 1.2
+          download_genre_sample "samples/percs/blip-01.wav" "$URBAN/pad13.wav" 1.2
+          download_genre_sample "samples/percs/shaker-01.wav" "$URBAN/pad14.wav" 1.8
+          download_genre_sample "samples/fx/noise-01.wav" "$URBAN/pad15.wav" 2.0
+          download_genre_sample "samples/fx/riser-01.wav" "$URBAN/pad16.wav" 2.8
+
+          # House Core: punchy dance kit with defined kicks, claps, cymbals and groove percussion.
+          download_genre_sample "samples/kicks/punch-01.wav" "$HOUSE/pad01.wav" 2.0
+          download_genre_sample "samples/kicks/punch-02.wav" "$HOUSE/pad02.wav" 2.0
+          download_genre_sample "samples/kicks/deep-01.wav" "$HOUSE/pad03.wav" 2.4
+          download_genre_sample "samples/kicks/tight-01.wav" "$HOUSE/pad04.wav" 1.8
+          download_genre_sample "samples/snares/body-01.wav" "$HOUSE/pad05.wav" 1.8
+          download_genre_sample "samples/claps/classic-01.wav" "$HOUSE/pad06.wav" 1.8
+          download_genre_sample "samples/claps/classic-02.wav" "$HOUSE/pad07.wav" 1.8
+          download_genre_sample "samples/hats/closed-01.wav" "$HOUSE/pad08.wav" 1.0
+          download_genre_sample "samples/hats/closed-03.wav" "$HOUSE/pad09.wav" 1.0
+          download_genre_sample "samples/hats/open-01.wav" "$HOUSE/pad10.wav" 1.4
+          download_genre_sample "samples/cymbals/crash-01.wav" "$HOUSE/pad11.wav" 2.8
+          download_genre_sample "samples/cymbals/ride-01.wav" "$HOUSE/pad12.wav" 2.8
+          download_genre_sample "samples/percs/shaker-02.wav" "$HOUSE/pad13.wav" 1.8
+          download_genre_sample "samples/percs/blip-02.wav" "$HOUSE/pad14.wav" 1.2
+          download_genre_sample "samples/percs/tom-02.wav" "$HOUSE/pad15.wav" 1.8
+          download_genre_sample "samples/percs/tom-03.wav" "$HOUSE/pad16.wav" 1.8
+
+          # Virtuosity Jazz: real acoustic drum recordings, one velocity layer / round robin per slot.
+          JAZZ_BASE="https://raw.githubusercontent.com/backmeupplz/drumkit-kits/main/virtuosity-jazz"
+          jazz_sources=(
+            "36_v1_rr1.wav" "37_v1.wav" "38_v1.wav" "39_v1.wav"
+            "40_v1.wav" "41_v1.wav" "42_v1_rr1.wav" "43_v1.wav"
+            "44_v1_rr1.wav" "45_v1.wav" "46_v1_rr1.wav" "47_v1.wav"
+            "48_v1.wav" "49_v1_rr1.wav" "50_v1.wav" "51_v1_rr1.wav"
+          )
+          for index in "${!jazz_sources[@]}"; do
+            pad_number="$(printf '%02d' "$((index + 1))")"
+            source_file="$RUNNER_TEMP/virtuosity-jazz-${jazz_sources[$index]}"
+            curl --fail --location --retry 3 --silent --show-error \
+              -o "$source_file" "$JAZZ_BASE/${jazz_sources[$index]}"
+            ffmpeg -hide_banner -loglevel error -y -i "$source_file" -t 2.8 \
+              -map 0:a:0 -ac 1 -ar 48000 -af "volume=0.90" -c:a pcm_s16le "$JAZZ/pad$pad_number.wav"
+          done
+
+          cat > "$URBAN/SOURCES.txt" <<'EOF'
+          Pack: Urban 808
+          Source: https://github.com/octalmusic/octal-samples
+          License: CC0-1.0 (the house-core sample pack and generated samples are dedicated to the public domain).
+          Included material: synthesized sub kicks, punch kicks, snare, snap, clap, hi-hats, blip, shaker, noise and riser.
+          Processing: converted to mono 48 kHz 16-bit PCM; one-shots trimmed to genre-pad duration limits and output gain adjusted.
+          EOF
+          cp "$URBAN/SOURCES.txt" "$HOUSE/SOURCES.txt"
+          cat > "$JAZZ/SOURCES.txt" <<'EOF'
+          Pack: Virtuosity Jazz drum kit
+          Source mirror: https://github.com/backmeupplz/drumkit-kits/tree/main/virtuosity-jazz
+          Original library: Virtuosity Drums by Versilian Studios / Karoryfer Samples.
+          License: CC0, as stated for the virtuosity-jazz kit in the source repository README.
+          Included material: 16 acoustic drum/percussion notes, one velocity layer and one round-robin where available.
+          Processing: converted to mono 48 kHz 16-bit PCM and limited to 2.8 seconds per pad.
+          EOF
+
+          test "$(find "$URBAN" -maxdepth 1 -name 'pad*.wav' | wc -l)" -eq 16
+          test "$(find "$HOUSE" -maxdepth 1 -name 'pad*.wav' | wc -l)" -eq 16
+          test "$(find "$JAZZ" -maxdepth 1 -name 'pad*.wav' | wc -l)" -eq 16
+          test -s "$URBAN/SOURCES.txt"
+          test -s "$HOUSE/SOURCES.txt"
+          test -s "$JAZZ/SOURCES.txt"
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
