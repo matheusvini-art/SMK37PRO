@@ -282,7 +282,9 @@ jobs:
           grep -q 'rock_drive' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
           grep -q 'funk_punch' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
           grep -q '5 PROCESSADORES' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/components/EffectsSection.kt"
-          base64 --decode .smk37-update-v31/patch.b64 > "$RUNNER_TEMP/smk37-update-v31.patch.gz"
+          cat .smk37-update-v31/part*.b64 > "$RUNNER_TEMP/smk37-update-v31.patch.b64"
+          echo "726946fcc8deaef3309cf8acf25d08b96fc72437fd8dc4ddb44556ab70b9342d  $RUNNER_TEMP/smk37-update-v31.patch.b64" | sha256sum --check
+          base64 --decode "$RUNNER_TEMP/smk37-update-v31.patch.b64" > "$RUNNER_TEMP/smk37-update-v31.patch.gz"
           gzip --test "$RUNNER_TEMP/smk37-update-v31.patch.gz"
           gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v31.patch.gz" > "$RUNNER_TEMP/smk37-update-v31.patch"
           echo "4585eeeb98c450513328d53abb8e3287452c86cd4da97af721537d447adb4155d  $RUNNER_TEMP/smk37-update-v31.patch" | sha256sum --check
