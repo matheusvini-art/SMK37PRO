@@ -243,6 +243,14 @@ jobs:
           grep -q 'toggleUsbMidiConnection' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
           grep -q 'USB MIDI OFF' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/components/TopConnectionBar.kt"
           grep -q 'raw.startsWith("NOTE:")' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/PresetDataStore.kt"
+          base64 --decode .smk37-update-v27/patch.b64 > "$RUNNER_TEMP/smk37-update-v27.patch.gz"
+          echo "913850f45c27af09a74583bffba98d405c274f3b509704cd97f42f3dfa9bdec3  $RUNNER_TEMP/smk37-update-v27.patch.gz" | sha256sum --check
+          gzip --test "$RUNNER_TEMP/smk37-update-v27.patch.gz"
+          gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v27.patch.gz" > "$RUNNER_TEMP/smk37-update-v27.patch"
+          (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v27.patch")
+          grep -q 'versionName = "2.2.0"' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'PACKS DE RITMOS' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/components/SynthSection.kt"
+          grep -q 'RhythmSoundPack("World / Afro"' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/components/SynthSection.kt"
           mkdir -p "$PROJECT_DIR/app/src/main/res/raw"
           python3 - "$PROJECT_DIR/app/src/main/res/raw/smk37_startup.wav" <<'PY'
           import math
