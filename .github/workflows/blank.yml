@@ -297,6 +297,23 @@ jobs:
           grep -q 'ActivityResultContracts.OpenMultipleDocuments' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/MainActivity.kt"
           grep -q '"estacoes_live" -> current.copy' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
           grep -q 'IMPORTAR PACK WAV' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/components/DrumPadGrid.kt"
+          base64 --decode .smk37-update-v32/patch.b64 > "$RUNNER_TEMP/smk37-update-v32.patch.gz"
+          echo "260b675c257f2cda7b865ec4b5e0adbd157b04ab999add4e7f6ee10d8f65d1b7  $RUNNER_TEMP/smk37-update-v32.patch.gz" | sha256sum --check
+          gzip --test "$RUNNER_TEMP/smk37-update-v32.patch.gz"
+          gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v32.patch.gz" > "$RUNNER_TEMP/smk37-update-v32.patch"
+          echo "9d6202e0c4a94cffaf626a5bc4ef2f40a59267338218a258eac722bd5a586597  $RUNNER_TEMP/smk37-update-v32.patch" | sha256sum --check
+          (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v32.patch")
+          grep -q 'versionName = "2.6.0"' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'playbackMode: String' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/PresetModels.kt"
+          grep -q 'fun updatePadSettings' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
+          grep -q 'setEqualizer' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
+          grep -q 'nativeSetEqualizer' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/audio/NativeAudioEngine.kt"
+          grep -q 'SINCRONIZAR AO BPM' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/components/EffectsSection.kt"
+          grep -q 'MASTER EQ' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/components/EffectsSection.kt"
+          grep -q '6 PROCESSADORES' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/components/EffectsSection.kt"
+          grep -q 'StageQuickAccessBar' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/StageScreen.kt"
+          grep -q 'fun clearGlobalControl' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
+          grep -q 'fun clearFaderMapping' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
           mkdir -p "$PROJECT_DIR/app/src/main/res/raw"
           python3 - "$PROJECT_DIR/app/src/main/res/raw/smk37_startup.wav" <<'PY'
           import math
