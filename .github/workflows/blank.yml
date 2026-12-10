@@ -602,3 +602,5 @@ jobs:
           name: SMK37-Companion-Source-Snapshot
           path: ${{ runner.temp }}/smk37-source/SMK37-Companion
           if-no-files-found: error
+
+# Trigger fresh build for SMK37 PRO 2.9.0 redesign and restored Drum Pads.
