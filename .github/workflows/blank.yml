@@ -349,6 +349,13 @@ jobs:
           grep -q 'versionName = "3.0.0"' "$PROJECT_DIR/app/build.gradle.kts"
           grep -q 'AdaptiveStageNavItem' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/StageScreen.kt"
           grep -q 'maxWidth < 900.dp' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/components/TopConnectionBar.kt"
+          base64 --decode .smk37-update-v38/patch.b64 > "$RUNNER_TEMP/smk37-update-v38.patch.gz"
+          gzip --test "$RUNNER_TEMP/smk37-update-v38.patch.gz"
+          gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v38.patch.gz" > "$RUNNER_TEMP/smk37-update-v38.patch"
+          (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v38.patch")
+          grep -q 'RgbHardwarePreview' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/RgbControlScreen.kt"
+          grep -q 'PRÉVIA DO HARDWARE' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/RgbControlScreen.kt"
+          grep -q 'val icon = when (label)' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/StageScreen.kt"
           mkdir -p "$PROJECT_DIR/app/src/main/res/raw"
           python3 - "$PROJECT_DIR/app/src/main/res/raw/smk37_startup.wav" <<'PY'
           import math
