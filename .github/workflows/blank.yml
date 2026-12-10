@@ -322,7 +322,14 @@ jobs:
           gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v34.patch.gz" > "$RUNNER_TEMP/smk37-update-v34.patch"
           echo "8b9b22e1df5d2077f970a5e9716c53a71ee20fe947733f4d8e703b43781699e6  $RUNNER_TEMP/smk37-update-v34.patch" | sha256sum --check
           (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v34.patch")
-          grep -q 'versionName = "2.7.0"' "$PROJECT_DIR/app/build.gradle.kts"
+          base64 --decode .smk37-update-v35/patch.b64 > "$RUNNER_TEMP/smk37-update-v35.patch.gz"
+          gzip --test "$RUNNER_TEMP/smk37-update-v35.patch.gz"
+          gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v35.patch.gz" > "$RUNNER_TEMP/smk37-update-v35.patch"
+          (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v35.patch")
+          grep -q 'versionName = "2.8.0"' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'fun duplicateActivePreset()' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
+          grep -q 'onDuplicatePreset' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/components/TopConnectionBar.kt"
+          grep -q 'onDuplicatePreset = viewModel::duplicateActivePreset' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/MainActivity.kt"
           grep -q 'MobileStageTab' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/StageScreen.kt"
           grep -q 'phoneLayout = maxWidth < 620.dp' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/components/TopConnectionBar.kt"
           grep -q 'val columnCount = if (phoneGrid) 4 else 8' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/components/DrumPadGrid.kt"
