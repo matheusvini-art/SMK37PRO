@@ -340,7 +340,7 @@ jobs:
           grep -q 'versionName = "2.9.0"' "$PROJECT_DIR/app/build.gradle.kts"
           grep -q 'DRUM PADS' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/StageScreen.kt"
           grep -q 'PACOTES DE DRUM PADS' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/components/DrumPadGrid.kt"
-          if sed -n '/android:name=".MainActivity"/,/<\\/activity>/p' "$PROJECT_DIR/app/src/main/AndroidManifest.xml" | grep -q 'screenOrientation'; then exit 1; fi
+          if sed -n '/android:name=".MainActivity"/,/<\/activity>/p' "$PROJECT_DIR/app/src/main/AndroidManifest.xml" | grep -q 'screenOrientation'; then exit 1; fi
           base64 --decode .smk37-update-v37/patch.b64 > "$RUNNER_TEMP/smk37-update-v37.patch.gz"
           echo "00bd83a616a0924c6ae2a8356a2a6812f8a41d4da4d626423015c751e01bfc49  $RUNNER_TEMP/smk37-update-v37.patch.gz" | sha256sum --check
           gzip --test "$RUNNER_TEMP/smk37-update-v37.patch.gz"
