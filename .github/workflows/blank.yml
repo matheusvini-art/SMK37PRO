@@ -322,11 +322,46 @@ jobs:
           gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v34.patch.gz" > "$RUNNER_TEMP/smk37-update-v34.patch"
           echo "8b9b22e1df5d2077f970a5e9716c53a71ee20fe947733f4d8e703b43781699e6  $RUNNER_TEMP/smk37-update-v34.patch" | sha256sum --check
           (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v34.patch")
-          grep -q 'versionName = "2.7.0"' "$PROJECT_DIR/app/build.gradle.kts"
+          base64 --decode .smk37-update-v35/patch.b64 > "$RUNNER_TEMP/smk37-update-v35.patch.gz"
+          gzip --test "$RUNNER_TEMP/smk37-update-v35.patch.gz"
+          gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v35.patch.gz" > "$RUNNER_TEMP/smk37-update-v35.patch"
+          (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v35.patch")
+          grep -q 'versionName = "2.8.0"' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'fun duplicateActivePreset()' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
+          grep -q 'onDuplicatePreset' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/components/TopConnectionBar.kt"
+          grep -q 'onDuplicatePreset = viewModel::duplicateActivePreset' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/MainActivity.kt"
           grep -q 'MobileStageTab' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/StageScreen.kt"
           grep -q 'phoneLayout = maxWidth < 620.dp' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/components/TopConnectionBar.kt"
           grep -q 'val columnCount = if (phoneGrid) 4 else 8' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/components/DrumPadGrid.kt"
-          if sed -n '/android:name=".MainActivity"/,/<\\/activity>/p' "$PROJECT_DIR/app/src/main/AndroidManifest.xml" | grep -q 'screenOrientation'; then exit 1; fi
+          base64 --decode .smk37-update-v36/patch.b64 > "$RUNNER_TEMP/smk37-update-v36.patch.gz"
+          gzip --test "$RUNNER_TEMP/smk37-update-v36.patch.gz"
+          gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v36.patch.gz" > "$RUNNER_TEMP/smk37-update-v36.patch"
+          (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v36.patch")
+          grep -q 'versionName = "2.9.0"' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'DRUM PADS' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/StageScreen.kt"
+          grep -q 'PACOTES DE DRUM PADS' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/components/DrumPadGrid.kt"
+          if sed -n '/android:name=".MainActivity"/,/<\/activity>/p' "$PROJECT_DIR/app/src/main/AndroidManifest.xml" | grep -q 'screenOrientation'; then exit 1; fi
+          base64 --decode .smk37-update-v37/patch.b64 > "$RUNNER_TEMP/smk37-update-v37.patch.gz"
+          gzip --test "$RUNNER_TEMP/smk37-update-v37.patch.gz"
+          gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v37.patch.gz" > "$RUNNER_TEMP/smk37-update-v37.patch"
+          echo "ceb4ad61424ebec768b96929073c92ee7c55796cd86d314556264e2cfc3eea3b  $RUNNER_TEMP/smk37-update-v37.patch" | sha256sum --check
+          (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v37.patch")
+          grep -q 'versionName = "3.0.0"' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'AdaptiveStageNavItem' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/StageScreen.kt"
+          grep -q 'maxWidth < 900.dp' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/components/TopConnectionBar.kt"
+          base64 --decode .smk37-update-v38/patch.b64 > "$RUNNER_TEMP/smk37-update-v38.patch.gz"
+          gzip --test "$RUNNER_TEMP/smk37-update-v38.patch.gz"
+          gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v38.patch.gz" > "$RUNNER_TEMP/smk37-update-v38.patch"
+          (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v38.patch")
+          grep -q 'RgbHardwarePreview' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/RgbControlScreen.kt"
+          grep -q 'PRÉVIA DO HARDWARE' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/RgbControlScreen.kt"
+          grep -q 'val icon = when (label)' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/StageScreen.kt"
+          base64 --decode .smk37-update-v39/patch.b64 > "$RUNNER_TEMP/smk37-update-v39.patch.gz"
+          gzip --test "$RUNNER_TEMP/smk37-update-v39.patch.gz"
+          gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v39.patch.gz" > "$RUNNER_TEMP/smk37-update-v39.patch"
+          (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v39.patch")
+          grep -q 'Seu palco, sob controle.' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/StageScreen.kt"
+          grep -q '0xFF6BE0BC' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/theme/Color.kt"
           mkdir -p "$PROJECT_DIR/app/src/main/res/raw"
           python3 - "$PROJECT_DIR/app/src/main/res/raw/smk37_startup.wav" <<'PY'
           import math
@@ -588,3 +623,5 @@ jobs:
           name: SMK37-Companion-Source-Snapshot
           path: ${{ runner.temp }}/smk37-source/SMK37-Companion
           if-no-files-found: error
+
+# Trigger fresh build for SMK37 PRO 2.9.0 redesign and restored Drum Pads.
