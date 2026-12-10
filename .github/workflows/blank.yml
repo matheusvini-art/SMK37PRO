@@ -356,6 +356,12 @@ jobs:
           grep -q 'RgbHardwarePreview' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/RgbControlScreen.kt"
           grep -q 'PRÉVIA DO HARDWARE' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/RgbControlScreen.kt"
           grep -q 'val icon = when (label)' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/StageScreen.kt"
+          base64 --decode .smk37-update-v39/patch.b64 > "$RUNNER_TEMP/smk37-update-v39.patch.gz"
+          gzip --test "$RUNNER_TEMP/smk37-update-v39.patch.gz"
+          gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v39.patch.gz" > "$RUNNER_TEMP/smk37-update-v39.patch"
+          (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v39.patch")
+          grep -q 'Seu palco, sob controle.' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/StageScreen.kt"
+          grep -q '0xFF6BE0BC' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/theme/Color.kt"
           mkdir -p "$PROJECT_DIR/app/src/main/res/raw"
           python3 - "$PROJECT_DIR/app/src/main/res/raw/smk37_startup.wav" <<'PY'
           import math
