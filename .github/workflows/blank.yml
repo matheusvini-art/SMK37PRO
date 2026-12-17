@@ -542,22 +542,28 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          git fetch --no-tags origin smk37-m34-audio-stability-20261217
+          git fetch --no-tags origin smk37-m34-audio-session-recovery-20261217
           source_ref=FETCH_HEAD
           for relative in \
             app/src/main/cpp/AudioEngine.cpp \
             app/src/main/cpp/AudioEngine.h \
             app/src/main/java/com/smk37/companion/ui/MainViewModel.kt \
+            app/src/main/java/com/smk37/companion/MainActivity.kt \
+            app/src/main/java/com/smk37/companion/StudioRecorderActivity.kt \
             app/build.gradle.kts; do
             git show "$source_ref:.smk37-source-review/$relative" > "$PROJECT_DIR/$relative"
           done
-          grep -q 'setSampleRate(48000)' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
+          grep -q 'setSharingMode(oboe::SharingMode::Shared)' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
+          grep -q 'setUsage(oboe::Usage::Media)' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
           grep -q 'requestedBufferFrames = framesPerBurst \* 2' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
           grep -q 'MidiCommandType::SelectPreset' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
-          grep -q 'tsf_close(previous)' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
+          grep -q 'it will be reopened when the app resumes' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
           grep -q 'if (!bypassFx)' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
           grep -q 'requestSoundFontLoad' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
-          grep -q 'versionName = "2.7.2"' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'SharedAudioEngine is process-wide' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
+          grep -q 'SharedAudioEngine.instance.start()' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/MainActivity.kt"
+          grep -q 'SharedAudioEngine.instance.start()' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/StudioRecorderActivity.kt"
+          grep -q 'versionName = "2.7.3"' "$PROJECT_DIR/app/build.gradle.kts"
           grep -q 'applicationId = "com.smk37.companion.latencytest"' "$PROJECT_DIR/app/build.gradle.kts"
 
       - name: Export reconstructed source for review
