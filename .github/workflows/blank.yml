@@ -538,6 +538,24 @@ jobs:
           test -s "$HOUSE/SOURCES.txt"
           test -s "$JAZZ/SOURCES.txt"
 
+      - name: Apply M34 low-latency audio engine
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin smk37-source-review-50072276215
+          source_ref=FETCH_HEAD
+          for relative in \
+            app/src/main/cpp/AudioEngine.cpp \
+            app/src/main/cpp/AudioEngine.h \
+            app/build.gradle.kts; do
+            git show "$source_ref:.smk37-source-review/$relative" > "$PROJECT_DIR/$relative"
+          done
+          grep -q 'setSampleRate(48000)' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
+          grep -q 'requestedBufferFrames = framesPerBurst' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
+          grep -q 'processMidiCommandsLocked();' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
+          grep -q 'if (!bypassFx)' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
+          grep -q 'versionName = "2.7.1"' "$PROJECT_DIR/app/build.gradle.kts"
+
       - name: Export reconstructed source for review
         if: github.ref == 'refs/heads/main'
         shell: bash
