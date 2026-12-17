@@ -555,6 +555,7 @@ jobs:
           grep -q 'processMidiCommandsLocked();' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
           grep -q 'if (!bypassFx)' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
           grep -q 'versionName = "2.7.1"' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'applicationId = "com.smk37.companion.latencytest"' "$PROJECT_DIR/app/build.gradle.kts"
 
       - name: Export reconstructed source for review
         if: github.ref == 'refs/heads/main'
