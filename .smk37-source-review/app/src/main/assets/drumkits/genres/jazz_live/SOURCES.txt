@@ -1,0 +1,6 @@
+Pack: Virtuosity Jazz drum kit
+Source mirror: https://github.com/backmeupplz/drumkit-kits/tree/main/virtuosity-jazz
+Original library: Virtuosity Drums by Versilian Studios / Karoryfer Samples.
+License: CC0, as stated for the virtuosity-jazz kit in the source repository README.
+Included material: 16 acoustic drum/percussion notes, one velocity layer and one round-robin where available.
+Processing: converted to mono 48 kHz 16-bit PCM and limited to 2.8 seconds per pad.
