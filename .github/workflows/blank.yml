@@ -542,19 +542,22 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          git fetch --no-tags origin smk37-source-review-50088964161
+          git fetch --no-tags origin smk37-m34-audio-stability-20261217
           source_ref=FETCH_HEAD
           for relative in \
             app/src/main/cpp/AudioEngine.cpp \
             app/src/main/cpp/AudioEngine.h \
+            app/src/main/java/com/smk37/companion/ui/MainViewModel.kt \
             app/build.gradle.kts; do
             git show "$source_ref:.smk37-source-review/$relative" > "$PROJECT_DIR/$relative"
           done
           grep -q 'setSampleRate(48000)' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
-          grep -q 'requestedBufferFrames = framesPerBurst' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
-          grep -q 'processMidiCommandsLocked();' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
+          grep -q 'requestedBufferFrames = framesPerBurst \* 2' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
+          grep -q 'MidiCommandType::SelectPreset' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
+          grep -q 'tsf_close(previous)' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
           grep -q 'if (!bypassFx)' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
-          grep -q 'versionName = "2.7.1"' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'requestSoundFontLoad' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
+          grep -q 'versionName = "2.7.2"' "$PROJECT_DIR/app/build.gradle.kts"
           grep -q 'applicationId = "com.smk37.companion.latencytest"' "$PROJECT_DIR/app/build.gradle.kts"
 
       - name: Export reconstructed source for review
