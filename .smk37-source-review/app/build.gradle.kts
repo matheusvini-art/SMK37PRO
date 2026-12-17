@@ -11,7 +11,7 @@ android {
     ndkVersion = "27.1.12297006"
 
     defaultConfig {
-        applicationId = "com.smk37.companion"
+        applicationId = "com.smk37.companion.latencytest"
         minSdk = 26
         targetSdk = 35
         versionCode = 28
