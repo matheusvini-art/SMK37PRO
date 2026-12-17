@@ -480,7 +480,10 @@ bool AudioEngine::enqueueMidiCommand(const MidiCommand& command) {
 void AudioEngine::processMidiCommandsLocked() {
     uint64_t readIndex = mMidiQueueReadIndex.load(std::memory_order_relaxed);
     const uint64_t writeIndex = mMidiQueueWriteIndex.load(std::memory_order_acquire);
-    while (readIndex < writeIndex) {
+    // Keep each callback bounded. A burst of UI/CC messages must never monopolize
+    // the real-time audio thread and cause the next hardware deadline to be missed.
+    const uint64_t callbackLimit = std::min<uint64_t>(writeIndex, readIndex + 128);
+    while (readIndex < callbackLimit) {
         const MidiCommand command = mMidiQueue[readIndex % kMidiQueueCapacity];
         ++readIndex;
         mMidiQueueReadIndex.store(readIndex, std::memory_order_release);
@@ -499,6 +502,51 @@ void AudioEngine::processMidiCommandsLocked() {
                 if (mTsf && command.channel >= 0 && command.channel < 4) {
                     tsf_channel_set_volume(mTsf, command.channel, command.floatValue);
                 }
+                break;
+            case MidiCommandType::SelectPreset:
+                if (mTsf && command.data1 >= 0 && command.data1 < tsf_get_presetcount(mTsf)) {
+                    mCurrentPresetIndex = command.data1;
+                    tsf_note_off_all(mTsf);
+                    for (int channel = 0; channel < 16; ++channel) {
+                        tsf_channel_set_presetindex(mTsf, channel, command.data1);
+                    }
+                    applyPerformanceLayerPresetsLocked();
+                    applyPadDrumProgramLocked(mPadMidiChannel.load(std::memory_order_relaxed));
+                }
+                break;
+            case MidiCommandType::LayerProgram:
+                if (command.channel >= 0 && command.channel < 4) {
+                    const int layer = command.channel;
+                    const int program = command.data1;
+                    bool applied = true;
+                    if (mTsf) {
+                        if (layer == 0 && program == -1) {
+                            tsf_channel_set_presetindex(mTsf, layer, mCurrentPresetIndex);
+                        } else if (!tsf_channel_set_presetnumber(mTsf, layer, program, 0)) {
+                            applied = false;
+                        }
+                        if (applied) {
+                            tsf_channel_set_volume(mTsf, layer, mLayerVolumes[layer].load(std::memory_order_relaxed));
+                        }
+                    }
+                    if (applied) mLayerPrograms[layer] = program;
+                }
+                break;
+            case MidiCommandType::PadMidiConfig:
+                if (mTsf) {
+                    const int previousChannel = command.data2;
+                    if (previousChannel != command.channel && previousChannel >= 0 && previousChannel < 16) {
+                        tsf_channel_set_presetindex(mTsf, previousChannel, mCurrentPresetIndex);
+                    }
+                    applyPadDrumProgramLocked(command.channel);
+                }
+                break;
+            case MidiCommandType::PadKitChanged:
+                if (mTsf) applyPadDrumProgramLocked(mPadMidiChannel.load(std::memory_order_relaxed));
+                break;
+            case MidiCommandType::AllNotesOff:
+                if (mTsf) tsf_note_off_all(mTsf);
+                for (auto& layerNotes : mLayerLastNotes) layerNotes.fill(-1);
                 break;
         }
     }
@@ -562,7 +610,7 @@ bool AudioEngine::start() {
     // Target one hardware burst for live USB-MIDI playing. Oboe clamps this
     // request to the minimum size supported by the device.
     const int32_t framesPerBurst = std::max(1, mStream->getFramesPerBurst());
-    const int32_t requestedBufferFrames = framesPerBurst;
+    const int32_t requestedBufferFrames = framesPerBurst * 2;
     (void)mStream->setBufferSizeInFrames(requestedBufferFrames);
     LOGI("Low-latency buffer: requested=%d actual=%d capacity=%d bursts=%d",
          requestedBufferFrames,
@@ -622,21 +670,25 @@ bool AudioEngine::loadSoundFontFromPath(const std::string& path) {
 
     tsf_set_output(loaded, TSF_STEREO_INTERLEAVED, mSampleRate > 0 ? mSampleRate : 48000, 0.0f);
 
-    std::lock_guard<std::mutex> lock(mSynthMutex);
-    processMidiCommandsLocked();
-    if (mTsf) {
-        tsf_close(mTsf);
-    }
-    mTsf = loaded;
-    mCurrentPresetIndex = 0;
-    const int presetCount = tsf_get_presetcount(mTsf);
-    if (presetCount > 0) {
-        for (int channel = 0; channel < 16; ++channel) {
-            tsf_channel_set_presetindex(mTsf, channel, 0);
+    tsf* previous = nullptr;
+    int presetCount = 0;
+    {
+        std::lock_guard<std::mutex> lock(mSynthMutex);
+        previous = mTsf;
+        mTsf = loaded;
+        mCurrentPresetIndex = 0;
+        presetCount = tsf_get_presetcount(mTsf);
+        if (presetCount > 0) {
+            for (int channel = 0; channel < 16; ++channel) {
+                tsf_channel_set_presetindex(mTsf, channel, 0);
+            }
+            applyPerformanceLayerPresetsLocked();
+            applyPadDrumProgramLocked(mPadMidiChannel.load());
         }
-        applyPerformanceLayerPresetsLocked();
     }
-    if (presetCount > 0) applyPadDrumProgramLocked(mPadMidiChannel.load());
+    // Destroy the previous SoundFont only after it is no longer visible to the
+    // callback. Closing a large SF2 while holding the synth mutex caused dropouts.
+    if (previous) tsf_close(previous);
     LOGI("SoundFont loaded (%d presets) from %s", presetCount, path.c_str());
     return true;
 }
@@ -651,21 +703,23 @@ bool AudioEngine::loadSoundFontFromBytes(const uint8_t* data, size_t size) {
 
     tsf_set_output(loaded, TSF_STEREO_INTERLEAVED, mSampleRate > 0 ? mSampleRate : 48000, 0.0f);
 
-    std::lock_guard<std::mutex> lock(mSynthMutex);
-    processMidiCommandsLocked();
-    if (mTsf) {
-        tsf_close(mTsf);
-    }
-    mTsf = loaded;
-    mCurrentPresetIndex = 0;
-    const int presetCount = tsf_get_presetcount(mTsf);
-    if (presetCount > 0) {
-        for (int channel = 0; channel < 16; ++channel) {
-            tsf_channel_set_presetindex(mTsf, channel, 0);
+    tsf* previous = nullptr;
+    int presetCount = 0;
+    {
+        std::lock_guard<std::mutex> lock(mSynthMutex);
+        previous = mTsf;
+        mTsf = loaded;
+        mCurrentPresetIndex = 0;
+        presetCount = tsf_get_presetcount(mTsf);
+        if (presetCount > 0) {
+            for (int channel = 0; channel < 16; ++channel) {
+                tsf_channel_set_presetindex(mTsf, channel, 0);
+            }
+            applyPerformanceLayerPresetsLocked();
+            applyPadDrumProgramLocked(mPadMidiChannel.load());
         }
-        applyPerformanceLayerPresetsLocked();
     }
-    if (presetCount > 0) applyPadDrumProgramLocked(mPadMidiChannel.load());
+    if (previous) tsf_close(previous);
     LOGI("SoundFont loaded from memory (%d presets)", presetCount);
     return true;
 }
@@ -685,19 +739,10 @@ std::string AudioEngine::getPresetName(int index) const {
 }
 
 void AudioEngine::selectPreset(int index) {
-    std::lock_guard<std::mutex> lock(mSynthMutex);
-    processMidiCommandsLocked();
-    if (!mTsf) return;
-    int count = tsf_get_presetcount(mTsf);
-    if (index >= 0 && index < count) {
-        mCurrentPresetIndex = index;
-        tsf_note_off_all(mTsf);
-        for (int channel = 0; channel < 16; ++channel) {
-            tsf_channel_set_presetindex(mTsf, channel, index);
-        }
-        applyPerformanceLayerPresetsLocked();
-        applyPadDrumProgramLocked(mPadMidiChannel.load());
-    }
+    if (index < 0) return;
+    // Apply preset changes at an audio-block boundary, never by blocking the
+    // real-time callback while the UI thread changes all 16 MIDI channels.
+    enqueueMidiCommand({MidiCommandType::SelectPreset, 0, index, 0, 0.0f});
 }
 
 void AudioEngine::applyPerformanceLayerPresetsLocked() {
@@ -744,13 +789,8 @@ void AudioEngine::setPadMidiConfig(int channel, int baseNote) {
     const int safeChannel = std::clamp(channel, 0, 15);
     const int safeBase = std::clamp(baseNote, 0, 112);
     const int previousChannel = mPadMidiChannel.exchange(safeChannel);
-    mPadBaseNote.store(safeBase);
-    std::lock_guard<std::mutex> lock(mSynthMutex);
-    processMidiCommandsLocked();
-    if (mTsf && previousChannel != safeChannel) {
-        tsf_channel_set_presetindex(mTsf, previousChannel, mCurrentPresetIndex);
-    }
-    if (mTsf) applyPadDrumProgramLocked(safeChannel);
+    mPadBaseNote.store(safeBase, std::memory_order_relaxed);
+    enqueueMidiCommand({MidiCommandType::PadMidiConfig, safeChannel, safeBase, previousChannel, 0.0f});
 }
 
 bool AudioEngine::loadPadWavFromPath(int padIndex, const std::string& path) {
@@ -795,13 +835,20 @@ bool AudioEngine::loadBuiltinPadKit(int kitId) {
             if (!samples[pad].valid) return false;
         }
     }
+    // Analyze sample peaks before taking the pad lock. The former implementation
+    // scanned every sample while holding mPadMutex, which could stall a MIDI pad
+    // event in the audio callback during kit changes.
+    std::array<float, NUM_PADS> normalizationGains{};
+    for (int pad = 0; pad < NUM_PADS; ++pad) {
+        float peak = 0.0f;
+        for (float value : samples[pad].samples) peak = std::max(peak, std::abs(value));
+        normalizationGains[pad] = peak > 0.0001f ? std::min(4.0f, 0.92f / peak) : 1.0f;
+    }
     {
         std::lock_guard<std::mutex> lock(mPadMutex);
         mPadSamples = std::move(samples);
         for (int pad = 0; pad < NUM_PADS; ++pad) {
-            float peak = 0.0f;
-            for (float value : mPadSamples[pad].samples) peak = std::max(peak, std::abs(value));
-            mPadNormalizeGains[pad].store(peak > 0.0001f ? std::min(4.0f, 0.92f / peak) : 1.0f);
+            mPadNormalizeGains[pad].store(normalizationGains[pad], std::memory_order_relaxed);
         }
         mCurrentBuiltinKit.store(kitId);
         for (auto& voice : mPadVoices) {
@@ -809,12 +856,8 @@ bool AudioEngine::loadBuiltinPadKit(int kitId) {
             voice.frameCursor = 0;
         }
     }
-    // GM-backed kits fall through to the selected SoundFont percussion bank until
-    // their genre-specific WAV samples are loaded by the Android layer.
-    {
-        std::lock_guard<std::mutex> synthLock(mSynthMutex);
-        if (mTsf) applyPadDrumProgramLocked(mPadMidiChannel.load());
-    }
+    // Drum program changes are also applied at an audio-block boundary.
+    enqueueMidiCommand({MidiCommandType::PadKitChanged, 0, 0, 0, 0.0f});
     LOGI("Built-in pad kit %d loaded", kitId);
     return true;
 }
@@ -864,18 +907,9 @@ void AudioEngine::setLayerVolume(int layerIndex, float volume) {
 bool AudioEngine::setLayerProgram(int layerIndex, int programNumber) {
     if (layerIndex < 0 || layerIndex >= 4 || programNumber < -1 || programNumber > 127) return false;
     if (programNumber == -1 && layerIndex != 0) return false;
-    std::lock_guard<std::mutex> lock(mSynthMutex);
-    processMidiCommandsLocked();
-    if (mTsf) {
-        if (layerIndex == 0 && programNumber == -1) {
-            tsf_channel_set_presetindex(mTsf, 0, mCurrentPresetIndex);
-        } else if (!tsf_channel_set_presetnumber(mTsf, layerIndex, programNumber, 0)) {
-            return false;
-        }
-        tsf_channel_set_volume(mTsf, layerIndex, mLayerVolumes[layerIndex].load());
-    }
-    mLayerPrograms[layerIndex] = programNumber;
-    return true;
+    // Keep instrument selection off the UI and audio locks; the audio callback
+    // applies it at a safe block boundary from the bounded command queue.
+    return enqueueMidiCommand({MidiCommandType::LayerProgram, layerIndex, programNumber, 0, 0.0f});
 }
 
 void AudioEngine::setLayerOctaveShift(int layerIndex, int octaves) {
@@ -1133,14 +1167,7 @@ void AudioEngine::processControlChangeLocked(int channel, int controller, int va
 }
 
 void AudioEngine::allNotesOff() {
-    {
-        std::lock_guard<std::mutex> lock(mSynthMutex);
-    processMidiCommandsLocked();
-        if (mTsf) {
-            tsf_note_off_all(mTsf);
-        }
-        for (auto& layerNotes : mLayerLastNotes) layerNotes.fill(-1);
-    }
+    enqueueMidiCommand({MidiCommandType::AllNotesOff, 0, 0, 0, 0.0f});
     {
         std::lock_guard<std::mutex> lock(mPadMutex);
         const bool ambientKit = (mCurrentBuiltinKit.load() == 5);
