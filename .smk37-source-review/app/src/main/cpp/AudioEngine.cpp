@@ -565,43 +565,38 @@ AudioEngine::~AudioEngine() {
 bool AudioEngine::start() {
     std::lock_guard<std::mutex> lock(mStreamMutex);
     if (mIsRunning.load() && mStream) {
-        return true;
+        const auto state = mStream->getState();
+        if (state == oboe::StreamState::Started) return true;
+
+        LOGE("Audio stream no longer started (state=%s); reopening",
+             oboe::convertToText(state));
+        mIsRunning.store(false, std::memory_order_release);
+        if (state != oboe::StreamState::Closed) mStream->close();
+        mStream.reset();
     }
 
+    // This is a live instrument, but it must coexist with Android media playback
+    // and audio route changes. Shared + LowLatency lets the system mixer arbitrate
+    // with video/music apps instead of losing an exclusive stream.
     oboe::AudioStreamBuilder builder;
     builder.setDirection(oboe::Direction::Output)
         ->setPerformanceMode(oboe::PerformanceMode::LowLatency)
-        ->setUsage(oboe::Usage::Game)
+        ->setUsage(oboe::Usage::Media)
         ->setContentType(oboe::ContentType::Music)
-        ->setSharingMode(oboe::SharingMode::Exclusive)
-        ->setSampleRate(48000)
+        ->setSharingMode(oboe::SharingMode::Shared)
         ->setFormat(oboe::AudioFormat::Float)
         ->setChannelCount(oboe::ChannelCount::Stereo)
-        ->setSampleRateConversionQuality(oboe::SampleRateConversionQuality::Medium)
         ->setDataCallback(this)
         ->setErrorCallback(this);
 
+    // Do not force 48 kHz here. Let Android choose the output device's native
+    // rate; the synth is configured to that actual rate below, avoiding needless
+    // resampling when another media stream changes the device mixer route.
     oboe::Result result = builder.openStream(mStream);
     if (result != oboe::Result::OK || !mStream) {
-        LOGE("Exclusive low-latency stream failed (%s), retrying Shared mode...",
+        LOGE("Failed to open shared low-latency Oboe stream: %s",
              oboe::convertToText(result));
-        oboe::AudioStreamBuilder fallbackBuilder;
-        fallbackBuilder.setDirection(oboe::Direction::Output)
-            ->setPerformanceMode(oboe::PerformanceMode::LowLatency)
-            ->setUsage(oboe::Usage::Game)
-            ->setContentType(oboe::ContentType::Music)
-            ->setSharingMode(oboe::SharingMode::Shared)
-            ->setSampleRate(48000)
-            ->setFormat(oboe::AudioFormat::Float)
-            ->setChannelCount(oboe::ChannelCount::Stereo)
-            ->setDataCallback(this)
-            ->setErrorCallback(this);
-
-        result = fallbackBuilder.openStream(mStream);
-        if (result != oboe::Result::OK || !mStream) {
-            LOGE("Failed to open Oboe stream: %s", oboe::convertToText(result));
-            return false;
-        }
+        return false;
     }
 
     mSampleRate = mStream->getSampleRate();
@@ -1556,10 +1551,17 @@ oboe::DataCallbackResult AudioEngine::onAudioReady(
 }
 
 void AudioEngine::onErrorAfterClose(
-    oboe::AudioStream* /*obsoletedStream*/,
+    oboe::AudioStream* obsoletedStream,
     oboe::Result error
 ) {
-    LOGE("Oboe stream error after close: %s. Restarting...", oboe::convertToText(error));
-    mIsRunning.store(false);
-    start();
+    LOGE("Oboe stream error after close: %s. Marking stream unavailable; it will be reopened when the app resumes.",
+         oboe::convertToText(error));
+
+    // Never call openStream()/requestStart() from Oboe's error callback thread.
+    // Detach only the stream that failed, so a newer stream cannot be discarded.
+    std::lock_guard<std::mutex> lock(mStreamMutex);
+    if (mStream && mStream.get() == obsoletedStream) {
+        mIsRunning.store(false, std::memory_order_release);
+        mStream.reset();
+    }
 }
