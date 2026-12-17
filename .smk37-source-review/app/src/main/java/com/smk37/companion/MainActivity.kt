@@ -32,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.smk37.companion.audio.SharedAudioEngine
 import com.smk37.companion.audio.StartupChime
 import com.smk37.companion.ui.CompanionRoute
 import com.smk37.companion.ui.MainViewModel
@@ -64,6 +65,13 @@ class MainActivity : ComponentActivity() {
                 SMK37CompanionApp()
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // File pickers, camera/media apps and route changes can close or invalidate
+        // an audio output stream. Reopen it when the instrument returns to foreground.
+        SharedAudioEngine.instance.start()
     }
 }
 
