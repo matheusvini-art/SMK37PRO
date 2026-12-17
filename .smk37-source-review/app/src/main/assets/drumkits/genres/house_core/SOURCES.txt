@@ -1,0 +1,5 @@
+Pack: Urban 808
+Source: https://github.com/octalmusic/octal-samples
+License: CC0-1.0 (the house-core sample pack and generated samples are dedicated to the public domain).
+Included material: synthesized sub kicks, punch kicks, snare, snap, clap, hi-hats, blip, shaker, noise and riser.
+Processing: converted to mono 48 kHz 16-bit PCM; one-shots trimmed to genre-pad duration limits and output gain adjusted.
