@@ -93,7 +93,7 @@ public:
     ) override;
 
 private:
-    enum class MidiCommandType : uint8_t { NoteOn, NoteOff, ControlChange, LayerVolume };
+    enum class MidiCommandType : uint8_t { NoteOn, NoteOff, ControlChange, LayerVolume, SelectPreset, LayerProgram, PadMidiConfig, PadKitChanged, AllNotesOff };
     struct MidiCommand {
         MidiCommandType type = MidiCommandType::NoteOn;
         int channel = 0;
