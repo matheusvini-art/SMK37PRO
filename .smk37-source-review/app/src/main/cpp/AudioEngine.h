@@ -93,6 +93,22 @@ public:
     ) override;
 
 private:
+    enum class MidiCommandType : uint8_t { NoteOn, NoteOff, ControlChange, LayerVolume };
+    struct MidiCommand {
+        MidiCommandType type = MidiCommandType::NoteOn;
+        int channel = 0;
+        int data1 = 0;
+        int data2 = 0;
+        float floatValue = 0.0f;
+    };
+
+    static constexpr uint64_t kMidiQueueCapacity = 1024;
+    bool enqueueMidiCommand(const MidiCommand& command);
+    void processMidiCommandsLocked();
+    void processNoteOnLocked(int channel, int note, int velocity);
+    void processNoteOffLocked(int channel, int note);
+    void processControlChangeLocked(int channel, int controller, int value);
+
     struct PadVoice {
         bool active = false;
         int padIndex = -1;
@@ -123,6 +139,13 @@ private:
     int32_t mChannelCount = 2;
 
     std::mutex mSynthMutex;
+    // USB MIDI and on-screen keys are serialized on producers; the audio
+    // callback drains this bounded queue without waiting on the MIDI thread.
+    std::array<MidiCommand, kMidiQueueCapacity> mMidiQueue{};
+    std::mutex mMidiQueueProducerMutex;
+    std::atomic<uint64_t> mMidiQueueWriteIndex{0};
+    std::atomic<uint64_t> mMidiQueueReadIndex{0};
+    std::atomic<uint64_t> mDroppedMidiCommands{0};
     tsf* mTsf = nullptr;
     int mCurrentPresetIndex = 0;
     std::atomic<int> mPadMidiChannel{9}; // zero-based MIDI channel 10 by default
