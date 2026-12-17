@@ -568,8 +568,8 @@ bool AudioEngine::start() {
         const auto state = mStream->getState();
         if (state == oboe::StreamState::Started) return true;
 
-        LOGE("Audio stream no longer started (state=%s); reopening",
-             oboe::convertToText(state));
+        LOGE("Audio stream no longer started (state=%d); reopening",
+             static_cast<int>(state));
         mIsRunning.store(false, std::memory_order_release);
         if (state != oboe::StreamState::Closed) mStream->close();
         mStream.reset();
