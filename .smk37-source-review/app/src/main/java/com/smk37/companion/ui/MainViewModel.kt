@@ -1791,7 +1791,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         stopRgbAnimations(clearQueue = true)
         rgbWriteQueue.close()
         midiController.release()
-        audioEngine.release()
+        // SharedAudioEngine is process-wide and is also used by StudioRecorderActivity.
+        // A ViewModel must not destroy its native handle when this Activity is recreated.
         super.onCleared()
     }
 }
