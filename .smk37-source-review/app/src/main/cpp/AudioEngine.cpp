@@ -464,6 +464,46 @@ AudioEngine::AudioEngine() {
     }
 }
 
+bool AudioEngine::enqueueMidiCommand(const MidiCommand& command) {
+    std::lock_guard<std::mutex> producerLock(mMidiQueueProducerMutex);
+    const uint64_t writeIndex = mMidiQueueWriteIndex.load(std::memory_order_relaxed);
+    const uint64_t readIndex = mMidiQueueReadIndex.load(std::memory_order_acquire);
+    if (writeIndex - readIndex >= kMidiQueueCapacity) {
+        mDroppedMidiCommands.fetch_add(1, std::memory_order_relaxed);
+        return false;
+    }
+    mMidiQueue[writeIndex % kMidiQueueCapacity] = command;
+    mMidiQueueWriteIndex.store(writeIndex + 1, std::memory_order_release);
+    return true;
+}
+
+void AudioEngine::processMidiCommandsLocked() {
+    uint64_t readIndex = mMidiQueueReadIndex.load(std::memory_order_relaxed);
+    const uint64_t writeIndex = mMidiQueueWriteIndex.load(std::memory_order_acquire);
+    while (readIndex < writeIndex) {
+        const MidiCommand command = mMidiQueue[readIndex % kMidiQueueCapacity];
+        ++readIndex;
+        mMidiQueueReadIndex.store(readIndex, std::memory_order_release);
+
+        switch (command.type) {
+            case MidiCommandType::NoteOn:
+                processNoteOnLocked(command.channel, command.data1, command.data2);
+                break;
+            case MidiCommandType::NoteOff:
+                processNoteOffLocked(command.channel, command.data1);
+                break;
+            case MidiCommandType::ControlChange:
+                processControlChangeLocked(command.channel, command.data1, command.data2);
+                break;
+            case MidiCommandType::LayerVolume:
+                if (mTsf && command.channel >= 0 && command.channel < 4) {
+                    tsf_channel_set_volume(mTsf, command.channel, command.floatValue);
+                }
+                break;
+        }
+    }
+}
+
 AudioEngine::~AudioEngine() {
     stop();
     stopRecording();
@@ -486,6 +526,7 @@ bool AudioEngine::start() {
         ->setUsage(oboe::Usage::Game)
         ->setContentType(oboe::ContentType::Music)
         ->setSharingMode(oboe::SharingMode::Exclusive)
+        ->setSampleRate(48000)
         ->setFormat(oboe::AudioFormat::Float)
         ->setChannelCount(oboe::ChannelCount::Stereo)
         ->setSampleRateConversionQuality(oboe::SampleRateConversionQuality::Medium)
@@ -502,6 +543,7 @@ bool AudioEngine::start() {
             ->setUsage(oboe::Usage::Game)
             ->setContentType(oboe::ContentType::Music)
             ->setSharingMode(oboe::SharingMode::Shared)
+            ->setSampleRate(48000)
             ->setFormat(oboe::AudioFormat::Float)
             ->setChannelCount(oboe::ChannelCount::Stereo)
             ->setDataCallback(this)
@@ -517,11 +559,10 @@ bool AudioEngine::start() {
     mSampleRate = mStream->getSampleRate();
     mChannelCount = mStream->getChannelCount();
 
-    // Two bursts are Oboe's usual low-latency starting point. The previous
-    // default buffer could be several bursts larger and make live MIDI feel soft.
-    // Oboe clamps this request to the stream's supported capacity on each device.
+    // Target one hardware burst for live USB-MIDI playing. Oboe clamps this
+    // request to the minimum size supported by the device.
     const int32_t framesPerBurst = std::max(1, mStream->getFramesPerBurst());
-    const int32_t requestedBufferFrames = framesPerBurst * 2;
+    const int32_t requestedBufferFrames = framesPerBurst;
     (void)mStream->setBufferSizeInFrames(requestedBufferFrames);
     LOGI("Low-latency buffer: requested=%d actual=%d capacity=%d bursts=%d",
          requestedBufferFrames,
@@ -555,8 +596,10 @@ bool AudioEngine::start() {
     }
 
     mIsRunning.store(true);
-    LOGI("Oboe audio stream started: sampleRate=%d, channels=%d, framesPerBurst=%d",
-         mSampleRate, mChannelCount, mStream->getFramesPerBurst());
+    LOGI("Oboe live output: sampleRate=%d, channels=%d, burst=%d, buffer=%d frames (%.2f ms)",
+         mSampleRate, mChannelCount, mStream->getFramesPerBurst(),
+         mStream->getBufferSizeInFrames(),
+         1000.0 * static_cast<double>(mStream->getBufferSizeInFrames()) / std::max(1, mSampleRate));
     return true;
 }
 
@@ -580,6 +623,7 @@ bool AudioEngine::loadSoundFontFromPath(const std::string& path) {
     tsf_set_output(loaded, TSF_STEREO_INTERLEAVED, mSampleRate > 0 ? mSampleRate : 48000, 0.0f);
 
     std::lock_guard<std::mutex> lock(mSynthMutex);
+    processMidiCommandsLocked();
     if (mTsf) {
         tsf_close(mTsf);
     }
@@ -608,6 +652,7 @@ bool AudioEngine::loadSoundFontFromBytes(const uint8_t* data, size_t size) {
     tsf_set_output(loaded, TSF_STEREO_INTERLEAVED, mSampleRate > 0 ? mSampleRate : 48000, 0.0f);
 
     std::lock_guard<std::mutex> lock(mSynthMutex);
+    processMidiCommandsLocked();
     if (mTsf) {
         tsf_close(mTsf);
     }
@@ -641,6 +686,7 @@ std::string AudioEngine::getPresetName(int index) const {
 
 void AudioEngine::selectPreset(int index) {
     std::lock_guard<std::mutex> lock(mSynthMutex);
+    processMidiCommandsLocked();
     if (!mTsf) return;
     int count = tsf_get_presetcount(mTsf);
     if (index >= 0 && index < count) {
@@ -700,6 +746,7 @@ void AudioEngine::setPadMidiConfig(int channel, int baseNote) {
     const int previousChannel = mPadMidiChannel.exchange(safeChannel);
     mPadBaseNote.store(safeBase);
     std::lock_guard<std::mutex> lock(mSynthMutex);
+    processMidiCommandsLocked();
     if (mTsf && previousChannel != safeChannel) {
         tsf_channel_set_presetindex(mTsf, previousChannel, mCurrentPresetIndex);
     }
@@ -810,15 +857,15 @@ void AudioEngine::setMasterVolume(float volume) {
 void AudioEngine::setLayerVolume(int layerIndex, float volume) {
     if (layerIndex < 0 || layerIndex >= 4) return;
     const float safeVolume = std::clamp(volume, 0.0f, 1.0f);
-    mLayerVolumes[layerIndex].store(safeVolume);
-    std::lock_guard<std::mutex> lock(mSynthMutex);
-    if (mTsf) tsf_channel_set_volume(mTsf, layerIndex, safeVolume);
+    mLayerVolumes[layerIndex].store(safeVolume, std::memory_order_relaxed);
+    enqueueMidiCommand({MidiCommandType::LayerVolume, layerIndex, 0, 0, safeVolume});
 }
 
 bool AudioEngine::setLayerProgram(int layerIndex, int programNumber) {
     if (layerIndex < 0 || layerIndex >= 4 || programNumber < -1 || programNumber > 127) return false;
     if (programNumber == -1 && layerIndex != 0) return false;
     std::lock_guard<std::mutex> lock(mSynthMutex);
+    processMidiCommandsLocked();
     if (mTsf) {
         if (layerIndex == 0 && programNumber == -1) {
             tsf_channel_set_presetindex(mTsf, 0, mCurrentPresetIndex);
@@ -957,14 +1004,29 @@ void AudioEngine::noteOn(int channel, int note, int velocity) {
         return;
     }
     if (channel < 0 || channel > 15 || note < 0 || note > 127) return;
+    enqueueMidiCommand({MidiCommandType::NoteOn, channel, note, velocity, 0.0f});
+}
 
-    const int padChannel = mPadMidiChannel.load();
+void AudioEngine::noteOff(int channel, int note) {
+    if (channel < 0 || channel > 15 || note < 0 || note > 127) return;
+    enqueueMidiCommand({MidiCommandType::NoteOff, channel, note, 0, 0.0f});
+}
+
+void AudioEngine::controlChange(int channel, int controller, int value) {
+    if (channel < 0 || channel > 15 || controller < 0 || controller > 127) return;
+    enqueueMidiCommand({MidiCommandType::ControlChange, channel, controller, value, 0.0f});
+}
+
+void AudioEngine::processNoteOnLocked(int channel, int note, int velocity) {
+    if (velocity <= 0 || channel < 0 || channel > 15 || note < 0 || note > 127 || !mTsf) return;
+
+    const int padChannel = mPadMidiChannel.load(std::memory_order_relaxed);
     if (channel == padChannel) {
         static constexpr int kPadMidiOffsets[NUM_PADS] = {
             4, 5, 6, 7, 12, 13, 14, 15,
             0, 1, 2, 3, 8, 9, 10, 11
         };
-        const int midiOffset = note - mPadBaseNote.load();
+        const int midiOffset = note - mPadBaseNote.load(std::memory_order_relaxed);
         int padIndex = -1;
         for (int i = 0; i < NUM_PADS; ++i) {
             if (kPadMidiOffsets[i] == midiOffset) { padIndex = i; break; }
@@ -979,52 +1041,43 @@ void AudioEngine::noteOn(int channel, int note, int velocity) {
             return;
         }
 
-        // No WAV loaded? Play the matching note from the SF2 percussion bank.
-        // Do not silence the SMK-37 pads merely because a custom WAV is absent.
         const float velFloat = std::clamp(static_cast<float>(velocity) / 127.0f, 0.0f, 1.0f);
         int drumNote = note;
-        const int selectedKit = mCurrentBuiltinKit.load();
+        const int selectedKit = mCurrentBuiltinKit.load(std::memory_order_relaxed);
         if (padIndex >= 0 && selectedKit == 16) {
-            // General MIDI Latin percussion notes 60–75: bongos, congas,
-            // timbales, agogos, cabasa, maracas, whistles, guiro and claves.
             drumNote = 60 + padIndex;
         } else if (padIndex >= 0 && selectedKit >= 7 && selectedKit <= 17) {
-            // Keep the physical 4x4 pad order aligned with GM drum labels,
-            // regardless of the MIDI note numbers sent by the controller.
             drumNote = 36 + padIndex;
         }
-        std::lock_guard<std::mutex> synthLock(mSynthMutex);
-        if (mTsf) {
-            applyPadDrumProgramLocked(channel);
-            tsf_channel_note_on(mTsf, channel, drumNote, velFloat);
-        }
+        applyPadDrumProgramLocked(channel);
+        tsf_channel_note_on(mTsf, channel, drumNote, velFloat);
         return;
     }
 
-    const int transposed = std::clamp(note + (mOctaveShift.load() * 12), 0, 127);
+    const int transposed = std::clamp(note + (mOctaveShift.load(std::memory_order_relaxed) * 12), 0, 127);
     const float velFloat = std::clamp(static_cast<float>(velocity) / 127.0f, 0.0f, 1.0f);
-    std::lock_guard<std::mutex> synthLock(mSynthMutex);
-    if (mTsf) {
-        // Every keyboard note feeds the four independent performance layers.
-        // Their channel volumes are driven individually by the SMK-37 faders.
-        for (int layer = 0; layer < 4; ++layer) {
-            const int layerNote = std::clamp(
-                transposed + (mLayerOctaveShifts[layer].load() * 12), 0, 127
-            );
-            mLayerLastNotes[layer][note] = layerNote;
-            tsf_channel_note_on(mTsf, layer, layerNote, velFloat);
+    // Muted layers should not allocate or render extra SoundFont voices.
+    for (int layer = 0; layer < 4; ++layer) {
+        if (mLayerVolumes[layer].load(std::memory_order_relaxed) <= 0.0001f) {
+            mLayerLastNotes[layer][note] = -1;
+            continue;
         }
+        const int layerNote = std::clamp(
+            transposed + (mLayerOctaveShifts[layer].load(std::memory_order_relaxed) * 12), 0, 127
+        );
+        mLayerLastNotes[layer][note] = layerNote;
+        tsf_channel_note_on(mTsf, layer, layerNote, velFloat);
     }
 }
 
-void AudioEngine::noteOff(int channel, int note) {
-    if (channel < 0 || channel > 15 || note < 0 || note > 127) return;
-    if (channel == mPadMidiChannel.load()) {
+void AudioEngine::processNoteOffLocked(int channel, int note) {
+    if (channel < 0 || channel > 15 || note < 0 || note > 127 || !mTsf) return;
+    if (channel == mPadMidiChannel.load(std::memory_order_relaxed)) {
         static constexpr int kPadMidiOffsets[NUM_PADS] = {
             4, 5, 6, 7, 12, 13, 14, 15,
             0, 1, 2, 3, 8, 9, 10, 11
         };
-        const int midiOffset = note - mPadBaseNote.load();
+        const int midiOffset = note - mPadBaseNote.load(std::memory_order_relaxed);
         int padIndex = -1;
         for (int i = 0; i < NUM_PADS; ++i) {
             if (kPadMidiOffsets[i] == midiOffset) { padIndex = i; break; }
@@ -1032,8 +1085,8 @@ void AudioEngine::noteOff(int channel, int note) {
         if (padIndex >= 0 && padIndex < NUM_PADS) {
             std::lock_guard<std::mutex> padLock(mPadMutex);
             if (mPadSamples[padIndex].valid) {
-                const int mode = mPadPlaybackModes[padIndex].load();
-                if ((mode == 1) || (mCurrentBuiltinKit.load() == 5)) {
+                const int mode = mPadPlaybackModes[padIndex].load(std::memory_order_relaxed);
+                if ((mode == 1) || (mCurrentBuiltinKit.load(std::memory_order_relaxed) == 5)) {
                     for (auto& voice : mPadVoices) {
                         if (voice.active && voice.padIndex == padIndex && voice.held) {
                             voice.held = false;
@@ -1042,44 +1095,35 @@ void AudioEngine::noteOff(int channel, int note) {
                         }
                     }
                 }
-                return; // One-shot finishes; loop mode is toggled off by tapping again.
+                return;
             }
         }
         int drumNote = note;
-        const int selectedKit = mCurrentBuiltinKit.load();
+        const int selectedKit = mCurrentBuiltinKit.load(std::memory_order_relaxed);
         if (padIndex >= 0 && selectedKit == 16) {
             drumNote = 60 + padIndex;
         } else if (padIndex >= 0 && selectedKit >= 7 && selectedKit <= 17) {
             drumNote = 36 + padIndex;
         }
-        std::lock_guard<std::mutex> synthLock(mSynthMutex);
-        if (mTsf) {
-            applyPadDrumProgramLocked(channel);
-            tsf_channel_note_off(mTsf, channel, drumNote);
-        }
+        applyPadDrumProgramLocked(channel);
+        tsf_channel_note_off(mTsf, channel, drumNote);
         return;
     }
 
-    const int transposed = std::clamp(note + (mOctaveShift.load() * 12), 0, 127);
-    std::lock_guard<std::mutex> synthLock(mSynthMutex);
-    if (mTsf) {
-        for (int layer = 0; layer < 4; ++layer) {
-            const int lastNote = mLayerLastNotes[layer][note];
-            const int layerNote = lastNote >= 0 ? lastNote : std::clamp(
-                transposed + (mLayerOctaveShifts[layer].load() * 12), 0, 127
-            );
-            tsf_channel_note_off(mTsf, layer, layerNote);
-            mLayerLastNotes[layer][note] = -1;
-        }
+    const int transposed = std::clamp(note + (mOctaveShift.load(std::memory_order_relaxed) * 12), 0, 127);
+    for (int layer = 0; layer < 4; ++layer) {
+        const int lastNote = mLayerLastNotes[layer][note];
+        const int layerNote = lastNote >= 0 ? lastNote : std::clamp(
+            transposed + (mLayerOctaveShifts[layer].load(std::memory_order_relaxed) * 12), 0, 127
+        );
+        if (lastNote >= 0) tsf_channel_note_off(mTsf, layer, layerNote);
+        mLayerLastNotes[layer][note] = -1;
     }
 }
 
-void AudioEngine::controlChange(int channel, int controller, int value) {
-    // Route supported MIDI CC messages through TinySoundFont's channel API.
-    // This keeps volume, sustain and other channel controls aligned with channel notes.
-    std::lock_guard<std::mutex> lock(mSynthMutex);
+void AudioEngine::processControlChangeLocked(int channel, int controller, int value) {
     if (!mTsf || channel < 0 || channel > 15) return;
-    if (channel == mPadMidiChannel.load()) {
+    if (channel == mPadMidiChannel.load(std::memory_order_relaxed)) {
         tsf_channel_midi_control(mTsf, channel, controller, value);
     } else {
         for (int layer = 0; layer < 4; ++layer) {
@@ -1091,6 +1135,7 @@ void AudioEngine::controlChange(int channel, int controller, int value) {
 void AudioEngine::allNotesOff() {
     {
         std::lock_guard<std::mutex> lock(mSynthMutex);
+    processMidiCommandsLocked();
         if (mTsf) {
             tsf_note_off_all(mTsf);
         }
@@ -1116,7 +1161,8 @@ void AudioEngine::allNotesOff() {
 }
 
 void AudioEngine::renderPadVoices(float* stereoOut, int32_t numFrames) {
-    std::lock_guard<std::mutex> lock(mPadMutex);
+    std::unique_lock<std::mutex> lock(mPadMutex, std::try_to_lock);
+    if (!lock.owns_lock()) return;
     for (auto& voice : mPadVoices) {
         if (!voice.active) continue;
         const WavSampleBuffer& sample = mPadSamples[voice.padIndex];
@@ -1306,6 +1352,7 @@ oboe::DataCallbackResult AudioEngine::onAudioReady(
     // 1. Render TinySoundFont melodic synth
     {
         std::lock_guard<std::mutex> lock(mSynthMutex);
+        processMidiCommandsLocked();
         if (mTsf) {
             tsf_render_float(mTsf, out, numFrames, 0);
         }
@@ -1321,6 +1368,18 @@ oboe::DataCallbackResult AudioEngine::onAudioReady(
         out[i] = std::tanh(s);
     }
 
+    // Bypass chorus, delay, reverb and EQ entirely when all controls are neutral.
+    // This materially reduces callback work on mid-range phones such as Galaxy M34.
+    const bool bypassFx =
+        mDelayMix.load(std::memory_order_relaxed) <= 0.0001f &&
+        mReverbMix.load(std::memory_order_relaxed) <= 0.0001f &&
+        mChorusMix.load(std::memory_order_relaxed) <= 0.0001f &&
+        mDrive.load(std::memory_order_relaxed) <= 0.0001f &&
+        std::abs(mStereoWidth.load(std::memory_order_relaxed) - 1.0f) <= 0.0001f &&
+        std::abs(mEqLowDb.load(std::memory_order_relaxed)) <= 0.0001f &&
+        std::abs(mEqMidDb.load(std::memory_order_relaxed)) <= 0.0001f &&
+        std::abs(mEqHighDb.load(std::memory_order_relaxed)) <= 0.0001f;
+    if (!bypassFx) {
     // Musical FX bus. All buffers are allocated before the real-time callback;
     // no heap work or locks are performed while rendering audio.
     const size_t effectFrames = mDelayBuffer.size() / 2;
@@ -1460,6 +1519,7 @@ oboe::DataCallbackResult AudioEngine::onAudioReady(
         mEqLowGainCurrent = eqLowGainCurrent;
         mEqMidGainCurrent = eqMidGainCurrent;
         mEqHighGainCurrent = eqHighGainCurrent;
+    }
     }
 
     // Tap the final digital mix (SoundFont + WAV pads + master level + effects), before it leaves Oboe.
