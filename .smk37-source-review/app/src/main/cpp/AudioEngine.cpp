@@ -1018,7 +1018,7 @@ void AudioEngine::controlChange(int channel, int controller, int value) {
 }
 
 void AudioEngine::processNoteOnLocked(int channel, int note, int velocity) {
-    if (velocity <= 0 || channel < 0 || channel > 15 || note < 0 || note > 127 || !mTsf) return;
+    if (velocity <= 0 || channel < 0 || channel > 15 || note < 0 || note > 127) return;
 
     const int padChannel = mPadMidiChannel.load(std::memory_order_relaxed);
     if (channel == padChannel) {
@@ -1049,11 +1049,13 @@ void AudioEngine::processNoteOnLocked(int channel, int note, int velocity) {
         } else if (padIndex >= 0 && selectedKit >= 7 && selectedKit <= 17) {
             drumNote = 36 + padIndex;
         }
+        if (!mTsf) return;
         applyPadDrumProgramLocked(channel);
         tsf_channel_note_on(mTsf, channel, drumNote, velFloat);
         return;
     }
 
+    if (!mTsf) return;
     const int transposed = std::clamp(note + (mOctaveShift.load(std::memory_order_relaxed) * 12), 0, 127);
     const float velFloat = std::clamp(static_cast<float>(velocity) / 127.0f, 0.0f, 1.0f);
     // Muted layers should not allocate or render extra SoundFont voices.
@@ -1071,7 +1073,7 @@ void AudioEngine::processNoteOnLocked(int channel, int note, int velocity) {
 }
 
 void AudioEngine::processNoteOffLocked(int channel, int note) {
-    if (channel < 0 || channel > 15 || note < 0 || note > 127 || !mTsf) return;
+    if (channel < 0 || channel > 15 || note < 0 || note > 127) return;
     if (channel == mPadMidiChannel.load(std::memory_order_relaxed)) {
         static constexpr int kPadMidiOffsets[NUM_PADS] = {
             4, 5, 6, 7, 12, 13, 14, 15,
@@ -1105,11 +1107,13 @@ void AudioEngine::processNoteOffLocked(int channel, int note) {
         } else if (padIndex >= 0 && selectedKit >= 7 && selectedKit <= 17) {
             drumNote = 36 + padIndex;
         }
+        if (!mTsf) return;
         applyPadDrumProgramLocked(channel);
         tsf_channel_note_off(mTsf, channel, drumNote);
         return;
     }
 
+    if (!mTsf) return;
     const int transposed = std::clamp(note + (mOctaveShift.load(std::memory_order_relaxed) * 12), 0, 127);
     for (int layer = 0; layer < 4; ++layer) {
         const int lastNote = mLayerLastNotes[layer][note];
