@@ -32,6 +32,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlin.random.Random
 
 enum class CompanionRoute {
@@ -94,6 +96,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private var padFlashJob: Job? = null
     private var masterMidiPersistJob: Job? = null
+    // Serialize expensive SF2 parsing and avoid reloading the same file on every preset change.
+    private val soundFontLoadMutex = Mutex()
+    private var soundFontLoadJob: Job? = null
+    @Volatile private var loadedSoundFontSource: String? = null
+    @Volatile private var requestedSoundFontSource: String? = null
+    @Volatile private var lastMidiStatusUpdateNanos: Long = 0L
     private var effectPersistJob: Job? = null
     private var padKitLoadJob: Job? = null
     private var padKitLoadKey: String? = null
@@ -249,17 +257,27 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
         val savedSoundFont = preset.soundFontUriString
         if (!savedSoundFont.isNullOrBlank()) {
-            val uri = Uri.parse(savedSoundFont)
-            if (audioEngine.loadSoundFontFromUri(getApplication(), uri)) {
-                refreshSoundFontPresets(preset.soundFontPresetIndex)
+            val source = "uri:$savedSoundFont"
+            if (loadedSoundFontSource == source) {
+                // Same SF2: switch only the preset index, without parsing/replacing
+                // the large SoundFont while the musician is playing.
+                audioEngine.selectPreset(preset.soundFontPresetIndex)
+            } else if (requestedSoundFontSource != source) {
+                requestSoundFontLoad(
+                    source = source,
+                    selectedIndex = { _uiState.value.activePreset.soundFontPresetIndex },
+                    loader = { audioEngine.loadSoundFontFromUri(getApplication(), Uri.parse(savedSoundFont)) }
+                )
             }
-        } else if (audioEngine.getPresetCount() == 0) {
-            viewModelScope.launch(Dispatchers.IO) {
-                val loaded = audioEngine.loadSoundFontFromAsset(getApplication(), "GeneralUser-GS.sf2")
-                if (loaded) {
-                    withContext(Dispatchers.Main) { refreshSoundFontPresets(0) }
-                }
-            }
+        } else if (audioEngine.getPresetCount() == 0 &&
+            loadedSoundFontSource != "asset:GeneralUser-GS.sf2" &&
+            requestedSoundFontSource != "asset:GeneralUser-GS.sf2"
+        ) {
+            requestSoundFontLoad(
+                source = "asset:GeneralUser-GS.sf2",
+                selectedIndex = { 0 },
+                loader = { audioEngine.loadSoundFontFromAsset(getApplication(), "GeneralUser-GS.sf2") }
+            )
         }
 
         if (_uiState.value.isMidiConnected) {
@@ -299,6 +317,43 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 soundFontPresets = names,
                 activePresetId = it.activePresetId
             )
+        }
+    }
+
+    private fun requestSoundFontLoad(
+        source: String,
+        selectedIndex: () -> Int,
+        loader: () -> Boolean,
+        onLoaded: (() -> Unit)? = null
+    ) {
+        if (loadedSoundFontSource == source) {
+            onLoaded?.invoke()
+            return
+        }
+        if (requestedSoundFontSource == source) return
+
+        requestedSoundFontSource = source
+        soundFontLoadJob?.cancel()
+        soundFontLoadJob = viewModelScope.launch {
+            soundFontLoadMutex.withLock {
+                if (loadedSoundFontSource == source) {
+                    if (requestedSoundFontSource == source) requestedSoundFontSource = null
+                    onLoaded?.invoke()
+                    return@withLock
+                }
+
+                _uiState.update { it.copy(statusMessage = "Carregando SoundFont…") }
+                val loaded = withContext(Dispatchers.IO) { loader() }
+                if (requestedSoundFontSource == source) requestedSoundFontSource = null
+
+                if (loaded) {
+                    loadedSoundFontSource = source
+                    refreshSoundFontPresets(selectedIndex())
+                    onLoaded?.invoke()
+                } else {
+                    _uiState.update { it.copy(statusMessage = "Falha ao carregar SoundFont (.sf2)") }
+                }
+            }
         }
     }
 
@@ -518,21 +573,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun loadSoundFont(uri: Uri, displayName: String) {
-        val loaded = audioEngine.loadSoundFontFromUri(getApplication(), uri)
-        if (!loaded) {
-            _uiState.update { it.copy(statusMessage = "Falha ao carregar SoundFont (.sf2)") }
-            return
-        }
-        refreshSoundFontPresets(0)
-        updateActivePreset {
-            it.copy(
-                soundFontUriString = uri.toString(),
-                soundFontLabel = displayName,
-                soundFontPresetIndex = 0
-            )
-        }
-        persistCurrentState()
-        _uiState.update { it.copy(statusMessage = "SoundFont carregado: $displayName") }
+        requestSoundFontLoad(
+            source = "uri:$uri",
+            selectedIndex = { 0 },
+            loader = { audioEngine.loadSoundFontFromUri(getApplication(), uri) },
+            onLoaded = {
+                updateActivePreset {
+                    it.copy(
+                        soundFontUriString = uri.toString(),
+                        soundFontLabel = displayName,
+                        soundFontPresetIndex = 0
+                    )
+                }
+                persistCurrentState()
+                _uiState.update { it.copy(statusMessage = "SoundFont carregado: $displayName") }
+            }
+        )
     }
 
     fun selectSoundFontPreset(index: Int) {
@@ -1489,23 +1545,39 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { it.copy(statusMessage = null) }
     }
 
+    private fun updateMidiStatus(message: String) {
+        // MIDI knobs and aftertouch can send dense event streams. Do not force a
+        // Compose update for every diagnostic string while live audio is running.
+        val now = System.nanoTime()
+        if (now - lastMidiStatusUpdateNanos >= 80_000_000L) {
+            lastMidiStatusUpdateNanos = now
+            _uiState.update { it.copy(lastMidiInputMessage = message) }
+        }
+    }
+
     private fun handleMidiEvent(event: MidiEvent) {
         when (event) {
             is MidiEvent.NoteOn -> {
                 val state = _uiState.value
                 val binding = "NOTE:${event.channel}:${event.note}"
-                _uiState.update { it.copy(lastMidiInputMessage = "Nota ON ${event.note} · CH ${event.channel + 1} · vel ${event.velocity}") }
                 when {
-                    state.learningGlobalControlIndex != null -> handleAssignableControl(
-                        binding = binding,
-                        rawValue = event.velocity,
-                        displayName = "Nota ${event.note} · CH ${event.channel + 1}"
-                    )
-                    state.globalMidiBindings.indexOf(binding) >= 0 -> applyGlobalControlValue(
-                        state.globalMidiBindings.indexOf(binding), event.velocity
-                    )
+                    state.learningGlobalControlIndex != null -> {
+                        updateMidiStatus("Nota ON ${event.note} · CH ${event.channel + 1} · vel ${event.velocity}")
+                        handleAssignableControl(
+                            binding = binding,
+                            rawValue = event.velocity,
+                            displayName = "Nota ${event.note} · CH ${event.channel + 1}"
+                        )
+                    }
+                    state.globalMidiBindings.indexOf(binding) >= 0 -> {
+                        updateMidiStatus("Nota ON ${event.note} · CH ${event.channel + 1} · vel ${event.velocity}")
+                        applyGlobalControlValue(state.globalMidiBindings.indexOf(binding), event.velocity)
+                    }
                     else -> {
+                        // Send the note to the native engine before UI diagnostics,
+                        // active-key state, and the physical-pad RGB feedback.
                         audioEngine.noteOn(event.channel, event.note, event.velocity)
+                        updateMidiStatus("Nota ON ${event.note} · CH ${event.channel + 1} · vel ${event.velocity}")
                         if (event.channel == state.padMidiChannel - 1) {
                             val padIdx = Smk37RgbProtocol.padIndexForMidiNote(event.note, state.padBaseNote)
                             if (padIdx in 0 until Smk37RgbProtocol.PAD_COUNT) {
@@ -1521,8 +1593,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             is MidiEvent.NoteOff -> {
                 val state = _uiState.value
                 val binding = "NOTE:${event.channel}:${event.note}"
-                _uiState.update { it.copy(lastMidiInputMessage = "Nota OFF ${event.note} · CH ${event.channel + 1}") }
                 if (state.learningGlobalControlIndex != null) {
+                    updateMidiStatus("Nota OFF ${event.note} · CH ${event.channel + 1}")
                     handleAssignableControl(
                         binding = binding,
                         rawValue = 0,
@@ -1531,9 +1603,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 } else {
                     val assignedIndex = state.globalMidiBindings.indexOf(binding)
                     if (assignedIndex >= 0) {
+                        updateMidiStatus("Nota OFF ${event.note} · CH ${event.channel + 1}")
                         applyGlobalControlValue(assignedIndex, 0)
                     } else {
                         audioEngine.noteOff(event.channel, event.note)
+                        updateMidiStatus("Nota OFF ${event.note} · CH ${event.channel + 1}")
                         if (event.channel != state.padMidiChannel - 1) {
                             _uiState.update { it.copy(activeNotes = it.activeNotes - event.note) }
                         }
@@ -1541,37 +1615,37 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
             is MidiEvent.ControlChange -> {
-                _uiState.update { it.copy(lastMidiInputMessage = "CC ${event.controller} · CH ${event.channel + 1} · valor ${event.value}") }
+                updateMidiStatus("CC ${event.controller} · CH ${event.channel + 1} · valor ${event.value}")
                 handleAssignableControl(
-                binding = "CC:${event.controller}",
-                rawValue = event.value,
-                ccNumber = event.controller,
-                midiChannel = event.channel,
-                displayName = "CC ${event.controller}"
+                    binding = "CC:${event.controller}",
+                    rawValue = event.value,
+                    ccNumber = event.controller,
+                    midiChannel = event.channel,
+                    displayName = "CC ${event.controller}"
                 )
             }
             is MidiEvent.ChannelAftertouch -> {
-                _uiState.update { it.copy(lastMidiInputMessage = "Aftertouch · CH ${event.channel + 1} · valor ${event.pressure}") }
+                updateMidiStatus("Aftertouch · CH ${event.channel + 1} · valor ${event.pressure}")
                 handleAssignableControl(
-                binding = "AT:${event.channel}",
-                rawValue = event.pressure,
-                displayName = "Aftertouch CH ${event.channel + 1}"
+                    binding = "AT:${event.channel}",
+                    rawValue = event.pressure,
+                    displayName = "Aftertouch CH ${event.channel + 1}"
                 )
             }
             is MidiEvent.PolyAftertouch -> {
-                _uiState.update { it.copy(lastMidiInputMessage = "Poly Aftertouch · CH ${event.channel + 1} · nota ${event.note} · valor ${event.pressure}") }
+                updateMidiStatus("Poly Aftertouch · CH ${event.channel + 1} · nota ${event.note} · valor ${event.pressure}")
                 handleAssignableControl(
-                binding = "PAT:${event.channel}",
-                rawValue = event.pressure,
-                displayName = "Poly Aftertouch CH ${event.channel + 1}"
+                    binding = "PAT:${event.channel}",
+                    rawValue = event.pressure,
+                    displayName = "Poly Aftertouch CH ${event.channel + 1}"
                 )
             }
             is MidiEvent.PitchBend -> {
-                _uiState.update { it.copy(lastMidiInputMessage = "Pitch Bend · CH ${event.channel + 1} · valor ${event.value}") }
+                updateMidiStatus("Pitch Bend · CH ${event.channel + 1} · valor ${event.value}")
                 handleAssignableControl(
-                binding = "PB:${event.channel}",
-                rawValue = (event.value * 127f / 16383f).toInt().coerceIn(0, 127),
-                displayName = "Pitch Bend CH ${event.channel + 1}"
+                    binding = "PB:${event.channel}",
+                    rawValue = (event.value * 127f / 16383f).toInt().coerceIn(0, 127),
+                    displayName = "Pitch Bend CH ${event.channel + 1}"
                 )
             }
         }
