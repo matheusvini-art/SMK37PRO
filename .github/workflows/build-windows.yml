@@ -10,6 +10,7 @@ on:
       - "windows-pc-audio-ui-20261219"
       - "windows-pc-flicker-layout-fix-20261218"
       - "windows-pc-rgb-ui-startup-20261219"
+      - "smk37-commercial-redesign-20261219"
   workflow_dispatch:
 
 permissions:
