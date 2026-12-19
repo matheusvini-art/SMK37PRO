@@ -1,6 +1,6 @@
 # SMK-37 PRO — Commercial Redesign Specification
 Branch: `smk37-commercial-redesign-20261219`
-Baseline: Android 2.7.3 source snapshot + current Windows x64 source.
+Baseline: Android 2.7.3 base with the v34–v40 integration patch stack + current Windows x64 source.
 
 ## 1. Audit summary
 
