@@ -876,7 +876,7 @@ void applySlider(int id, float value) {
         case SliderChorusRate: gChorusRate = value; break;
         case SliderDrive: gDrive = value; break;
         case SliderStereoWidth: gStereoWidth = value; break;
-        case SliderRgbBpm: gRgbBpm = std::clamp(static_cast<int>(std::round(value)), 40, 240); saveRgbSettings(); break;
+        case SliderRgbBpm: gRgbBpm = std::clamp(static_cast<int>(std::round(value)), 40, 240); break;
         default: break;
         }
         if (gAudio) {
@@ -1915,6 +1915,7 @@ void onMouseMove(HWND hwnd, int x, int y) {
 
 void releaseMouse(HWND hwnd) {
     if (gDragging) {
+        if (gDraggingSlider == SliderRgbBpm) saveRgbSettings();
         gDragging = false;
         gDraggingSlider = -1;
         ReleaseCapture();
