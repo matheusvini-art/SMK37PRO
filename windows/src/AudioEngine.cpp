@@ -289,7 +289,7 @@ void AudioEngine::applyMidi(uint32_t message) {
     if ((message & 0xFF000000u) == 0xFF000000u) {
         const int command = static_cast<int>((message >> 16) & 0xFFu);
         const int target = static_cast<int>((message >> 8) & 0xFFu);
-        const int value = static_cast<int>(message & 0xFFu);
+        const int value = static_cast<int>(message & 0xFFFFu);
         tsf* synth = activeSynth_.load(std::memory_order_acquire);
         if (synth && command == 1) {
             const int count = tsf_get_presetcount(synth);
@@ -504,7 +504,7 @@ std::wstring AudioEngine::presetName(int index) const {
 void AudioEngine::selectPreset(int index) {
     const int count = presetCount();
     if (index < 0 || index >= count) return;
-    const uint32_t message = 0xFF010000u | static_cast<uint32_t>(index & 0xFF);
+    const uint32_t message = 0xFF010000u | static_cast<uint32_t>(index & 0xFFFF);
     sendMidi(message);
 }
 
@@ -518,9 +518,10 @@ void AudioEngine::setLayerVolume(int layer, float volume) {
 }
 
 void AudioEngine::setLayerProgram(int layer, int program) {
-    if (layer < 0 || layer >= 4 || program < 0 || program > 127) return;
+    if (layer < 0 || layer >= 4 || program < -1 || program > 127) return;
+    const uint32_t encodedProgram = program < 0 ? 255u : static_cast<uint32_t>(program);
     const uint32_t message = 0xFF020000u | (static_cast<uint32_t>(layer & 0xFF) << 8) |
-        static_cast<uint32_t>(program & 0xFF);
+        encodedProgram;
     sendMidi(message);
 }
 
