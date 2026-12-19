@@ -1,58 +1,64 @@
-# SMK-37 PRO Studio — Windows
+# SMK37 COMPANION PRO — WINDOWS 10
 
-Aplicativo Windows 10 x64 independente da versão Android.
+Versão para Windows do SMK37 Companion Pro. Desenvolvida para o M-VAVE SMK-37 Pro conectado por um único cabo USB-C.
 
-## O que esta primeira compilação implementa
+## Interface
 
-- Entrada MIDI USB via API nativa WinMM, com detecção do dispositivo SMK-37 Pro.
-- Saída de áudio USB via WASAPI usando o endpoint de áudio do Windows. O app procura automaticamente por SMK-37 Pro e permite escolher outra saída na lista.
-- Motor de síntese polifônico com SoundFont 2 (SF2) usando TinySoundFont.
-- Som de teste interno simples enquanto nenhum SF2 é carregado.
-- 16 pads (notas MIDI 36–51 no canal 10).
-- Teclado virtual de três oitavas para testar o motor sem o controlador.
-- Sustain, pitch bend, volume MIDI e troca de programa MIDI encaminhados ao sintetizador.
-- Buffer solicitado inicialmente em 128 frames a 48 kHz, em WASAPI compartilhado. O tamanho real é negociado pelo Windows e pelo driver.
-- Botão **Testar áudio** para emitir um tom de referência independente do teclado.
-- Indicadores de diagnóstico: total de mensagens MIDI, notas recebidas, callbacks de áudio e pico de saída.
-- Foto de destaque na tela inicial do aplicativo.
+A interface segue a organização do aplicativo móvel, com quatro áreas principais:
 
-## Instalação e uso
+- **MIXER:** controle independente das quatro camadas de performance e do volume geral.
+- **TIMBRES:** SoundFont, seleção de preset, transposição e teclado virtual de três oitavas.
+- **EFEITOS:** equalizador, delay, reverb, chorus, drive e largura estéreo.
+- **PADS:** matriz de 16 pads com mapeamento General MIDI.
 
-1. Conecte o SMK-37 Pro ao PC pelo cabo USB-C.
-2. No Windows, confirme que aparecem os dispositivos MIDI e de áudio SMK-37 Pro.
-3. Extraia o ZIP e execute SMK37Pro.exe.
-4. Na seção Saída de áudio USB, escolha SMK-37 Pro e clique em Aplicar saída. O áudio deve sair pelo conector P2 do teclado.
-5. Clique em **Testar áudio**. Você deve ouvir um tom no P2 do SMK-37 e ver o contador de blocos de áudio aumentar.
-6. Toque uma tecla física. O contador de mensagens/notas MIDI deve aumentar; se aumentar mas não houver som, confira se o SoundFont está carregado e se a saída selecionada é o SMK-37.
-7. Em Entrada MIDI, escolha SMK-37 Pro e clique em Conectar (o app também tenta conectar automaticamente).
-8. Clique em Carregar SoundFont (.SF2) e selecione um arquivo SF2 de sua propriedade.
+A tela inicial também oferece os presets rápidos **Stage Default** e **Live Beat & Synth**.
 
-### Diagnóstico rápido
-- Clique em **Testar áudio**. O contador de blocos de áudio deve aumentar e o tom de referência deve sair pela saída selecionada.
-- Toque uma tecla do SMK-37. O contador de eventos/notas MIDI deve aumentar.
-- Se o contador MIDI não mudar, confira a entrada selecionada e clique em Atualizar/Conectar.
-- Se o contador MIDI aumentar, mas não houver som, use Testar áudio para validar a saída USB e confirme que um SF2 foi carregado para obter timbres musicais.
+## Áudio e MIDI
 
-## Importante
+- Entrada MIDI USB por WinMM.
+- Saída de áudio USB por WASAPI compartilhado.
+- Configuração inicial de 48 kHz com pedido de buffer de 128 frames; o Windows e o endpoint definem o período efetivo.
+- Quatro camadas independentes de timbre para cada nota do teclado.
+- Sustain, pitch bend, modulação e mensagens CC encaminhados às camadas.
+- Pads no canal MIDI 10, com mapeamento General MIDI de 16 posições.
+- Indicadores inferiores de atividade MIDI e áudio.
+- Botão **TESTAR ÁUDIO** para emitir um tom de referência sem depender das teclas.
 
-- O aplicativo não inclui SoundFonts comerciais ou arquivos de timbre de terceiros. Para timbres realistas, carregue um SF2 que você tenha direito de usar.
-- O som de teste interno serve para verificar o caminho MIDI/áudio; não substitui um piano SF2 de qualidade.
-- Não é correto prometer latência zero: a latência depende do driver, do endpoint USB de áudio do SMK-37, do Windows e do buffer. A meta é baixa latência e estabilidade; é necessário validar tocando no seu PC.
-- Se o SMK-37 Pro não aparecer como saída de áudio, verifique o cabo USB, o reconhecimento do dispositivo no Windows e a seleção de saída do sistema.
-- A troca de SoundFont mantém o sintetizador anterior vivo até o encerramento do app para evitar liberar memória enquanto o callback de áudio o utiliza. Fechar e reabrir o app libera os SF2 carregados durante a sessão.
+O **GeneralUser GS SoundFont** já acompanha o pacote e é carregado automaticamente na inicialização. Você não precisa procurar um arquivo SF2 para começar. O botão **CARREGAR SF2** permite trocar por outro arquivo compatível.
 
-## Build
+## Instalação e primeiro uso
 
-Requer Visual Studio 2022 Build Tools e CMake 3.24+. O CMake baixa miniaudio.h e tsf.h no momento da compilação.
+1. Extraia todo o conteúdo do ZIP para uma pasta. Não execute o EXE de dentro do arquivo compactado.
+2. Ligue o SMK-37 Pro e conecte o cabo USB-C ao computador.
+3. Abra SMK37Pro.exe.
+4. No topo, clique em **USB MIDI · CONECTAR** e selecione **SMK-37 Pro**. Se não aparecer, use **Atualizar dispositivos** e tente novamente.
+5. Clique em **SAÍDA DE ÁUDIO USB** e selecione **SMK-37 Pro**. Se o Windows mostrar outro nome para o endpoint USB do teclado, selecione esse endpoint.
+6. Clique em **TESTAR ÁUDIO**. O tom deve sair pelo conector P2 do SMK-37 Pro.
+7. Toque uma tecla física. O contador MIDI no rodapé deve aumentar e o som deve sair pelo P2 do teclado.
+8. Use as abas **MIXER**, **TIMBRES**, **EFEITOS** e **PADS** para configurar a performance.
 
-    cmake -S . -B build -G "Visual Studio 17 2022" -A x64
-    cmake --build build --config Release
+## Diagnóstico
 
-## Licenças de dependências
+**O tom de teste não sai pelo P2:** abra o menu de saída e confira se escolheu o endpoint de áudio do SMK-37 Pro. O Windows precisa listar o teclado também como dispositivo de áudio, não apenas como MIDI.
 
-- miniaudio: domínio público / MIT-0.
-- TinySoundFont: MIT.
-- Os avisos e textos de licença acompanham o pacote em THIRD-PARTY-NOTICES.txt.
+**O tom de teste funciona, mas as teclas não tocam:** confira se a entrada MIDI está conectada e observe o contador MIDI no rodapé. Se ele permanecer parado, atualize a lista de dispositivos e conecte a entrada correta.
 
+**O contador MIDI aumenta, mas não há som:** confirme que o SoundFont foi carregado (por padrão, GeneralUser GS), que o volume geral e a camada MAIN PIANO não estão zerados e que a saída selecionada é a do SMK-37 Pro.
 
-Interface and functionality parity with the current Android Companion is being aligned in a dedicated Windows build.
+## Compatibilidade e observações
+
+- Aplicativo Windows 10/11, arquitetura x64.
+- A conexão USB MIDI class-compliant do SMK-37 Pro não exige driver MIDI adicional.
+- O caminho de áudio depende do endpoint de áudio USB do teclado estar enumerado pelo Windows.
+- Não existe promessa de latência zero. O resultado depende do driver, do período de áudio negociado pelo Windows, do dispositivo e do estado do sistema.
+- A compilação automatizada valida o executável e o pacote, mas a latência e o áudio físico precisam ser conferidos no computador e no teclado reais.
+- Para obter o som pelo P2 do SMK-37 Pro, mantenha a saída de áudio do aplicativo selecionada no próprio teclado.
+
+## Conteúdo do pacote
+
+- SMK37Pro.exe
+- assets/smk37-studio.jpg — imagem da tela inicial
+- assets/SoundFonts/GeneralUser-GS.sf2 — SoundFont incluído
+- assets/SoundFonts/GeneralUser-GS-LICENSE.txt
+- THIRD-PARTY-NOTICES.txt
+- PHOTO-CREDIT.txt
