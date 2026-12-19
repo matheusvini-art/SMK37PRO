@@ -37,6 +37,11 @@ AudioEngine::AudioEngine() {
         layerOctaveShifts_[layer].store(0);
         layerLastNotes_[layer].fill(-1);
     }
+    const size_t effectFrames = static_cast<size_t>(sampleRate_) * 2u;
+    const size_t chorusFrames = static_cast<size_t>(sampleRate_) / 20u;
+    delayBuffer_.assign(effectFrames * 2u, 0.0f);
+    reverbBuffers_.assign(effectFrames * 8u, 0.0f);
+    chorusBuffer_.assign(std::max<size_t>(chorusFrames, 8u) * 2u, 0.0f);
 }
 
 AudioEngine::~AudioEngine() {
@@ -528,8 +533,152 @@ void AudioEngine::setOctaveShift(int octaves) {
     octaveShift_.store(std::clamp(octaves, -3, 3), std::memory_order_relaxed);
 }
 
+void AudioEngine::setDelayMix(float value) { delayMix_.store(std::clamp(value, 0.0f, 0.75f)); }
+void AudioEngine::setDelayFeedback(float value) { delayFeedback_.store(std::clamp(value, 0.0f, 0.82f)); }
+void AudioEngine::setDelayTimeMs(int value) { delayTimeMs_.store(std::clamp(value, 80, 900)); }
+void AudioEngine::setReverbMix(float value) { reverbMix_.store(std::clamp(value, 0.0f, 0.65f)); }
+void AudioEngine::setReverbSize(float value) { reverbSize_.store(std::clamp(value, 0.0f, 1.0f)); }
+void AudioEngine::setReverbDamping(float value) { reverbDamping_.store(std::clamp(value, 0.0f, 1.0f)); }
+void AudioEngine::setChorusMix(float value) { chorusMix_.store(std::clamp(value, 0.0f, 0.5f)); }
+void AudioEngine::setChorusRate(float value) { chorusRate_.store(std::clamp(value, 0.05f, 4.0f)); }
+void AudioEngine::setDrive(float value) { drive_.store(std::clamp(value, 0.0f, 1.0f)); }
+void AudioEngine::setStereoWidth(float value) { stereoWidth_.store(std::clamp(value, 0.0f, 2.0f)); }
+void AudioEngine::setEqualizer(float lowDb, float midDb, float highDb) {
+    eqLowDb_.store(std::clamp(lowDb, -12.0f, 12.0f));
+    eqMidDb_.store(std::clamp(midDb, -12.0f, 12.0f));
+    eqHighDb_.store(std::clamp(highDb, -12.0f, 12.0f));
+}
+
 void AudioEngine::triggerTestTone() {
     testToneFrames_.store(sampleRate_, std::memory_order_release);
+}
+
+
+void AudioEngine::applyEffects(float* out, ma_uint32 numFrames) {
+    const size_t effectFrames = delayBuffer_.size() / 2u;
+    const size_t chorusFrames = chorusBuffer_.size() / 2u;
+    if (effectFrames <= 4 || chorusFrames <= 4 || reverbBuffers_.size() < effectFrames * 8u) return;
+
+    const float delayMix = delayMix_.load(std::memory_order_relaxed);
+    const float delayFeedback = delayFeedback_.load(std::memory_order_relaxed);
+    const int delayMs = delayTimeMs_.load(std::memory_order_relaxed);
+    const float reverbMix = reverbMix_.load(std::memory_order_relaxed);
+    const float reverbSize = reverbSize_.load(std::memory_order_relaxed);
+    const float reverbDamping = reverbDamping_.load(std::memory_order_relaxed);
+    const float chorusMix = chorusMix_.load(std::memory_order_relaxed);
+    const float chorusRate = chorusRate_.load(std::memory_order_relaxed);
+    const float drive = drive_.load(std::memory_order_relaxed);
+    const float stereoWidth = stereoWidth_.load(std::memory_order_relaxed);
+    const float eqLowGain = std::pow(10.0f, eqLowDb_.load(std::memory_order_relaxed) / 20.0f);
+    const float eqMidGain = std::pow(10.0f, eqMidDb_.load(std::memory_order_relaxed) / 20.0f);
+    const float eqHighGain = std::pow(10.0f, eqHighDb_.load(std::memory_order_relaxed) / 20.0f);
+    const float eqLowAlpha = 1.0f - std::exp(-2.0f * 3.14159265358979323846f * 180.0f / static_cast<float>(sampleRate_));
+    const float eqUpperAlpha = 1.0f - std::exp(-2.0f * 3.14159265358979323846f * 2600.0f / static_cast<float>(sampleRate_));
+    const float eqSmoothing = 1.0f - std::exp(-1.0f / (0.02f * static_cast<float>(sampleRate_)));
+    const size_t delayFrames = std::clamp<size_t>(
+        static_cast<size_t>(static_cast<int64_t>(sampleRate_) * delayMs / 1000),
+        1u, effectFrames - 1u);
+
+    constexpr size_t reverbDelayMs[4] = {47, 61, 73, 89};
+    constexpr float reverbFeedbackBase[4] = {0.67f, 0.65f, 0.63f, 0.61f};
+    constexpr float reverbGain[4] = {0.20f, 0.18f, 0.16f, 0.14f};
+    const float roomScale = 0.90f + reverbSize * 2.15f;
+    const float damping = 0.12f + (1.0f - reverbDamping) * 0.78f;
+    const double phaseStep = 6.283185307179586 * static_cast<double>(chorusRate) / static_cast<double>(sampleRate_);
+    const double chorusBase = static_cast<double>(sampleRate_) * 0.018;
+    const double chorusDepth = static_cast<double>(sampleRate_) * 0.0048;
+
+    for (ma_uint32 frame = 0; frame < numFrames; ++frame) {
+        eqLowGainCurrent_ += eqSmoothing * (eqLowGain - eqLowGainCurrent_);
+        eqMidGainCurrent_ += eqSmoothing * (eqMidGain - eqMidGainCurrent_);
+        eqHighGainCurrent_ += eqSmoothing * (eqHighGain - eqHighGainCurrent_);
+
+        float dryL = out[frame * 2];
+        float dryR = out[frame * 2 + 1];
+        float* channels[2] = {&dryL, &dryR};
+        for (int channel = 0; channel < 2; ++channel) {
+            const float input = *channels[channel];
+            float& lowState = eqLowState_[static_cast<size_t>(channel)];
+            float& upperState = eqUpperState_[static_cast<size_t>(channel)];
+            lowState += eqLowAlpha * (input - lowState);
+            upperState += eqUpperAlpha * (input - upperState);
+            const float lowBand = lowState;
+            const float midBand = upperState - lowState;
+            const float highBand = input - upperState;
+            *channels[channel] = lowBand * eqLowGainCurrent_ +
+                midBand * eqMidGainCurrent_ + highBand * eqHighGainCurrent_;
+        }
+
+        const size_t chorusWrite = chorusWriteFrame_;
+        chorusBuffer_[chorusWrite * 2u] = dryL;
+        chorusBuffer_[chorusWrite * 2u + 1u] = dryR;
+        const double modL = std::sin(chorusPhase_);
+        const double modR = std::sin(chorusPhase_ + 1.5707963267948966);
+        const auto readChorus = [&](int channel, double delaySamples) -> float {
+            double position = static_cast<double>(chorusWrite) - delaySamples;
+            while (position < 0.0) position += static_cast<double>(chorusFrames);
+            while (position >= static_cast<double>(chorusFrames)) position -= static_cast<double>(chorusFrames);
+            const size_t a = static_cast<size_t>(position);
+            const size_t b = (a + 1u) % chorusFrames;
+            const float t = static_cast<float>(position - static_cast<double>(a));
+            const float sa = chorusBuffer_[a * 2u + static_cast<size_t>(channel)];
+            const float sb = chorusBuffer_[b * 2u + static_cast<size_t>(channel)];
+            return sa * (1.0f - t) + sb * t;
+        };
+        const float chorusL = readChorus(0, chorusBase + modL * chorusDepth);
+        const float chorusR = readChorus(1, chorusBase + modR * chorusDepth);
+        const float inputL = dryL + chorusL * chorusMix * 0.38f;
+        const float inputR = dryR + chorusR * chorusMix * 0.38f;
+        chorusWriteFrame_ = (chorusWriteFrame_ + 1u) % chorusFrames;
+        chorusPhase_ += phaseStep;
+        if (chorusPhase_ >= 6.283185307179586) chorusPhase_ -= 6.283185307179586;
+
+        const size_t writeFrame = delayWriteFrame_;
+        const size_t delayRead = (writeFrame + effectFrames - delayFrames) % effectFrames;
+        const float delayedL = delayBuffer_[delayRead * 2u];
+        const float delayedR = delayBuffer_[delayRead * 2u + 1u];
+        delayBuffer_[writeFrame * 2u] = inputL + delayedR * delayFeedback;
+        delayBuffer_[writeFrame * 2u + 1u] = inputR + delayedL * delayFeedback;
+
+        float roomL = 0.0f;
+        float roomR = 0.0f;
+        for (size_t line = 0; line < 4u; ++line) {
+            const size_t lineDelay = std::clamp<size_t>(
+                static_cast<size_t>(static_cast<double>(sampleRate_) *
+                    static_cast<double>(reverbDelayMs[line]) * roomScale / 1000.0),
+                1u, effectFrames - 1u);
+            const size_t readFrame = (reverbWriteFrame_ + effectFrames - lineDelay) % effectFrames;
+            const size_t base = line * effectFrames * 2u;
+            const float echoL = reverbBuffers_[base + readFrame * 2u];
+            const float echoR = reverbBuffers_[base + readFrame * 2u + 1u];
+            float& filterL = reverbFilterState_[line][0];
+            float& filterR = reverbFilterState_[line][1];
+            filterL += damping * (echoL - filterL);
+            filterR += damping * (echoR - filterR);
+            const float feedback = std::clamp(reverbFeedbackBase[line] + reverbSize * 0.11f, 0.0f, 0.79f);
+            reverbBuffers_[base + reverbWriteFrame_ * 2u] = inputL + filterR * feedback;
+            reverbBuffers_[base + reverbWriteFrame_ * 2u + 1u] = inputR + filterL * feedback;
+            roomL += filterL * reverbGain[line];
+            roomR += filterR * reverbGain[line];
+        }
+
+        const float wetL = inputL + delayedL * delayMix + roomL * reverbMix;
+        const float wetR = inputR + delayedR * delayMix + roomR * reverbMix;
+        const float mid = (wetL + wetR) * 0.5f;
+        const float side = (wetL - wetR) * 0.5f * stereoWidth;
+        const float wideL = mid + side;
+        const float wideR = mid - side;
+
+        const float driveBlend = drive * 0.72f;
+        const float driveGain = 1.0f + drive * 5.0f;
+        const float drivenL = std::tanh(wideL * driveGain) / driveGain;
+        const float drivenR = std::tanh(wideR * driveGain) / driveGain;
+        out[frame * 2u] = std::tanh(wideL * (1.0f - driveBlend) + drivenL * driveBlend);
+        out[frame * 2u + 1u] = std::tanh(wideR * (1.0f - driveBlend) + drivenR * driveBlend);
+
+        delayWriteFrame_ = (delayWriteFrame_ + 1u) % effectFrames;
+        reverbWriteFrame_ = (reverbWriteFrame_ + 1u) % effectFrames;
+    }
 }
 
 std::wstring AudioEngine::diagnostics() const {
@@ -614,6 +763,7 @@ void AudioEngine::render(float* output, ma_uint32 frameCount) {
 
     if (framesToPlay > 0)
         testToneFrames_.fetch_sub(framesToPlay, std::memory_order_acq_rel);
+    applyEffects(output, frameCount);
     outputPeak_.store(peak, std::memory_order_relaxed);
     renderedFrames_.fetch_add(frameCount, std::memory_order_relaxed);
 }
