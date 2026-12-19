@@ -201,7 +201,9 @@ void drawText(Graphics& g, const std::wstring& text, float x, float y,
     StringFormat format;
     format.SetAlignment(align);
     format.SetLineAlignment(Gdiplus::StringAlignmentCenter);
-    RectF rect(x, y, 1200.0f, size + 12.0f);
+    const float textWidth = (align == Gdiplus::StringAlignmentFar) ? 520.0f : 1200.0f;
+    const float rectX = (align == Gdiplus::StringAlignmentFar) ? x - textWidth : x;
+    RectF rect(rectX, y, textWidth, size + 12.0f);
     g.DrawString(text.c_str(), -1, &font, rect, &format, &brush);
 }
 
@@ -285,7 +287,7 @@ void drawHero(Graphics& g, const Layout& l) {
         const int imageWidth = 360;
         RectF imageRect(l.hero.X + l.hero.Width - imageWidth - 1.0f,
                         l.hero.Y + 1.0f, imageWidth, l.hero.Height - 2.0f);
-        GraphicsState state = g.Save();
+        Gdiplus::GraphicsState state = g.Save();
         GraphicsPath clip;
         clip.AddRectangle(imageRect);
         g.SetClip(&clip);
@@ -411,7 +413,7 @@ void drawPadPage(Graphics& g, const Layout& l) {
     drawText(g, L"Os pads do controlador e a matriz virtual usam o mesmo mapeamento.",
              rx, infoCard.Y + 315.0f, 11.0f, C_GRAY);
 
-    const float statusY = infoCard.Y + bodyH * 0.64f;
+    const float statusY = infoCard.Y + bodyH * 0.61f;
     fillRound(g, RectF(rx, statusY, rw, 92.0f), C_CARD, C_BORDER, 11.0f, 1.0f);
     drawText(g, L"ENTRADA MIDI", rx + 14.0f, statusY + 12.0f, 10.0f, C_GRAY, true);
     drawText(g, gMidi && gMidi->connected() ? gMidi->connectedName() : L"Aguardando SMK-37",
@@ -633,6 +635,16 @@ void applySlider(int id, float value) {
         }
         if (gAudio) {
             gAudio->setEqualizer(gEqLow, gEqMid, gEqHigh);
+        gAudio->setDelayMix(gDelayMix);
+        gAudio->setDelayFeedback(gDelayFeedback);
+        gAudio->setDelayTimeMs(static_cast<int>(gDelayTime));
+        gAudio->setReverbMix(gReverbMix);
+        gAudio->setReverbSize(gReverbSize);
+        gAudio->setReverbDamping(gReverbDamping);
+        gAudio->setChorusMix(gChorusMix);
+        gAudio->setChorusRate(gChorusRate);
+        gAudio->setDrive(gDrive);
+        gAudio->setStereoWidth(gStereoWidth);
             gAudio->setDelayMix(gDelayMix);
             gAudio->setDelayFeedback(gDelayFeedback);
             gAudio->setDelayTimeMs(static_cast<int>(std::round(gDelayTime)));
