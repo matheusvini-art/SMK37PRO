@@ -120,6 +120,7 @@ bool AudioEngine::startDevice(size_t index) {
     config.playback.pDeviceID = outputs_[index].isDefault ? nullptr : &outputs_[index].id;
     config.playback.format = ma_format_f32;
     config.playback.channels = 2;
+    config.playback.shareMode = ma_share_mode_shared;
     config.sampleRate = static_cast<ma_uint32>(sampleRate_);
     config.periodSizeInFrames = 128;
     config.performanceProfile = ma_performance_profile_low_latency;
@@ -203,6 +204,7 @@ bool AudioEngine::loadSoundFont(const std::wstring& path, std::wstring& error) {
 }
 
 void AudioEngine::sendMidi(uint32_t packedMessage) {
+    midiMessages_.fetch_add(1, std::memory_order_relaxed);
     AcquireSRWLockExclusive(&queueLock_);
     if (queueWrite_ - queueRead_ >= QueueCapacity) ++queueRead_;
     queue_[queueWrite_ % QueueCapacity].message = packedMessage;
@@ -231,7 +233,10 @@ void AudioEngine::programChange(int program, int channel) {
 
 void AudioEngine::audioCallback(ma_device* device, void* output, const void*, ma_uint32 frameCount) {
     auto* self = static_cast<AudioEngine*>(device->pUserData);
-    if (self && output) self->render(static_cast<float*>(output), frameCount);
+    if (self && output) {
+        self->audioCallbacks_.fetch_add(1, std::memory_order_relaxed);
+        self->render(static_cast<float*>(output), frameCount);
+    }
 }
 
 void AudioEngine::drainEvents() {
@@ -258,6 +263,7 @@ void AudioEngine::applyMidi(uint32_t message) {
     tsf* synth = activeSynth_.load(std::memory_order_acquire);
 
     if (status == 0x90 && data2 > 0) {
+        noteOns_.fetch_add(1, std::memory_order_relaxed);
         if (synth) {
             tsf_channel_note_on(synth, channel, data1, static_cast<float>(data2) / 127.0f);
         } else {
@@ -341,47 +347,88 @@ void AudioEngine::applyMidi(uint32_t message) {
     }
 }
 
+void AudioEngine::triggerTestTone() {
+    testToneFrames_.store(sampleRate_, std::memory_order_release);
+}
+
+std::wstring AudioEngine::diagnostics() const {
+    const auto midi = midiMessages_.load(std::memory_order_relaxed);
+    const auto notes = noteOns_.load(std::memory_order_relaxed);
+    const auto callbacks = audioCallbacks_.load(std::memory_order_relaxed);
+    const auto frames = renderedFrames_.load(std::memory_order_relaxed);
+    const float peak = outputPeak_.load(std::memory_order_relaxed);
+    const int level = static_cast<int>(peak * 100.0f);
+    return L"MIDI: " + std::to_wstring(midi) + L" eventos / " +
+        std::to_wstring(notes) + L" notas   |   Áudio: " +
+        std::to_wstring(callbacks) + L" blocos / " +
+        std::to_wstring(frames) + L" frames   |   pico: " +
+        std::to_wstring(level) + L"%";
+}
+
 void AudioEngine::render(float* output, ma_uint32 frameCount) {
     drainEvents();
     tsf* synth = activeSynth_.load(std::memory_order_acquire);
     if (synth) {
         tsf_render_float(synth, output, static_cast<int>(frameCount), 0);
-        return;
+    } else {
+        std::fill(output, output + static_cast<size_t>(frameCount) * 2u, 0.0f);
+        for (ma_uint32 frame = 0; frame < frameCount; ++frame) {
+            float mixed = 0.0f;
+            for (auto& voice : voices_) {
+                if (!voice.active) continue;
+
+                if (!voice.keyDown && !sustain_[voice.channel]) {
+                    if (voice.releaseStep <= 0.0f)
+                        voice.releaseStep = 1.0f / (sampleRate_ * 0.32f);
+                    voice.envelope -= voice.releaseStep;
+                    if (voice.envelope <= 0.0005f) {
+                        voice.active = false;
+                        continue;
+                    }
+                } else if (voice.envelope < 1.0f) {
+                    voice.envelope = std::min(1.0f,
+                        voice.envelope + 1.0f / (sampleRate_ * 0.008f));
+                }
+
+                const float semitones = pitchBend_[voice.channel] * 2.0f;
+                const float frequency = 440.0f * std::pow(2.0f,
+                    (static_cast<float>(voice.note) - 69.0f + semitones) / 12.0f);
+                const float increment = TwoPi * frequency / static_cast<float>(sampleRate_);
+                const float fundamental = std::sin(voice.phase);
+                const float harmonics = 0.28f * std::sin(voice.phase * 2.0f) +
+                                        0.10f * std::sin(voice.phase * 3.0f);
+                mixed += (fundamental * 0.72f + harmonics) *
+                    voice.envelope * voice.velocity * channelVolume_[voice.channel] * 0.16f;
+
+                voice.phase += increment;
+                if (voice.phase >= TwoPi) voice.phase -= TwoPi;
+            }
+            output[frame * 2] = mixed;
+            output[frame * 2 + 1] = mixed;
+        }
     }
+
+    int toneFrames = testToneFrames_.load(std::memory_order_acquire);
+    const int framesToPlay = std::min(toneFrames, static_cast<int>(frameCount));
+    float peak = 0.0f;
+    const float increment = TwoPi * 440.0f / static_cast<float>(sampleRate_);
 
     for (ma_uint32 frame = 0; frame < frameCount; ++frame) {
-        float mixed = 0.0f;
-        for (auto& voice : voices_) {
-            if (!voice.active) continue;
-
-            if (!voice.keyDown && !sustain_[voice.channel]) {
-                if (voice.releaseStep <= 0.0f)
-                    voice.releaseStep = 1.0f / (sampleRate_ * 0.32f);
-                voice.envelope -= voice.releaseStep;
-                if (voice.envelope <= 0.0005f) {
-                    voice.active = false;
-                    continue;
-                }
-            } else if (voice.envelope < 1.0f) {
-                voice.envelope = std::min(1.0f, voice.envelope + 1.0f / (sampleRate_ * 0.008f));
-            }
-
-            const float semitones = pitchBend_[voice.channel] * 2.0f;
-            const float frequency = 440.0f * std::pow(2.0f,
-                (static_cast<float>(voice.note) - 69.0f + semitones) / 12.0f);
-            const float increment = TwoPi * frequency / static_cast<float>(sampleRate_);
-            const float fundamental = std::sin(voice.phase);
-            const float harmonics = 0.28f * std::sin(voice.phase * 2.0f) +
-                                    0.10f * std::sin(voice.phase * 3.0f);
-            const float tone = (fundamental * 0.72f + harmonics) *
-                voice.envelope * voice.velocity * channelVolume_[voice.channel] * 0.16f;
-            mixed += tone;
-            voice.phase += increment;
-            if (voice.phase >= TwoPi) voice.phase -= TwoPi;
+        float tone = 0.0f;
+        if (static_cast<int>(frame) < framesToPlay) {
+            tone = 0.18f * std::sin(testTonePhase_);
+            testTonePhase_ += increment;
+            if (testTonePhase_ >= TwoPi) testTonePhase_ -= TwoPi;
         }
-
-        const float sample = std::clamp(mixed, -0.95f, 0.95f);
-        output[frame * 2] = sample;
-        output[frame * 2 + 1] = sample;
+        const size_t left = static_cast<size_t>(frame) * 2u;
+        output[left] = std::clamp(output[left] + tone, -0.95f, 0.95f);
+        output[left + 1u] = std::clamp(output[left + 1u] + tone, -0.95f, 0.95f);
+        peak = std::max(peak, std::max(std::abs(output[left]), std::abs(output[left + 1u])));
     }
+
+    if (framesToPlay > 0)
+        testToneFrames_.fetch_sub(framesToPlay, std::memory_order_acq_rel);
+
+    outputPeak_.store(peak, std::memory_order_relaxed);
+    renderedFrames_.fetch_add(frameCount, std::memory_order_relaxed);
 }
