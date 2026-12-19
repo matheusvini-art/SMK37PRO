@@ -201,9 +201,19 @@ void drawText(Graphics& g, const std::wstring& text, float x, float y,
     StringFormat format;
     format.SetAlignment(align);
     format.SetLineAlignment(Gdiplus::StringAlignmentCenter);
-    const float textWidth = (align == Gdiplus::StringAlignmentFar) ? 520.0f : 1200.0f;
-    const float rectX = (align == Gdiplus::StringAlignmentFar) ? x - textWidth : x;
-    RectF rect(rectX, y, textWidth, size + 12.0f);
+    RectF rect;
+    if (align == Gdiplus::StringAlignmentCenter) {
+        Gdiplus::RectF measured;
+        g.MeasureString(text.c_str(), -1, &font, PointF(0.0f, 0.0f), &measured);
+        const float textWidth = std::max(12.0f, measured.Width + 8.0f);
+        rect = RectF(x - textWidth * 0.5f, y, textWidth, size + 12.0f);
+        format.SetAlignment(Gdiplus::StringAlignmentNear);
+    } else if (align == Gdiplus::StringAlignmentFar) {
+        const float textWidth = 520.0f;
+        rect = RectF(x - textWidth, y, textWidth, size + 12.0f);
+    } else {
+        rect = RectF(x, y, 1200.0f, size + 12.0f);
+    }
     g.DrawString(text.c_str(), -1, &font, rect, &format, &brush);
 }
 
@@ -538,25 +548,25 @@ void drawEffectsPage(Graphics& g, const Layout& l) {
     RectF modulation(l.body.X + cardW + gap, l.body.Y + cardH + gap, cardW, cardH);
 
     drawCard(g, eq, L"EQUALIZADOR", L"Controle de graves, médios e agudos");
-    drawSlider(g, SliderEqLow, eq.X + 20.0f, eq.Y + 88.0f, cardW - 40.0f, -12.0f, 12.0f, gEqLow, L"GRAVES", std::to_wstring(static_cast<int>(gEqLow)) + L" dB");
-    drawSlider(g, SliderEqMid, eq.X + 20.0f, eq.Y + 155.0f, cardW - 40.0f, -12.0f, 12.0f, gEqMid, L"MÉDIOS", std::to_wstring(static_cast<int>(gEqMid)) + L" dB");
-    drawSlider(g, SliderEqHigh, eq.X + 20.0f, eq.Y + 222.0f, cardW - 40.0f, -12.0f, 12.0f, gEqHigh, L"AGUDOS", std::to_wstring(static_cast<int>(gEqHigh)) + L" dB");
+    drawSlider(g, SliderEqLow, eq.X + 20.0f, eq.Y + 64.0f, cardW - 40.0f, -12.0f, 12.0f, gEqLow, L"GRAVES", std::to_wstring(static_cast<int>(gEqLow)) + L" dB");
+    drawSlider(g, SliderEqMid, eq.X + 20.0f, eq.Y + 111.0f, cardW - 40.0f, -12.0f, 12.0f, gEqMid, L"MÉDIOS", std::to_wstring(static_cast<int>(gEqMid)) + L" dB");
+    drawSlider(g, SliderEqHigh, eq.X + 20.0f, eq.Y + 158.0f, cardW - 40.0f, -12.0f, 12.0f, gEqHigh, L"AGUDOS", std::to_wstring(static_cast<int>(gEqHigh)) + L" dB");
 
     drawCard(g, delay, L"DELAY", L"Repetições estéreo com realimentação");
-    drawSlider(g, SliderDelayMix, delay.X + 20.0f, delay.Y + 88.0f, cardW - 40.0f, 0.0f, 0.75f, gDelayMix, L"MIX", percentText(gDelayMix));
-    drawSlider(g, SliderDelayFeedback, delay.X + 20.0f, delay.Y + 155.0f, cardW - 40.0f, 0.0f, 0.82f, gDelayFeedback, L"FEEDBACK", percentText(gDelayFeedback));
-    drawSlider(g, SliderDelayTime, delay.X + 20.0f, delay.Y + 222.0f, cardW - 40.0f, 80.0f, 900.0f, gDelayTime, L"TEMPO", std::to_wstring(static_cast<int>(gDelayTime)) + L" ms");
+    drawSlider(g, SliderDelayMix, delay.X + 20.0f, delay.Y + 64.0f, cardW - 40.0f, 0.0f, 0.75f, gDelayMix, L"MIX", percentText(gDelayMix));
+    drawSlider(g, SliderDelayFeedback, delay.X + 20.0f, delay.Y + 111.0f, cardW - 40.0f, 0.0f, 0.82f, gDelayFeedback, L"FEEDBACK", percentText(gDelayFeedback));
+    drawSlider(g, SliderDelayTime, delay.X + 20.0f, delay.Y + 158.0f, cardW - 40.0f, 80.0f, 900.0f, gDelayTime, L"TEMPO", std::to_wstring(static_cast<int>(gDelayTime)) + L" ms");
 
     drawCard(g, reverb, L"REVERB", L"Tamanho e decaimento de sala");
-    drawSlider(g, SliderReverbMix, reverb.X + 20.0f, reverb.Y + 88.0f, cardW - 40.0f, 0.0f, 0.65f, gReverbMix, L"MIX", percentText(gReverbMix));
-    drawSlider(g, SliderReverbSize, reverb.X + 20.0f, reverb.Y + 155.0f, cardW - 40.0f, 0.0f, 1.0f, gReverbSize, L"TAMANHO", percentText(gReverbSize));
-    drawSlider(g, SliderReverbDamping, reverb.X + 20.0f, reverb.Y + 222.0f, cardW - 40.0f, 0.0f, 1.0f, gReverbDamping, L"AMORTECIMENTO", percentText(gReverbDamping));
+    drawSlider(g, SliderReverbMix, reverb.X + 20.0f, reverb.Y + 64.0f, cardW - 40.0f, 0.0f, 0.65f, gReverbMix, L"MIX", percentText(gReverbMix));
+    drawSlider(g, SliderReverbSize, reverb.X + 20.0f, reverb.Y + 111.0f, cardW - 40.0f, 0.0f, 1.0f, gReverbSize, L"TAMANHO", percentText(gReverbSize));
+    drawSlider(g, SliderReverbDamping, reverb.X + 20.0f, reverb.Y + 158.0f, cardW - 40.0f, 0.0f, 1.0f, gReverbDamping, L"AMORTECIMENTO", percentText(gReverbDamping));
 
     drawCard(g, modulation, L"MODULAÇÃO E DINÂMICA", L"Chorus, drive e largura estéreo");
-    drawSlider(g, SliderChorusMix, modulation.X + 20.0f, modulation.Y + 88.0f, cardW - 40.0f, 0.0f, 0.5f, gChorusMix, L"CHORUS", percentText(gChorusMix));
-    drawSlider(g, SliderChorusRate, modulation.X + 20.0f, modulation.Y + 155.0f, cardW - 40.0f, 0.05f, 4.0f, gChorusRate, L"VELOCIDADE", std::to_wstring(gChorusRate).substr(0,4));
-    drawSlider(g, SliderDrive, modulation.X + 20.0f, modulation.Y + 222.0f, cardW - 40.0f, 0.0f, 1.0f, gDrive, L"DRIVE", percentText(gDrive));
-    drawSlider(g, SliderStereoWidth, modulation.X + 20.0f, modulation.Y + 289.0f, cardW - 40.0f, 0.0f, 2.0f, gStereoWidth, L"LARGURA ESTÉREO", std::to_wstring(static_cast<int>(gStereoWidth * 100.0f)) + L"%");
+    drawSlider(g, SliderChorusMix, modulation.X + 20.0f, modulation.Y + 64.0f, cardW - 40.0f, 0.0f, 0.5f, gChorusMix, L"CHORUS", percentText(gChorusMix));
+    drawSlider(g, SliderChorusRate, modulation.X + 20.0f, modulation.Y + 111.0f, cardW - 40.0f, 0.05f, 4.0f, gChorusRate, L"VELOCIDADE", std::to_wstring(gChorusRate).substr(0,4));
+    drawSlider(g, SliderDrive, modulation.X + 20.0f, modulation.Y + 158.0f, cardW - 40.0f, 0.0f, 1.0f, gDrive, L"DRIVE", percentText(gDrive));
+    drawSlider(g, SliderStereoWidth, modulation.X + 20.0f, modulation.Y + 203.0f, cardW - 40.0f, 0.0f, 2.0f, gStereoWidth, L"LARGURA ESTÉREO", std::to_wstring(static_cast<int>(gStereoWidth * 100.0f)) + L"%");
 }
 
 Layout makeLayout(HWND window) {
@@ -564,7 +574,7 @@ Layout makeLayout(HWND window) {
     GetClientRect(window, &client);
     Layout l;
     l.width = std::max(1200L, client.right - client.left);
-    l.height = std::max(780L, client.bottom - client.top);
+    l.height = std::max(900L, client.bottom - client.top);
     l.header = RectF(0.0f, 0.0f, static_cast<float>(l.width), 80.0f);
     l.hero = RectF(22.0f, 96.0f, static_cast<float>(l.width - 44), 116.0f);
     l.quick = RectF(22.0f, 222.0f, static_cast<float>(l.width - 44), 54.0f);
@@ -797,6 +807,8 @@ void showPresetMenu(HWND window, int x, int y) {
     if (selected >= 7000 && selected < 7128) {
         gSelectedPreset = static_cast<int>(selected - 7000);
         gAudio->selectPreset(gSelectedPreset);
+        gActivePresetName = gAudio->presetName(gSelectedPreset);
+        if (gActivePresetName.empty()) gActivePresetName = L"Preset " + std::to_wstring(gSelectedPreset + 1);
     }
     InvalidateRect(window, nullptr, FALSE);
 }
@@ -1041,6 +1053,12 @@ LRESULT CALLBACK windowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPara
         }
         gAudio->setEqualizer(gEqLow, gEqMid, gEqHigh);
         SetTimer(hwnd, StatusTimer, 250, nullptr);
+        return 0;
+    }
+    case WM_GETMINMAXINFO: {
+        auto* limits = reinterpret_cast<MINMAXINFO*>(lParam);
+        limits->ptMinTrackSize.x = 1200;
+        limits->ptMinTrackSize.y = 900;
         return 0;
     }
     case WM_SIZE:
