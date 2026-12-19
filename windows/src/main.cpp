@@ -37,6 +37,7 @@ constexpr UINT_PTR StatusTimer = 7001;
 constexpr UINT_PTR PadTimerBase = 7200;
 constexpr UINT_PTR RgbAnimationTimer = 7401;
 constexpr UINT_PTR RgbTouchTimerBase = 7600;
+constexpr UINT MidiUiEventMessage = WM_APP + 37;
 constexpr int BtnRgbModeSelect = 455;
 constexpr int RgbModeCommandBase = 9000;
 constexpr int RgbModeCount = 60;
@@ -939,6 +940,12 @@ bool hitVirtualKey(float x, float y, int& note) {
 int rawMidiNoteForPad(int pad) {
     static constexpr int offsets[16] = {4, 5, 6, 7, 12, 13, 14, 15, 0, 1, 2, 3, 8, 9, 10, 11};
     return 36 + offsets[std::clamp(pad, 0, 15)];
+}
+
+int padIndexForRawMidiNote(int note) {
+    static constexpr int offsets[16] = {4, 5, 6, 7, 12, 13, 14, 15, 0, 1, 2, 3, 8, 9, 10, 11};
+    for (int pad = 0; pad < 16; ++pad) if (36 + offsets[pad] == note) return pad;
+    return -1;
 }
 
 void flashRgbPad(HWND hwnd, int pad);
@@ -1925,9 +1932,29 @@ void releaseMouse(HWND hwnd) {
 
 LRESULT CALLBACK windowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam) {
     switch (message) {
+    case MidiUiEventMessage: {
+        const uint32_t packed = static_cast<uint32_t>(wParam);
+        const uint8_t status = static_cast<uint8_t>(packed & 0xFFu);
+        const int note = static_cast<int>((packed >> 8u) & 0x7Fu);
+        const int velocity = static_cast<int>((packed >> 16u) & 0x7Fu);
+        const bool noteOn = (status & 0xF0u) == 0x90u && velocity > 0;
+        const int channel = status & 0x0Fu;
+        if (noteOn && channel == 9) {
+            const int pad = padIndexForRawMidiNote(note);
+            if (pad >= 0) {
+                gSelectedPad = pad;
+                flashRgbPad(hwnd, pad);
+                InvalidateRect(hwnd, nullptr, FALSE);
+            }
+        }
+        return 0;
+    }
     case WM_CREATE: {
         gAudio = std::make_unique<AudioEngine>();
         gMidi = std::make_unique<MidiInput>(*gAudio);
+        gMidi->setMessageHandler([hwnd](uint32_t packed) {
+            PostMessageW(hwnd, MidiUiEventMessage, static_cast<WPARAM>(packed), 0);
+        });
         gMidiOut = std::make_unique<MidiOutput>();
         gMidiOut->refresh();
         gMidiOut->connectBestMatch();
