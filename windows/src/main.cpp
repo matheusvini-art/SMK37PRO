@@ -235,7 +235,7 @@ int gRgbFrame = 0;
 int gRgbLastLitPad = -1;
 int gRgbLastComponent = -1;
 int gRgbLastOriginalValue = 0;
-std::vector<std::vector<int>> gRgbPadFrames;
+std::vector<std::set<int>> gRgbPadFrames;
 std::vector<std::array<RgbColor, 16>> gRgbColorFrames;
 std::array<bool, 16> gRgbActivePads{};
 std::array<RgbColor, 16> gRgbDisplayedColors{};
@@ -1190,7 +1190,7 @@ void saveRgbSettings() {
         std::to_wstring(static_cast<int>(gRgbMode)).c_str(), ini.c_str());
     for (int pad = 0; pad < 16; ++pad) {
         const auto& color = gPadColors[pad];
-        const std::wstring key = L"Pad" + (pad < 9 ? L"0" : L"") + std::to_wstring(pad + 1);
+        const std::wstring key = std::wstring(L"Pad") + (pad < 9 ? L"0" : L"") + std::to_wstring(pad + 1);
         const std::wstring value = std::to_wstring(color.r) + L"," +
             std::to_wstring(color.g) + L"," + std::to_wstring(color.b);
         WritePrivateProfileStringW(L"RGB", key.c_str(), value.c_str(), ini.c_str());
@@ -1199,8 +1199,8 @@ void saveRgbSettings() {
 
 void loadRgbSettings() {
     const std::wstring ini = appDirectory() + L"\\SMK37Pro.ini";
-    gRgbBpm = std::clamp(GetPrivateProfileIntW(L"RGB", L"BPM", 120, ini.c_str()), 40, 240);
-    const int mode = std::clamp(GetPrivateProfileIntW(L"RGB", L"Mode", 0, ini.c_str()),
+    gRgbBpm = std::clamp(static_cast<int>(GetPrivateProfileIntW(L"RGB", L"BPM", 120, ini.c_str())), 40, 240);
+    const int mode = std::clamp(static_cast<int>(GetPrivateProfileIntW(L"RGB", L"Mode", 0, ini.c_str())),
                                 0, RgbModeCount - 1);
     gRgbMode = static_cast<RgbMode>(mode);
     for (int pad = 0; pad < 16; ++pad) {
@@ -1494,10 +1494,7 @@ RgbPadFrameList buildRgbPadFrames(RgbMode mode) {
         break;
     }
     if (frames.empty()) frames.push_back({});
-    std::vector<std::vector<int>> result;
-    result.reserve(frames.size());
-    for (const auto& frame : frames) result.emplace_back(frame.begin(), frame.end());
-    return result;
+    return frames;
 }
 
 std::vector<RgbColorFrame> buildRgbColorFrames(RgbMode mode) {
