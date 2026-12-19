@@ -775,6 +775,7 @@ void applySlider(int id, float value) {
         case SliderChorusRate: gChorusRate = value; break;
         case SliderDrive: gDrive = value; break;
         case SliderStereoWidth: gStereoWidth = value; break;
+        case SliderRgbBpm: gRgbBpm = std::clamp(static_cast<int>(std::round(value)), 40, 240); break;
         default: break;
         }
         if (gAudio) {
