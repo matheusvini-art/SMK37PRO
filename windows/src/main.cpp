@@ -669,6 +669,11 @@ void drawTimbresPage(Graphics& g, const Layout& l) {
     }
 }
 
+const RgbModeItem* findRgbModeItem(RgbMode mode) {
+    for (const auto& item : RgbModeItems) if (item.mode == mode) return &item;
+    return &RgbModeItems[0];
+}
+
 void drawRgbPage(Graphics& g, const Layout& l) {
     const float leftW = l.body.Width * 0.57f;
     RectF previewCard(l.body.X, l.body.Y, leftW - 8.0f, l.body.Height);
@@ -705,22 +710,14 @@ void drawRgbPage(Graphics& g, const Layout& l) {
 
     const float x = controlCard.X + 20.0f;
     const float w = controlCard.Width - 40.0f;
-    drawText(g, L"EFEITOS RGB", x, controlCard.Y + 76.0f, 11.0f, C_GRAY, true);
-    const std::array<std::wstring, 5> modes{
-        L"ESTÁTICO", L"REATIVO AO TOQUE", L"ONDA", L"ARCO-ÍRIS", L"PULSO BPM"
-    };
-    const float modeGap = 7.0f;
-    const float modeW = (w - modeGap) * 0.5f;
-    for (int i = 0; i < 5; ++i) {
-        const int row = i / 2;
-        const int col = i % 2;
-        RectF r(x + col * (modeW + modeGap), controlCard.Y + 98.0f + row * 40.0f,
-                modeW, 34.0f);
-        drawButton(g, BtnRgbModeBase + i, r, modes[i], static_cast<int>(gRgbMode) == i, false, 10.0f);
-    }
+    drawText(g, L"EFEITO RGB", x, controlCard.Y + 76.0f, 11.0f, C_GRAY, true);
+    const auto* selectedMode = findRgbModeItem(gRgbMode);
+    drawButton(g, BtnRgbModeSelect, RectF(x, controlCard.Y + 98.0f, w, 36.0f),
+               L"EFEITO · " + std::wstring(selectedMode ? selectedMode->label : L"Estático"),
+               gRgbMode != RgbMode::Static, false, 10.0f);
 
     drawText(g, L"COR DO PAD " + std::to_wstring(gRgbSelectedPad + 1), x,
-             controlCard.Y + 230.0f, 11.0f, C_GRAY, true);
+             controlCard.Y + 150.0f, 11.0f, C_GRAY, true);
     const std::array<RgbColor, 8> palette{{
         {183,239,0}, {0,229,255}, {255,61,113}, {255,184,0},
         {157,78,221}, {0,245,155}, {255,107,53}, {255,255,255}
@@ -731,7 +728,7 @@ void drawRgbPage(Graphics& g, const Layout& l) {
         const int row = i / 4;
         const int col = i % 4;
         RectF swatch(x + col * (swatchW + swatchGap),
-                     controlCard.Y + 252.0f + row * 34.0f, swatchW, 27.0f);
+                     controlCard.Y + 172.0f + row * 34.0f, swatchW, 27.0f);
         const auto c = palette[i];
         const Color fill(255, c.r, c.g, c.b);
         fillRound(g, swatch, fill, C_BORDER, 8.0f, 1.0f);
@@ -744,11 +741,11 @@ void drawRgbPage(Graphics& g, const Layout& l) {
         addButton(BtnRgbPaletteBase + i, swatch);
     }
 
-    drawButton(g, BtnRgbCustom, RectF(x, controlCard.Y + 326.0f, w, 32.0f),
+    drawButton(g, BtnRgbCustom, RectF(x, controlCard.Y + 246.0f, w, 32.0f),
                L"ESCOLHER OUTRA COR…", false, false, 10.0f);
-    drawButton(g, BtnRgbApplyAll, RectF(x, controlCard.Y + 365.0f, w, 32.0f),
+    drawButton(g, BtnRgbApplyAll, RectF(x, controlCard.Y + 284.0f, w, 32.0f),
                L"APLICAR ESTA COR AOS 16 PADS", false, false, 10.0f);
-    drawSlider(g, SliderRgbBpm, x, controlCard.Y + 410.0f, w, 40.0f, 240.0f,
+    drawSlider(g, SliderRgbBpm, x, controlCard.Y + 328.0f, w, 40.0f, 240.0f,
                static_cast<float>(gRgbBpm), L"BPM DO EFEITO", std::to_wstring(gRgbBpm) + L" BPM");
     drawButton(g, BtnRgbConnect, RectF(x, controlCard.Y + controlCard.Height - 92.0f, w * 0.48f, 34.0f),
                gMidiOut && gMidiOut->connected() ? L"MIDI RGB CONECTADO" : L"CONECTAR MIDI OUT",
