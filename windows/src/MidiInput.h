@@ -22,6 +22,9 @@ public:
     const std::vector<MidiInputDevice>& devices() const { return devices_; }
     bool connected() const { return handle_ != nullptr; }
     std::wstring connectedName() const { return connectedName_; }
+    uint64_t messagesReceived() const { return messagesReceived_.load(std::memory_order_relaxed); }
+    uint32_t lastMessage() const { return lastMessage_.load(std::memory_order_relaxed); }
+    std::wstring lastError() const { return lastError_; }
 
 private:
     static void CALLBACK midiCallback(HMIDIIN input, UINT message, DWORD_PTR instance,
@@ -30,4 +33,7 @@ private:
     HMIDIIN handle_ = nullptr;
     std::vector<MidiInputDevice> devices_;
     std::wstring connectedName_;
+    std::atomic<uint64_t> messagesReceived_{0};
+    std::atomic<uint32_t> lastMessage_{0};
+    std::wstring lastError_;
 };
