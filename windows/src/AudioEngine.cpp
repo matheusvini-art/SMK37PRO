@@ -1,3 +1,4 @@
+#define MINIAUDIO_IMPLEMENTATION
 #include "AudioEngine.h"
 
 #include <algorithm>
@@ -7,9 +8,6 @@
 #include <iterator>
 #include <limits>
 #include <vector>
-
-#define MINIAUDIO_IMPLEMENTATION
-#include "miniaudio.h"
 
 #define TSF_IMPLEMENTATION
 #include "tsf.h"
@@ -194,6 +192,7 @@ bool AudioEngine::loadSoundFont(const std::wstring& path, std::wstring& error) {
     tsf_set_output(synth, TSF_STEREO, sampleRate_, -3.0f);
     tsf_set_max_voices(synth, 128);
     tsf_channel_set_presetnumber(synth, 0, 0, 0);
+    tsf_channel_set_presetnumber(synth, 9, 0, 1);
 
     // Mantém synths antigos até o encerramento para não liberar memória
     // enquanto o callback de áudio ainda pode estar usando o instrumento.
