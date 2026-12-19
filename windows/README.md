@@ -49,7 +49,7 @@ O **GeneralUser GS SoundFont** já acompanha o pacote e é carregado automaticam
 
 ## RGB e compatibilidade do protocolo
 
-O controle RGB utiliza os campos SysEx capturados para o SMK-37 Pro v15. O formato não é publicado pelo fabricante; por isso, a compatibilidade com outros firmwares, revisões Elite e configurações modificadas não está confirmada. Conecte a saída MIDI correspondente ao SMK-37 Pro e use **ENVIAR MIDI RGB** para aplicar as cores atuais. O Windows pode enumerar a entrada e a saída MIDI com nomes diferentes.
+O controle RGB utiliza os campos SysEx capturados para o SMK-37 Pro v15 e reproduz os 60 modos e padrões do aplicativo Android, incluindo efeitos reativos aos pads físicos do canal 10. O formato não é publicado pelo fabricante; por isso, a compatibilidade com outros firmwares, revisões Elite e configurações modificadas não está confirmada. Conecte a saída MIDI correspondente ao SMK-37 Pro e use **ENVIAR MIDI RGB** para aplicar as cores atuais. O Windows pode enumerar a entrada e a saída MIDI com nomes diferentes.
 
 ## Compatibilidade e observações
 
