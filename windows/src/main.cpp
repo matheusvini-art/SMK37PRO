@@ -508,8 +508,10 @@ void drawQuickAccess(Graphics& g, const Layout& l) {
         L"STAGE DEFAULT", gActivePresetName == L"Stage Default", false, 10.0f);
     drawButton(g, BtnLiveBeat, RectF(l.quick.X + 310.0f, l.quick.Y + 7.0f, 175.0f, 36.0f),
         L"LIVE BEAT & SYNTH", gActivePresetName == L"Live Beat & Synth", false, 10.0f);
-    drawText(g, L"Troca rápida de configuração", l.quick.X + l.quick.Width - 16.0f,
-             l.quick.Y + 18.0f, 10.0f, C_GRAY, false, Gdiplus::StringAlignmentFar);
+    if (l.quick.Width > 900.0f) {
+        drawText(g, L"Troca rápida de configuração", l.quick.X + l.quick.Width - 16.0f,
+                 l.quick.Y + 18.0f, 10.0f, C_GRAY, false, Gdiplus::StringAlignmentFar);
+    }
 }
 
 
@@ -622,7 +624,7 @@ void drawMixerPage(Graphics& g, const Layout& l) {
 
 void drawTimbresPage(Graphics& g, const Layout& l) {
     const float top = l.body.Y;
-    const float cardH = l.body.Height - 158.0f;
+    const float cardH = std::min(390.0f, l.body.Height - 150.0f);
     const float leftW = l.body.Width * 0.38f;
     RectF soundCard(l.body.X, top, leftW - 8.0f, cardH);
     RectF layerCard(l.body.X + leftW + 8.0f, top, l.body.Width - leftW - 8.0f, cardH);
@@ -664,7 +666,7 @@ void drawTimbresPage(Graphics& g, const Layout& l) {
     const float keyboardY = top + cardH + 30.0f;
     drawText(g, L"TECLADO VIRTUAL · 37 TECLAS", l.body.X + 4.0f, keyboardY - 20.0f, 10.0f, C_GRAY, true);
     RectF keyboard(l.body.X + 4.0f, keyboardY, l.body.Width - 8.0f,
-                   std::min(126.0f, l.body.Height - cardH - 34.0f));
+                   std::min(250.0f, l.body.Height - cardH - 34.0f));
     gLayout.keyboard = keyboard;
     const int whiteKeys = 21;
     const float keyW = keyboard.Width / static_cast<float>(whiteKeys);
