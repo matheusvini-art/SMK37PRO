@@ -4,6 +4,7 @@
 #include <mmsystem.h>
 #include <string>
 #include <vector>
+#include <functional>
 #include "AudioEngine.h"
 
 struct MidiInputDevice {
@@ -17,6 +18,7 @@ public:
     ~MidiInput();
 
     void refresh();
+    void setMessageHandler(std::function<void(uint32_t)> handler) { messageHandler_ = std::move(handler); }
     bool connect(size_t index, std::wstring& error);
     void disconnect();
     const std::vector<MidiInputDevice>& devices() const { return devices_; }
@@ -36,4 +38,5 @@ private:
     std::atomic<uint64_t> messagesReceived_{0};
     std::atomic<uint32_t> lastMessage_{0};
     std::wstring lastError_;
+    std::function<void(uint32_t)> messageHandler_;
 };
