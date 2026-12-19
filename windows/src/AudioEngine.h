@@ -34,6 +34,14 @@ public:
     std::wstring status() const { return status_; }
 
     bool loadSoundFont(const std::wstring& path, std::wstring& error);
+    int presetCount() const;
+    std::wstring presetName(int index) const;
+    void selectPreset(int index);
+    void setMasterVolume(float volume);
+    void setLayerVolume(int layer, float volume);
+    void setLayerProgram(int layer, int program);
+    void setLayerOctaveShift(int layer, int octaves);
+    void setOctaveShift(int octaves);
     void triggerTestTone();
     std::wstring diagnostics() const;
     void sendMidi(uint32_t packedMessage);
@@ -84,6 +92,15 @@ private:
     std::atomic<uint64_t> renderedFrames_{0};
     std::atomic<float> outputPeak_{0.0f};
     std::atomic<int> testToneFrames_{0};
+    std::atomic<float> masterVolume_{0.8f};
+    std::atomic<int> octaveShift_{0};
+    std::array<std::atomic<float>, 4> layerVolumes_{};
+    std::array<std::atomic<int>, 4> layerPrograms_{};
+    std::array<std::atomic<int>, 4> layerOctaveShifts_{};
+    std::array<std::array<int, 128>, 4> layerLastNotes_{};
+    std::atomic<int> currentPresetIndex_{0};
+    int padMidiChannel_ = 9;
+    int padBaseNote_ = 36;
     float testTonePhase_ = 0.0f;
     std::vector<tsf*> retainedSynths_;
     std::array<Voice, 96> voices_{};
