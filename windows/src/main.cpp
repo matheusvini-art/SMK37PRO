@@ -1605,11 +1605,12 @@ int rgbAccentComponent(int padIndex, RgbMode mode, int& original, int& highlight
     return component;
 }
 
-void restoreRgbAnimation() {
+long restoreRgbAnimation() {
+    long packetCount = 0;
     if (!gMidiOut || !gMidiOut->connected()) {
         gRgbActivePads.fill(false);
         gRgbDisplayedColors = gPadColors;
-        return;
+        return 0;
     }
     const auto* previous = findRgbModeItem(gRgbMode);
     if (previous && previous->usesColorFrames) {
@@ -1618,37 +1619,46 @@ void restoreRgbAnimation() {
             const auto to = gPadColors[pad];
             const int a[3] = {from.r, from.g, from.b};
             const int b[3] = {to.r, to.g, to.b};
-            for (int component = 0; component < 3; ++component)
-                if (a[component] != b[component]) gMidiOut->queuePadComponent(pad, component, b[component]);
+            for (int component = 0; component < 3; ++component) {
+                if (a[component] != b[component]) {
+                    gMidiOut->queuePadComponent(pad, component, b[component]);
+                    ++packetCount;
+                }
+            }
         }
     } else {
         for (int pad = 0; pad < 16; ++pad) {
             if (!gRgbActivePads[pad]) continue;
             if (previous && previous->usesFullBlackouts) {
                 gMidiOut->queuePadColor(pad, gPadColors[pad]);
+                packetCount += 3;
             } else {
                 int original = 0, highlight = 0;
                 const int component = rgbAccentComponent(pad, gRgbMode, original, highlight);
                 gMidiOut->queuePadComponent(pad, component, original);
+                ++packetCount;
             }
         }
     }
     gRgbActivePads.fill(false);
     gRgbDisplayedColors = gPadColors;
+    return packetCount;
 }
 
 void setRgbMode(HWND hwnd, RgbMode mode) {
     if (gMidiOut) gMidiOut->clearQueue();
+    long restorePackets = 0;
     for (int pad = 0; pad < 16; ++pad) {
         KillTimer(hwnd, RgbTouchTimerBase + pad);
         if (gMidiOut && gMidiOut->connected() && gRgbMode == RgbMode::TouchReactive &&
             gRgbTouchComponents[pad] >= 0) {
             gMidiOut->queuePadComponent(pad, gRgbTouchComponents[pad], gRgbTouchOriginals[pad]);
+            ++restorePackets;
         }
         gRgbTouchComponents[pad] = -1;
     }
     KillTimer(hwnd, RgbAnimationTimer);
-    restoreRgbAnimation();
+    restorePackets += restoreRgbAnimation();
     gRgbMode = mode;
     gRgbFrame = 0;
     gRgbLastLitPad = -1;
@@ -1662,7 +1672,8 @@ void setRgbMode(HWND hwnd, RgbMode mode) {
         const auto* item = findRgbModeItem(mode);
         if (item && item->usesColorFrames) gRgbColorFrames = buildRgbColorFrames(mode);
         else gRgbPadFrames = buildRgbPadFrames(mode);
-        SetTimer(hwnd, RgbAnimationTimer, 180, nullptr);
+        const long restoreDelay = std::max(180L, restorePackets * 112L + (restorePackets > 0 ? 35L : 0L));
+        SetTimer(hwnd, RgbAnimationTimer, static_cast<UINT>(restoreDelay), nullptr);
     }
     InvalidateRect(hwnd, nullptr, FALSE);
 }
