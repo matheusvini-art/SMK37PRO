@@ -395,14 +395,15 @@ void drawPadPage(Graphics& g, const Layout& l) {
         drawText(g, L"GM · MIDI 10", pad.X + pad.Width / 2.0f,
                  pad.Y + pad.Height - 23.0f, 10.0f, selected ? C_PURPLE : C_GRAY,
                  false, Gdiplus::StringAlignmentCenter);
-        addButton(g, BtnPadBase + i, pad);
+        addButton(BtnPadBase + i, pad);
     }
 
     const float rx = infoCard.X + 22.0f;
     const float rw = infoCard.Width - 44.0f;
     drawText(g, L"PACOTE DE SONS", rx, infoCard.Y + 85.0f, 11.0f, C_GRAY, true);
-    drawButton(g, 330, RectF(rx, infoCard.Y + 108.0f, rw, 40.0f),
-               L"GENERAL MIDI · STANDARD", false, false, 11.0f);
+    fillRound(g, RectF(rx, infoCard.Y + 108.0f, rw, 40.0f), C_CARD_ALT, C_BORDER, 10.0f, 1.0f);
+    drawText(g, L"GENERAL MIDI · PAD KIT PADRÃO", rx + rw / 2.0f, infoCard.Y + 120.0f,
+             11.0f, C_WHITE, true, Gdiplus::StringAlignmentCenter);
     drawText(g, L"ROTEAMENTO MIDI", rx, infoCard.Y + 177.0f, 11.0f, C_GRAY, true);
     drawPill(g, RectF(rx, infoCard.Y + 199.0f, 108.0f, 27.0f), L"CANAL 10", C_PURPLE_DARK, C_PURPLE);
     drawPill(g, RectF(rx + 116.0f, infoCard.Y + 199.0f, 125.0f, 27.0f), L"NOTA BASE 36", C_CARD_ALT, C_CYAN);
