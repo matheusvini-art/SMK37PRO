@@ -12,6 +12,9 @@ Aplicativo Windows 10 x64 independente da versão Android.
 - Teclado virtual de três oitavas para testar o motor sem o controlador.
 - Sustain, pitch bend, volume MIDI e troca de programa MIDI encaminhados ao sintetizador.
 - Buffer solicitado inicialmente em 128 frames a 48 kHz, em WASAPI compartilhado. O tamanho real é negociado pelo Windows e pelo driver.
+- Botão **Testar áudio** para emitir um tom de referência independente do teclado.
+- Indicadores de diagnóstico: total de mensagens MIDI, notas recebidas, callbacks de áudio e pico de saída.
+- Foto de destaque na tela inicial do aplicativo.
 
 ## Instalação e uso
 
@@ -19,8 +22,10 @@ Aplicativo Windows 10 x64 independente da versão Android.
 2. No Windows, confirme que aparecem os dispositivos MIDI e de áudio SMK-37 Pro.
 3. Extraia o ZIP e execute SMK37Pro.exe.
 4. Na seção Saída de áudio USB, escolha SMK-37 Pro e clique em Aplicar saída. O áudio deve sair pelo conector P2 do teclado.
-5. Em Entrada MIDI, escolha SMK-37 Pro e clique em Conectar (o app também tenta conectar automaticamente).
-6. Clique em Carregar SoundFont (.SF2) e selecione um arquivo SF2 de sua propriedade.
+5. Clique em **Testar áudio**. Você deve ouvir um tom no P2 do SMK-37 e ver o contador de blocos de áudio aumentar.
+6. Toque uma tecla física. O contador de mensagens/notas MIDI deve aumentar; se aumentar mas não houver som, confira se o SoundFont está carregado e se a saída selecionada é o SMK-37.
+7. Em Entrada MIDI, escolha SMK-37 Pro e clique em Conectar (o app também tenta conectar automaticamente).
+8. Clique em Carregar SoundFont (.SF2) e selecione um arquivo SF2 de sua propriedade.
 
 ## Importante
 
