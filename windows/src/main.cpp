@@ -574,7 +574,7 @@ Layout makeLayout(HWND window) {
     GetClientRect(window, &client);
     Layout l;
     l.width = std::max(1200L, client.right - client.left);
-    l.height = std::max(900L, client.bottom - client.top);
+    l.height = std::max(760L, client.bottom - client.top);
     l.header = RectF(0.0f, 0.0f, static_cast<float>(l.width), 80.0f);
     l.hero = RectF(22.0f, 96.0f, static_cast<float>(l.width - 44), 116.0f);
     l.quick = RectF(22.0f, 222.0f, static_cast<float>(l.width - 44), 54.0f);
@@ -1052,13 +1052,13 @@ LRESULT CALLBACK windowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPara
             if (gLayerPrograms[i] >= 0) gAudio->setLayerProgram(i, gLayerPrograms[i]);
         }
         gAudio->setEqualizer(gEqLow, gEqMid, gEqHigh);
-        SetTimer(hwnd, StatusTimer, 250, nullptr);
+        SetTimer(hwnd, StatusTimer, 500, nullptr);
         return 0;
     }
     case WM_GETMINMAXINFO: {
         auto* limits = reinterpret_cast<MINMAXINFO*>(lParam);
         limits->ptMinTrackSize.x = 1200;
-        limits->ptMinTrackSize.y = 900;
+        limits->ptMinTrackSize.y = 760;
         return 0;
     }
     case WM_SIZE:
@@ -1095,7 +1095,24 @@ LRESULT CALLBACK windowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPara
     case WM_PAINT: {
         PAINTSTRUCT ps{};
         HDC hdc = BeginPaint(hwnd, &ps);
-        drawApp(hwnd, hdc);
+        RECT client{};
+        GetClientRect(hwnd, &client);
+        const int width = static_cast<int>(std::max(1L, client.right - client.left));
+        const int height = static_cast<int>(std::max(1L, client.bottom - client.top));
+        HDC bufferDc = CreateCompatibleDC(hdc);
+        HBITMAP bufferBitmap = CreateCompatibleBitmap(hdc, width, height);
+        HGDIOBJ previousBitmap = SelectObject(bufferDc, bufferBitmap);
+
+        // Render off-screen and present the finished frame in one operation.
+        drawApp(hwnd, bufferDc);
+        BitBlt(hdc, ps.rcPaint.left, ps.rcPaint.top,
+               ps.rcPaint.right - ps.rcPaint.left,
+               ps.rcPaint.bottom - ps.rcPaint.top,
+               bufferDc, ps.rcPaint.left, ps.rcPaint.top, SRCCOPY);
+
+        SelectObject(bufferDc, previousBitmap);
+        DeleteObject(bufferBitmap);
+        DeleteDC(bufferDc);
         EndPaint(hwnd, &ps);
         return 0;
     }
