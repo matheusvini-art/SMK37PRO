@@ -1777,7 +1777,11 @@ void applyButton(HWND hwnd, int id, int x, int y) {
             {157,78,221}, {0,245,155}, {255,107,53}, {255,255,255}
         };
         gPadColors[gRgbSelectedPad] = palette[id - BtnRgbPaletteBase];
-        if (gMidiOut && gRgbMode == RgbMode::Static) gMidiOut->queuePadColor(gRgbSelectedPad, gPadColors[gRgbSelectedPad]);
+        if (gRgbMode == RgbMode::Static) {
+            if (gMidiOut) gMidiOut->queuePadColor(gRgbSelectedPad, gPadColors[gRgbSelectedPad]);
+        } else {
+            setRgbMode(hwnd, gRgbMode);
+        }
         saveRgbSettings();
     } else if (id == BtnRgbCustom) {
         CHOOSECOLORW cc{};
@@ -1794,13 +1798,21 @@ void applyButton(HWND hwnd, int id, int x, int y) {
                 static_cast<uint8_t>(GetGValue(cc.rgbResult)),
                 static_cast<uint8_t>(GetBValue(cc.rgbResult))
             };
-            if (gMidiOut && gRgbMode == RgbMode::Static) gMidiOut->queuePadColor(gRgbSelectedPad, gPadColors[gRgbSelectedPad]);
+            if (gRgbMode == RgbMode::Static) {
+                if (gMidiOut) gMidiOut->queuePadColor(gRgbSelectedPad, gPadColors[gRgbSelectedPad]);
+            } else {
+                setRgbMode(hwnd, gRgbMode);
+            }
             saveRgbSettings();
         }
     } else if (id == BtnRgbApplyAll) {
         const auto selectedColor = gPadColors[gRgbSelectedPad];
         gPadColors.fill(selectedColor);
-        if (gMidiOut && gRgbMode == RgbMode::Static) gMidiOut->queueAllColors(gPadColors);
+        if (gRgbMode == RgbMode::Static) {
+            if (gMidiOut) gMidiOut->queueAllColors(gPadColors);
+        } else {
+            setRgbMode(hwnd, gRgbMode);
+        }
         saveRgbSettings();
     } else if (id == BtnRgbSend) {
         if (gMidiOut) gMidiOut->queueAllColors(gPadColors);
@@ -1909,6 +1921,7 @@ LRESULT CALLBACK windowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPara
         gMidiOut = std::make_unique<MidiOutput>();
         gMidiOut->refresh();
         gMidiOut->connectBestMatch();
+        loadRgbSettings();
         const std::wstring ini = appDirectory() + L"\\SMK37Pro.ini";
         gStartupSoundEnabled = GetPrivateProfileIntW(L"General", L"StartupSoundEnabled", 1, ini.c_str()) != 0;
         std::wstring chimeError;
@@ -1918,6 +1931,7 @@ LRESULT CALLBACK windowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPara
         gMidi->refresh();
         connectBestMidiDevice();
         loadBundledSoundFont();
+        setRgbMode(hwnd, gRgbMode);
         gAudio->setMasterVolume(gMasterVolume);
         if (gStartupSoundEnabled) gAudio->triggerStartupChime();
         for (int i = 0; i < 4; ++i) {
