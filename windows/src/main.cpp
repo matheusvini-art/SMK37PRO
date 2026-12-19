@@ -5,6 +5,8 @@
 #include <mmsystem.h>
 
 #include <algorithm>
+#include <cwchar>
+#include <cwctype>
 #include <memory>
 #include <string>
 
@@ -217,8 +219,9 @@ void loadSoundFont(HWND window) {
 
     std::wstring error;
     if (gAudio->loadSoundFont(path, error)) {
-        const size_t slash = path.find_last_of(L"\\/");
-        const std::wstring fileName = slash == std::wstring::npos ? path : path.substr(slash + 1);
+        const std::wstring fullPath(path);
+        const size_t slash = fullPath.find_last_of(L"\\/");
+        const std::wstring fileName = slash == std::wstring::npos ? fullPath : fullPath.substr(slash + 1);
         SetWindowTextW(gSf2Status, (L"SoundFont carregado: " + fileName).c_str());
         gAudio->programChange(0, 0);
     } else {
