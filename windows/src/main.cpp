@@ -8,6 +8,8 @@
 #include <array>
 #include <cmath>
 #include <memory>
+#include <random>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -33,6 +35,10 @@ constexpr wchar_t WindowClass[] = L"SMK37CompanionWindows";
 constexpr UINT_PTR StatusTimer = 7001;
 constexpr UINT_PTR PadTimerBase = 7200;
 constexpr UINT_PTR RgbAnimationTimer = 7401;
+constexpr UINT_PTR RgbTouchTimerBase = 7600;
+constexpr int BtnRgbModeSelect = 455;
+constexpr int RgbModeCommandBase = 9000;
+constexpr int RgbModeCount = 60;
 
 constexpr int BtnMidi = 1;
 constexpr int BtnAudio = 2;
@@ -63,7 +69,89 @@ constexpr int BtnMasterOctMinus = 240;
 constexpr int BtnMasterOctPlus = 241;
 
 enum class Section { Mixer, Timbres, Effects, Pads, Rgb };
-enum class RgbMode { Static, TouchReactive, Wave, Rainbow, BpmPulse };
+enum class RgbMode {
+    Static, TouchReactive, Wave, Rainbow, BpmPulse, ChaseForward, ChaseReverse,
+    DoubleChase, DualBounce, CenterOut, CenterIn, TopRow, BottomRow, ColumnScan,
+    Snake, Zigzag, Orbit, OrbitReverse, Comet, RowAlternate, ColumnAlternate,
+    Checkerboard, Corners, Diagonal, Cross, Edges, InsideOut, OutsideIn, Starfield,
+    GlowTrail, Ripple, Sparkle, RandomSpark, Meteor, Waterfall, Fire, Heartbeat,
+    AlternateStrobe, DiagonalStrobe, DrumRoll, BpmDouble, BpmHalf, BlackoutChase,
+    BlackoutBounce, BlackoutSnake, BlackoutOrbit, BlackoutDouble, BlackoutSpark,
+    BlackoutRandom, BlackoutHeartbeat, Nightfall, HeartStencil, HeartDuotone,
+    HeartPulseColor, CodeRain, CodeBinary, DualColorWave, GoldBlueChecker,
+    WhiteScanner, MatrixCode
+};
+
+struct RgbModeItem {
+    RgbMode mode;
+    const wchar_t* label;
+    const wchar_t* group;
+    bool usesFullBlackouts;
+    bool usesColorFrames;
+};
+
+const RgbModeItem RgbModeItems[RgbModeCount] = {
+    {RgbMode::Static, L"Estático", L"BASIC", false, false},
+    {RgbMode::TouchReactive, L"Reativo ao Toque", L"BASIC", false, false},
+    {RgbMode::Wave, L"Onda", L"MOVEMENT", false, false},
+    {RgbMode::Rainbow, L"Arco-íris", L"ATMOSPHERE", false, false},
+    {RgbMode::BpmPulse, L"Pulso BPM", L"RHYTHM", false, false},
+    {RgbMode::ChaseForward, L"Perseguição", L"MOVEMENT", false, false},
+    {RgbMode::ChaseReverse, L"Perseguição reversa", L"MOVEMENT", false, false},
+    {RgbMode::DoubleChase, L"Perseguição dupla", L"MOVEMENT", false, false},
+    {RgbMode::DualBounce, L"Dois rebotes", L"MOVEMENT", false, false},
+    {RgbMode::CenterOut, L"Centro para fora", L"MOVEMENT", false, false},
+    {RgbMode::CenterIn, L"Bordas para o centro", L"MOVEMENT", false, false},
+    {RgbMode::TopRow, L"Fileira superior", L"MOVEMENT", false, false},
+    {RgbMode::BottomRow, L"Fileira inferior", L"MOVEMENT", false, false},
+    {RgbMode::ColumnScan, L"Varredura vertical", L"MOVEMENT", false, false},
+    {RgbMode::Snake, L"Cobrinha", L"MOVEMENT", false, false},
+    {RgbMode::Zigzag, L"Zigue-zague", L"MOVEMENT", false, false},
+    {RgbMode::Orbit, L"Órbita", L"MOVEMENT", false, false},
+    {RgbMode::OrbitReverse, L"Órbita reversa", L"MOVEMENT", false, false},
+    {RgbMode::Comet, L"Cometa", L"MOVEMENT", false, false},
+    {RgbMode::RowAlternate, L"Fileiras alternadas", L"PATTERNS", false, false},
+    {RgbMode::ColumnAlternate, L"Colunas alternadas", L"PATTERNS", false, false},
+    {RgbMode::Checkerboard, L"Tabuleiro", L"PATTERNS", false, false},
+    {RgbMode::Corners, L"Quatro cantos", L"PATTERNS", false, false},
+    {RgbMode::Diagonal, L"Diagonal", L"PATTERNS", false, false},
+    {RgbMode::Cross, L"Cruz", L"PATTERNS", false, false},
+    {RgbMode::Edges, L"Moldura", L"PATTERNS", false, false},
+    {RgbMode::InsideOut, L"Explosão", L"PATTERNS", false, false},
+    {RgbMode::OutsideIn, L"Implosão", L"PATTERNS", false, false},
+    {RgbMode::Starfield, L"Céu estrelado", L"PATTERNS", false, false},
+    {RgbMode::GlowTrail, L"Rastro luminoso", L"PATTERNS", false, false},
+    {RgbMode::Ripple, L"Ondas circulares", L"PATTERNS", false, false},
+    {RgbMode::Sparkle, L"Brilhos", L"ATMOSPHERE", false, false},
+    {RgbMode::RandomSpark, L"Faíscas aleatórias", L"ATMOSPHERE", false, false},
+    {RgbMode::Meteor, L"Meteoro", L"ATMOSPHERE", false, false},
+    {RgbMode::Waterfall, L"Cachoeira", L"ATMOSPHERE", false, false},
+    {RgbMode::Fire, L"Chamas", L"ATMOSPHERE", false, false},
+    {RgbMode::Heartbeat, L"Batimento", L"RHYTHM", false, false},
+    {RgbMode::AlternateStrobe, L"Flash alternado", L"RHYTHM", false, false},
+    {RgbMode::DiagonalStrobe, L"Flash diagonal", L"RHYTHM", false, false},
+    {RgbMode::DrumRoll, L"Rufar", L"RHYTHM", false, false},
+    {RgbMode::BpmDouble, L"Pulso BPM rápido", L"RHYTHM", false, false},
+    {RgbMode::BpmHalf, L"Pulso BPM lento", L"RHYTHM", false, false},
+    {RgbMode::BlackoutChase, L"Perseguição apagada", L"BLACKOUT", true, false},
+    {RgbMode::BlackoutBounce, L"Apagão vai e volta", L"BLACKOUT", true, false},
+    {RgbMode::BlackoutSnake, L"Cobrinha no escuro", L"BLACKOUT", true, false},
+    {RgbMode::BlackoutOrbit, L"Órbita apagada", L"BLACKOUT", true, false},
+    {RgbMode::BlackoutDouble, L"Apagão duplo", L"BLACKOUT", true, false},
+    {RgbMode::BlackoutSpark, L"Faísca escura", L"BLACKOUT", true, false},
+    {RgbMode::BlackoutRandom, L"Apagões aleatórios", L"BLACKOUT", true, false},
+    {RgbMode::BlackoutHeartbeat, L"Batimento no escuro", L"BLACKOUT", true, false},
+    {RgbMode::Nightfall, L"Anoitecer e amanhecer", L"BLACKOUT", true, false},
+    {RgbMode::HeartStencil, L"Coração branco", L"FIGURES", true, true},
+    {RgbMode::HeartDuotone, L"Coração amarelo/azul", L"FIGURES", true, true},
+    {RgbMode::HeartPulseColor, L"Coração pulsante", L"FIGURES", true, true},
+    {RgbMode::CodeRain, L"Chuva de código", L"FIGURES", true, true},
+    {RgbMode::CodeBinary, L"Código binário", L"FIGURES", true, true},
+    {RgbMode::DualColorWave, L"Onda branco/azul", L"FIGURES", true, true},
+    {RgbMode::GoldBlueChecker, L"Tabuleiro amarelo/azul", L"FIGURES", true, true},
+    {RgbMode::WhiteScanner, L"Ponto branco no escuro", L"FIGURES", true, true},
+    {RgbMode::MatrixCode, L"Matriz azul/branca", L"FIGURES", true, true}
+};
 enum SliderId {
     SliderMaster = 1,
     SliderLayer0 = 10,
@@ -145,6 +233,12 @@ int gRgbFrame = 0;
 int gRgbLastLitPad = -1;
 int gRgbLastComponent = -1;
 int gRgbLastOriginalValue = 0;
+std::vector<std::vector<int>> gRgbPadFrames;
+std::vector<std::array<RgbColor, 16>> gRgbColorFrames;
+std::array<bool, 16> gRgbActivePads{};
+std::array<RgbColor, 16> gRgbDisplayedColors{};
+std::array<int, 16> gRgbTouchComponents{};
+std::array<int, 16> gRgbTouchOriginals{};
 bool gStartupSoundEnabled = true;
 std::wstring gActivePresetName = L"Stage Default";
 std::wstring gSoundFontName = L"GeneralUser GS";
