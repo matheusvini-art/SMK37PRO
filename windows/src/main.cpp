@@ -717,22 +717,26 @@ void drawRgbPage(Graphics& g, const Layout& l) {
                L"EFEITO · " + std::wstring(selectedMode ? selectedMode->label : L"Estático"),
                gRgbMode != RgbMode::Static, false, 10.0f);
 
-    drawText(g, L"COR DO PAD " + std::to_wstring(gRgbSelectedPad + 1), x,
-             controlCard.Y + 150.0f, 11.0f, C_GRAY, true);
+    const float columnGap = 18.0f;
+    const float columnW = (w - columnGap) * 0.5f;
+    const float leftX = x;
+    const float rightX = x + columnW + columnGap;
+    drawText(g, L"COR DO PAD " + std::to_wstring(gRgbSelectedPad + 1), leftX,
+             controlCard.Y + 151.0f, 11.0f, C_GRAY, true);
     const std::array<RgbColor, 8> palette{{
         {183,239,0}, {0,229,255}, {255,61,113}, {255,184,0},
         {157,78,221}, {0,245,155}, {255,107,53}, {255,255,255}
     }};
-    const float swatchGap = 8.0f;
-    const float swatchW = (w - swatchGap * 3.0f) / 4.0f;
+    const float swatchGap = 6.0f;
+    const float swatchW = (columnW - swatchGap * 3.0f) / 4.0f;
     for (int i = 0; i < 8; ++i) {
         const int row = i / 4;
         const int col = i % 4;
-        RectF swatch(x + col * (swatchW + swatchGap),
-                     controlCard.Y + 172.0f + row * 34.0f, swatchW, 27.0f);
+        RectF swatch(leftX + col * (swatchW + swatchGap),
+                     controlCard.Y + 172.0f + row * 31.0f, swatchW, 24.0f);
         const auto c = palette[i];
         const Color fill(255, c.r, c.g, c.b);
-        fillRound(g, swatch, fill, C_BORDER, 8.0f, 1.0f);
+        fillRound(g, swatch, fill, C_BORDER, 7.0f, 1.0f);
         if (gPadColors[gRgbSelectedPad].r == c.r && gPadColors[gRgbSelectedPad].g == c.g &&
             gPadColors[gRgbSelectedPad].b == c.b) {
             Pen selected(C_WHITE, 2.0f);
@@ -741,25 +745,27 @@ void drawRgbPage(Graphics& g, const Layout& l) {
         }
         addButton(BtnRgbPaletteBase + i, swatch);
     }
+    drawButton(g, BtnRgbCustom, RectF(leftX, controlCard.Y + 240.0f, columnW, 32.0f),
+               L"OUTRA COR…", false, false, 10.0f);
+    drawButton(g, BtnRgbApplyAll, RectF(leftX, controlCard.Y + 280.0f, columnW, 32.0f),
+               L"APLICAR AOS 16", false, false, 10.0f);
 
-    drawButton(g, BtnRgbCustom, RectF(x, controlCard.Y + 246.0f, w, 32.0f),
-               L"ESCOLHER OUTRA COR…", false, false, 10.0f);
-    drawButton(g, BtnRgbApplyAll, RectF(x, controlCard.Y + 284.0f, w, 32.0f),
-               L"APLICAR ESTA COR AOS 16 PADS", false, false, 10.0f);
-    drawSlider(g, SliderRgbBpm, x, controlCard.Y + 328.0f, w, 40.0f, 240.0f,
-               static_cast<float>(gRgbBpm), L"BPM DO EFEITO", std::to_wstring(gRgbBpm) + L" BPM");
-    drawButton(g, BtnRgbConnect, RectF(x, controlCard.Y + controlCard.Height - 92.0f, w * 0.48f, 34.0f),
-               gMidiOut && gMidiOut->connected() ? L"MIDI RGB CONECTADO" : L"CONECTAR MIDI OUT",
+    drawText(g, L"VELOCIDADE DO EFEITO", rightX, controlCard.Y + 151.0f, 10.0f, C_GRAY, true);
+    drawSlider(g, SliderRgbBpm, rightX, controlCard.Y + 174.0f, columnW, 40.0f, 240.0f,
+               static_cast<float>(gRgbBpm), L"", std::to_wstring(gRgbBpm) + L" BPM");
+    drawButton(g, BtnRgbConnect, RectF(rightX, controlCard.Y + 224.0f, columnW, 32.0f),
+               gMidiOut && gMidiOut->connected() ? L"MIDI OUT CONECTADO" : L"CONECTAR MIDI OUT",
                false, gMidiOut && gMidiOut->connected(), 9.0f);
-    drawButton(g, BtnRgbSend, RectF(x + w * 0.52f, controlCard.Y + controlCard.Height - 92.0f, w * 0.48f, 34.0f),
-               L"ENVIAR MIDI RGB", false, true, 9.0f);
-    drawButton(g, BtnStartupSound, RectF(x, controlCard.Y + controlCard.Height - 50.0f, w, 32.0f),
-               gStartupSoundEnabled ? L"SOM DE ABERTURA · ATIVADO" : L"SOM DE ABERTURA · DESATIVADO",
+    drawButton(g, BtnRgbSend, RectF(rightX, controlCard.Y + 264.0f, columnW, 32.0f),
+               L"ENVIAR RGB", false, true, 10.0f);
+    drawButton(g, BtnStartupSound, RectF(rightX, controlCard.Y + 304.0f, columnW, 32.0f),
+               gStartupSoundEnabled ? L"SOM DE ABERTURA · ON" : L"SOM DE ABERTURA · OFF",
                gStartupSoundEnabled, false, 9.0f);
     const std::wstring rgbStatus = gMidiOut && gMidiOut->connected()
         ? (L"Saída: " + gMidiOut->connectedName())
         : (gMidiOut ? gMidiOut->status() : L"Saída MIDI RGB indisponível");
-    drawText(g, rgbStatus, x, controlCard.Y + controlCard.Height - 116.0f, 10.0f, C_GRAY);
+    drawTextBox(g, rgbStatus, RectF(rightX, controlCard.Y + 344.0f, columnW, 28.0f),
+                9.0f, C_GRAY, false, Gdiplus::StringAlignmentNear);
 }
 
 void drawEffectsPage(Graphics& g, const Layout& l) {
