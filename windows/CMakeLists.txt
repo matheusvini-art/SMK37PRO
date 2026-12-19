@@ -34,7 +34,7 @@ add_executable(SMK37Pro WIN32
 
 target_include_directories(SMK37Pro PRIVATE "${VENDOR_DIR}" "src")
 target_compile_definitions(SMK37Pro PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
-target_link_libraries(SMK37Pro PRIVATE winmm ole32 uuid avrt user32 gdi32 comctl32 comdlg32)
+target_link_libraries(SMK37Pro PRIVATE winmm ole32 uuid avrt user32 gdi32 gdiplus comctl32 comdlg32)
 
 if(MSVC)
   target_compile_options(SMK37Pro PRIVATE /W4 /permissive- /EHsc)
