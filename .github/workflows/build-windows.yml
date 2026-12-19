@@ -8,6 +8,7 @@ on:
       - "windows-pc-build3-20261219"
       - "windows-pc-release-20261219"
       - "windows-pc-audio-ui-20261219"
+      - "windows-pc-flicker-layout-fix-20261218"
   workflow_dispatch:
 
 permissions:
