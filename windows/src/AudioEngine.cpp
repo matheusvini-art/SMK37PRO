@@ -556,6 +556,93 @@ void AudioEngine::triggerTestTone() {
     testToneFrames_.store(sampleRate_, std::memory_order_release);
 }
 
+bool AudioEngine::loadStartupChime(const std::wstring& path, std::wstring& error) {
+    std::ifstream file(path, std::ios::binary);
+    if (!file) {
+        error = L"Arquivo do som de abertura não encontrado.";
+        return false;
+    }
+    std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+    if (bytes.size() < 44 || std::string(reinterpret_cast<const char*>(bytes.data()), 4) != "RIFF" ||
+        std::string(reinterpret_cast<const char*>(bytes.data() + 8), 4) != "WAVE") {
+        error = L"Arquivo de abertura WAV inválido.";
+        return false;
+    }
+
+    uint16_t format = 0, channels = 0, bitsPerSample = 0;
+    uint32_t sourceRate = 0, dataOffset = 0, dataSize = 0;
+    auto read16 = [&bytes](size_t p) -> uint16_t {
+        return static_cast<uint16_t>(bytes[p] | (static_cast<uint16_t>(bytes[p + 1]) << 8));
+    };
+    auto read32 = [&bytes](size_t p) -> uint32_t {
+        return static_cast<uint32_t>(bytes[p]) |
+            (static_cast<uint32_t>(bytes[p + 1]) << 8) |
+            (static_cast<uint32_t>(bytes[p + 2]) << 16) |
+            (static_cast<uint32_t>(bytes[p + 3]) << 24);
+    };
+
+    for (size_t offset = 12; offset + 8 <= bytes.size();) {
+        const uint32_t chunkSize = read32(offset + 4);
+        const size_t dataStart = offset + 8;
+        if (dataStart + chunkSize > bytes.size()) break;
+        const std::string chunkId(reinterpret_cast<const char*>(bytes.data() + offset), 4);
+        if (chunkId == "fmt " && chunkSize >= 16) {
+            format = read16(dataStart);
+            channels = read16(dataStart + 2);
+            sourceRate = read32(dataStart + 4);
+            bitsPerSample = read16(dataStart + 14);
+        } else if (chunkId == "data") {
+            dataOffset = static_cast<uint32_t>(dataStart);
+            dataSize = chunkSize;
+        }
+        offset = dataStart + chunkSize + (chunkSize & 1u);
+    }
+
+    if (format != 1 || (channels != 1 && channels != 2) || bitsPerSample != 16 ||
+        sourceRate == 0 || dataOffset == 0 || dataSize < channels * 2u) {
+        error = L"Formato do som de abertura incompatível (esperado WAV PCM 16-bit mono/estéreo).";
+        return false;
+    }
+
+    const size_t sourceFrames = dataSize / (static_cast<size_t>(channels) * 2u);
+    const size_t outputFrames = std::max<size_t>(1,
+        static_cast<size_t>(std::llround(static_cast<double>(sourceFrames) * sampleRate_ / sourceRate)));
+    std::vector<float> decoded(outputFrames * 2u, 0.0f);
+    const auto sampleAt = [&](size_t frame, int channel) -> float {
+        frame = std::min(frame, sourceFrames - 1);
+        const int sourceChannel = channels == 1 ? 0 : channel;
+        const size_t pos = dataOffset + (frame * channels + static_cast<size_t>(sourceChannel)) * 2u;
+        const int16_t sample = static_cast<int16_t>(read16(pos));
+        return static_cast<float>(sample) / 32768.0f;
+    };
+
+    for (size_t frame = 0; frame < outputFrames; ++frame) {
+        const double sourcePosition = static_cast<double>(frame) * sourceRate / sampleRate_;
+        const size_t index0 = std::min(static_cast<size_t>(sourcePosition), sourceFrames - 1);
+        const size_t index1 = std::min(index0 + 1, sourceFrames - 1);
+        const float fraction = static_cast<float>(sourcePosition - static_cast<double>(index0));
+        for (int channel = 0; channel < 2; ++channel) {
+            const float a = sampleAt(index0, channel);
+            const float b = sampleAt(index1, channel);
+            decoded[frame * 2u + static_cast<size_t>(channel)] = (a + (b - a) * fraction) * 0.30f;
+        }
+    }
+
+    startupChimeSamples_ = std::move(decoded);
+    startupChimeReadFrame_ = 0;
+    error.clear();
+    return true;
+}
+
+void AudioEngine::triggerStartupChime() {
+    if (startupChimeEnabled_.load(std::memory_order_relaxed) && !startupChimeSamples_.empty())
+        startupChimeRestart_.store(true, std::memory_order_release);
+}
+
+void AudioEngine::setStartupChimeEnabled(bool enabled) {
+    startupChimeEnabled_.store(enabled, std::memory_order_release);
+    if (!enabled) startupChimeRestart_.store(false, std::memory_order_release);
+}
 
 void AudioEngine::applyEffects(float* out, ma_uint32 numFrames) {
     const size_t effectFrames = delayBuffer_.size() / 2u;
@@ -740,6 +827,19 @@ void AudioEngine::render(float* output, ma_uint32 frameCount) {
             }
             output[frame * 2] = mixed;
             output[frame * 2 + 1] = mixed;
+        }
+    }
+
+    if (startupChimeRestart_.exchange(false, std::memory_order_acq_rel))
+        startupChimeReadFrame_ = 0;
+    if (startupChimeEnabled_.load(std::memory_order_relaxed)) {
+        const size_t chimeFrames = startupChimeSamples_.size() / 2u;
+        for (ma_uint32 frame = 0; frame < frameCount && startupChimeReadFrame_ < chimeFrames; ++frame) {
+            const size_t source = startupChimeReadFrame_ * 2u;
+            const size_t target = static_cast<size_t>(frame) * 2u;
+            output[target] += startupChimeSamples_[source];
+            output[target + 1u] += startupChimeSamples_[source + 1u];
+            ++startupChimeReadFrame_;
         }
     }
 
