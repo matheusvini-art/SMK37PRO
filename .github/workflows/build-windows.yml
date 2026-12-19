@@ -7,6 +7,7 @@ on:
       - "windows-pc-build2-20261219"
       - "windows-pc-build3-20261219"
       - "windows-pc-release-20261219"
+      - "windows-pc-audio-ui-20261219"
   workflow_dispatch:
 
 permissions:
