@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 #include <functional>
+#include <utility>
 #include "AudioEngine.h"
 
 struct MidiInputDevice {
