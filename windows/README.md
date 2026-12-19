@@ -27,6 +27,12 @@ Aplicativo Windows 10 x64 independente da versão Android.
 7. Em Entrada MIDI, escolha SMK-37 Pro e clique em Conectar (o app também tenta conectar automaticamente).
 8. Clique em Carregar SoundFont (.SF2) e selecione um arquivo SF2 de sua propriedade.
 
+### Diagnóstico rápido
+- Clique em **Testar áudio**. O contador de blocos de áudio deve aumentar e o tom de referência deve sair pela saída selecionada.
+- Toque uma tecla do SMK-37. O contador de eventos/notas MIDI deve aumentar.
+- Se o contador MIDI não mudar, confira a entrada selecionada e clique em Atualizar/Conectar.
+- Se o contador MIDI aumentar, mas não houver som, use Testar áudio para validar a saída USB e confirme que um SF2 foi carregado para obter timbres musicais.
+
 ## Importante
 
 - O aplicativo não inclui SoundFonts comerciais ou arquivos de timbre de terceiros. Para timbres realistas, carregue um SF2 que você tenha direito de usar.
