@@ -405,6 +405,16 @@ jobs:
           gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v44.patch.gz" > "$RUNNER_TEMP/smk37-update-v44.patch"
           (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v44.patch")
           grep -q 'ESTÚDIO  ·  ÁUDIO INTERNO' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/StudioRecorderScreen.kt"
+          base64 --decode .smk37-update-v45/patch.b64 > "$RUNNER_TEMP/smk37-update-v45.patch.gz"
+          echo "726b9b3f029db6e30f068b993cd58a5c95502b4f38f6018a0f3722b8f1a68191  $RUNNER_TEMP/smk37-update-v45.patch.gz" | sha256sum --check
+          gzip --test "$RUNNER_TEMP/smk37-update-v45.patch.gz"
+          gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v45.patch.gz" > "$RUNNER_TEMP/smk37-update-v45.patch"
+          echo "f0ea000612eecc9a7652cb2aa7c8d79578fdc5291e088b56cfae21e08c04d61d  $RUNNER_TEMP/smk37-update-v45.patch" | sha256sum --check
+          (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v45.patch")
+          grep -q 'CENAS FAVORITAS' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/StageScreen.kt"
+          grep -q 'CENA  ·' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/components/TopConnectionBar.kt"
+          grep -q 'MATRIZ DE PADS' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/components/DrumPadGrid.kt"
+          grep -q 'Disparo único' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/components/DrumPadGrid.kt"
           mkdir -p "$PROJECT_DIR/app/src/main/res/raw"
           python3 - "$PROJECT_DIR/app/src/main/res/raw/smk37_startup.wav" <<'PY'
           import math
