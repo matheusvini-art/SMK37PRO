@@ -464,7 +464,7 @@ void drawHeader(Graphics& g, const Layout& l) {
     g.FillRectangle(&bg, 0, 0, l.width, 74);
     drawLogo(g);
     drawText(g, L"SMK37 STUDIO", 82.0f, 17.0f, 18.0f, C_WHITE, true);
-    drawText(g, L"LIVE PERFORMANCE SYSTEM", 83.0f, 42.0f, 9.0f, C_GRAY, true);
+    drawText(g, L"ESTAÇÃO DE PERFORMANCE", 83.0f, 42.0f, 9.0f, C_GRAY, true);
 
     drawButton(g, BtnMidi, l.midiButton,
         gMidi && gMidi->connected() ? L"MIDI · CONECTADO" : L"CONECTAR MIDI",
@@ -478,7 +478,7 @@ void drawHeader(Graphics& g, const Layout& l) {
 
 void drawSidebar(Graphics& g, const Layout& l) {
     fillRound(g, l.tabs, C_SURFACE, C_BORDER, 18.0f, 1.0f);
-    drawText(g, L"WORKSPACE", l.tabs.X + 16.0f, l.tabs.Y + 17.0f, 10.0f, C_GRAY, true);
+    drawText(g, L"SEÇÕES", l.tabs.X + 16.0f, l.tabs.Y + 17.0f, 10.0f, C_GRAY, true);
     const std::array<std::wstring, 5> labels{L"MIXER", L"TIMBRES", L"EFEITOS", L"PADS", L"RGB"};
     const std::array<Section, 5> sections{Section::Mixer, Section::Timbres, Section::Effects, Section::Pads, Section::Rgb};
     const std::array<int, 5> ids{BtnTabMixer, BtnTabTimbres, BtnTabEffects, BtnTabPads, BtnTabRgb};
@@ -594,7 +594,7 @@ void drawMixerPage(Graphics& g, const Layout& l) {
     const float gap = 12.0f;
     const float cardW = (l.body.Width - gap * 3.0f) / 4.0f;
     const float cardH = l.body.Height - 112.0f;
-    const std::array<std::wstring, 4> names{L"MAIN PIANO", L"PAD / AMBIÊNCIA", L"EP / RHODES", L"BASS / LAYER"};
+    const std::array<std::wstring, 4> names{L"PIANO PRINCIPAL", L"PAD / AMBIÊNCIA", L"PIANO ELÉTRICO", L"BAIXO / CAMADA"};
     for (int i = 0; i < 4; ++i) {
         RectF card(l.body.X + i * (cardW + gap), top, cardW, cardH);
         drawCard(g, card, L"LAYER 0" + std::to_wstring(i + 1), names[i]);
@@ -2111,7 +2111,7 @@ int APIENTRY wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand) {
     wc.hIcon = LoadIconW(nullptr, IDI_APPLICATION);
     RegisterClassExW(&wc);
 
-    HWND hwnd = CreateWindowExW(0, WindowClass, L"SMK37 Companion Pro",
+    HWND hwnd = CreateWindowExW(0, WindowClass, L"SMK37 Studio",
         WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, 1500, 980,
         nullptr, nullptr, instance, nullptr);
     if (!hwnd) {
