@@ -54,6 +54,9 @@ public:
     void setStereoWidth(float value);
     void setEqualizer(float lowDb, float midDb, float highDb);
     void triggerTestTone();
+    bool loadStartupChime(const std::wstring& path, std::wstring& error);
+    void triggerStartupChime();
+    void setStartupChimeEnabled(bool enabled);
     std::wstring diagnostics() const;
     void sendMidi(uint32_t packedMessage);
     void noteOn(int note, int velocity, int channel = 0);
@@ -104,6 +107,10 @@ private:
     std::atomic<uint64_t> renderedFrames_{0};
     std::atomic<float> outputPeak_{0.0f};
     std::atomic<int> testToneFrames_{0};
+    std::vector<float> startupChimeSamples_;
+    std::atomic<bool> startupChimeEnabled_{true};
+    std::atomic<bool> startupChimeRestart_{false};
+    size_t startupChimeReadFrame_ = 0;
     std::atomic<float> masterVolume_{0.8f};
     std::atomic<int> octaveShift_{0};
     std::array<std::atomic<float>, 4> layerVolumes_{};
