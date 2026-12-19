@@ -31,7 +31,7 @@ This is a source-level UI audit. The current conversation did not include live s
 - The welcome/banner image is a cropped keyboard photograph; it can remain a supporting brand asset but should not dominate the performance workspace.
 
 ### Build readiness note
-The latest Android workflow run on the 2.8.0-upgrades branch failed during Kotlin compilation. The reported errors include missing TopConnectionBar/StageScreen callback arguments and a non-exhaustive ProgramChange `when`. These integration errors must be fixed before any redesigned Android APK is treated as release-ready.
+The audit baseline came from an earlier Android source snapshot. The callback and MIDI event paths were reconciled in the redesign branch by reusing the existing controller methods and removing duplicate implementations. The new Android 3.1.0 build is undergoing CI compilation; the Windows x64 redesign has compiled successfully. Neither build has yet been validated on a physical SMK-37 keyboard, phone or tablet.
 
 ## 2. What should disappear from the interface
 
