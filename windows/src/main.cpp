@@ -1,270 +1,846 @@
 #include <windows.h>
 #include <windowsx.h>
-#include <commctrl.h>
 #include <commdlg.h>
 #include <mmsystem.h>
 #include <gdiplus.h>
 
 #include <algorithm>
-#include <cwchar>
-#include <cwctype>
+#include <array>
+#include <cmath>
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "AudioEngine.h"
 #include "MidiInput.h"
 
-#pragma comment(lib, "comctl32.lib")
 #pragma comment(lib, "gdiplus.lib")
 
 namespace {
-constexpr wchar_t WindowClass[] = L"SMK37ProWindowsClass";
-constexpr int ID_MIDI_COMBO = 1001;
-constexpr int ID_MIDI_CONNECT = 1002;
-constexpr int ID_MIDI_REFRESH = 1003;
-constexpr int ID_AUDIO_COMBO = 1004;
-constexpr int ID_AUDIO_APPLY = 1005;
-constexpr int ID_SF2_LOAD = 1006;
-constexpr int ID_PRESET_COMBO = 1007;
-constexpr int ID_STATUS = 1008;
-constexpr int ID_AUDIO_STATUS = 1009;
-constexpr int ID_SF2_STATUS = 1010;
-constexpr int ID_MIDI_STATUS = 1011;
-constexpr int ID_DIAGNOSTICS = 1012;
-constexpr int ID_PAD_BASE = 1100;
-constexpr int ID_TEST_TONE = 1200;
-constexpr UINT_PTR ID_STATUS_TIMER = 7001;
+using Gdiplus::Color;
+using Gdiplus::Graphics;
+using Gdiplus::GraphicsPath;
+using Gdiplus::PointF;
+using Gdiplus::RectF;
+using Gdiplus::SolidBrush;
+using Gdiplus::Pen;
+using Gdiplus::Font;
+using Gdiplus::FontFamily;
+using Gdiplus::StringFormat;
 
-constexpr COLORREF BgColor = RGB(10, 13, 19);
-constexpr COLORREF CardColor = RGB(23, 29, 39);
-constexpr COLORREF TextColor = RGB(239, 243, 248);
-constexpr COLORREF MutedColor = RGB(162, 175, 191);
-constexpr COLORREF AccentColor = RGB(183, 239, 0);
+constexpr wchar_t WindowClass[] = L"SMK37CompanionWindows";
+constexpr UINT_PTR StatusTimer = 7001;
+constexpr UINT_PTR PadTimerBase = 7200;
+
+constexpr int BtnMidi = 1;
+constexpr int BtnAudio = 2;
+constexpr int BtnPreset = 3;
+constexpr int BtnFavorite = 4;
+constexpr int BtnTestAudio = 5;
+constexpr int BtnLoadSf2 = 6;
+constexpr int BtnTabMixer = 10;
+constexpr int BtnTabTimbres = 11;
+constexpr int BtnTabEffects = 12;
+constexpr int BtnTabPads = 13;
+constexpr int BtnStageDefault = 20;
+constexpr int BtnLiveBeat = 21;
+constexpr int BtnPadBase = 100;
+constexpr int BtnLayerProgramBase = 200;
+constexpr int BtnLayerOctMinusBase = 220;
+constexpr int BtnLayerOctPlusBase = 230;
+constexpr int BtnMasterOctMinus = 240;
+constexpr int BtnMasterOctPlus = 241;
+
+enum class Section { Mixer, Timbres, Effects, Pads };
+enum SliderId {
+    SliderMaster = 1,
+    SliderLayer0 = 10,
+    SliderLayer1,
+    SliderLayer2,
+    SliderLayer3,
+    SliderEqLow = 30,
+    SliderEqMid,
+    SliderEqHigh,
+    SliderDelayMix,
+    SliderDelayFeedback,
+    SliderDelayTime,
+    SliderReverbMix,
+    SliderReverbSize,
+    SliderReverbDamping,
+    SliderChorusMix,
+    SliderChorusRate,
+    SliderDrive,
+    SliderStereoWidth
+};
+
+struct ButtonHit {
+    int id;
+    RectF rect;
+};
+
+struct SliderHit {
+    int id;
+    RectF track;
+    float minimum;
+    float maximum;
+};
+
+struct Layout {
+    int width = 1360;
+    int height = 920;
+    RectF header;
+    RectF hero;
+    RectF quick;
+    RectF tabs;
+    RectF body;
+    RectF keyboard;
+    RectF midiButton;
+    RectF audioButton;
+    RectF presetButton;
+    RectF favoriteButton;
+    RectF testButton;
+};
 
 std::unique_ptr<AudioEngine> gAudio;
 std::unique_ptr<MidiInput> gMidi;
-HFONT gFont = nullptr;
-HFONT gTitleFont = nullptr;
-HWND gMidiCombo = nullptr;
-HWND gAudioCombo = nullptr;
-HWND gPresetCombo = nullptr;
-HWND gMidiStatus = nullptr;
-HWND gAudioStatus = nullptr;
-HWND gSf2Status = nullptr;
-HWND gGeneralStatus = nullptr;
-HWND gDiagnostics = nullptr;
-ULONG_PTR gGdiPlusToken = 0;
 std::unique_ptr<Gdiplus::Image> gBanner;
-int gHeldVirtualNote = -1;
+ULONG_PTR gGdiPlusToken = 0;
+HFONT gSmallFont = nullptr;
+Section gSection = Section::Pads;
+Layout gLayout;
+std::vector<ButtonHit> gButtonHits;
+std::vector<SliderHit> gSliderHits;
 
-std::wstring executableDirectory() {
+float gMasterVolume = 0.80f;
+std::array<float, 4> gLayerVolumes{0.85f, 0.0f, 0.0f, 0.0f};
+std::array<int, 4> gLayerPrograms{-1, 89, 4, 33};
+std::array<int, 4> gLayerOctaves{0, 0, 0, 0};
+int gMasterOctave = 0;
+int gSelectedPreset = 0;
+int gSelectedPad = 0;
+bool gFavorite = false;
+bool gDragging = false;
+int gDraggingSlider = -1;
+int gHeldVirtualNote = -1;
+int gSelectedMidiInput = -1;
+std::wstring gActivePresetName = L"Stage Default";
+std::wstring gSoundFontName = L"GeneralUser GS";
+std::wstring gStatusMessage = L"Inicializando áudio e MIDI...";
+
+float gEqLow = 0.0f;
+float gEqMid = 0.0f;
+float gEqHigh = 0.0f;
+float gDelayMix = 0.0f;
+float gDelayFeedback = 0.28f;
+float gDelayTime = 360.0f;
+float gReverbMix = 0.0f;
+float gReverbSize = 0.55f;
+float gReverbDamping = 0.45f;
+float gChorusMix = 0.0f;
+float gChorusRate = 0.65f;
+float gDrive = 0.0f;
+float gStereoWidth = 1.0f;
+
+const Color C_BG(255, 8, 11, 16);
+const Color C_HEADER(255, 14, 19, 27);
+const Color C_SURFACE(255, 17, 23, 32);
+const Color C_CARD(255, 25, 35, 46);
+const Color C_CARD_ALT(255, 30, 42, 54);
+const Color C_BORDER(255, 43, 57, 72);
+const Color C_WHITE(255, 244, 247, 250);
+const Color C_GRAY(255, 154, 168, 181);
+const Color C_PURPLE(255, 167, 139, 250);
+const Color C_PURPLE_DARK(255, 36, 27, 57);
+const Color C_CYAN(255, 103, 215, 255);
+const Color C_CORAL(255, 255, 113, 139);
+const Color C_GREEN(255, 82, 214, 160);
+
+std::wstring appDirectory() {
     wchar_t path[MAX_PATH]{};
-    const DWORD count = GetModuleFileNameW(nullptr, path, MAX_PATH);
-    if (count == 0 || count >= MAX_PATH) return L".";
-    std::wstring value(path, count);
+    const DWORD size = GetModuleFileNameW(nullptr, path, MAX_PATH);
+    if (size == 0 || size >= MAX_PATH) return L".";
+    std::wstring value(path, size);
     const size_t slash = value.find_last_of(L"\\/");
-    if (slash == std::wstring::npos) return L".";
-    return value.substr(0, slash);
+    return slash == std::wstring::npos ? L"." : value.substr(0, slash);
 }
 
 void loadBanner() {
-    const std::wstring imagePath = executableDirectory() + L"\\assets\\smk37-studio.jpg";
-    auto image = std::make_unique<Gdiplus::Image>(imagePath.c_str(), FALSE);
-    if (image && image->GetLastStatus() == Gdiplus::Ok)
-        gBanner = std::move(image);
+    const std::wstring path = appDirectory() + L"\\assets\\smk37-studio.jpg";
+    auto img = std::make_unique<Gdiplus::Image>(path.c_str(), FALSE);
+    if (img && img->GetLastStatus() == Gdiplus::Ok) gBanner = std::move(img);
 }
 
-void setFont(HWND control, HFONT font = nullptr) {
-    if (control) SendMessageW(control, WM_SETFONT,
-        reinterpret_cast<WPARAM>(font ? font : gFont), TRUE);
+void addButton(int id, const RectF& r) {
+    gButtonHits.push_back({id, r});
 }
 
-HWND makeControl(HWND parent, const wchar_t* cls, const wchar_t* text,
-                 DWORD style, int x, int y, int width, int height, int id) {
-    HWND control = CreateWindowExW(0, cls, text, WS_CHILD | WS_VISIBLE | style,
-        x, y, width, height, parent, reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)),
-        GetModuleHandleW(nullptr), nullptr);
-    setFont(control);
-    return control;
+void fillRound(Graphics& g, const RectF& r, const Color& fill,
+               const Color& border = C_BORDER, float radius = 12.0f, float borderWidth = 1.0f) {
+    GraphicsPath path;
+    const float d = radius * 2.0f;
+    path.AddArc(r.X, r.Y, d, d, 180.0f, 90.0f);
+    path.AddArc(r.X + r.Width - d, r.Y, d, d, 270.0f, 90.0f);
+    path.AddArc(r.X + r.Width - d, r.Y + r.Height - d, d, d, 0.0f, 90.0f);
+    path.AddArc(r.X, r.Y + r.Height - d, d, d, 90.0f, 90.0f);
+    path.CloseFigure();
+    SolidBrush brush(fill);
+    g.FillPath(&brush, &path);
+    if (borderWidth > 0.0f) {
+        Pen pen(border, borderWidth);
+        g.DrawPath(&pen, &path);
+    }
 }
 
-void drawCard(HDC dc, int x, int y, int width, int height) {
-    RECT rect{x, y, x + width, y + height};
-    HBRUSH brush = CreateSolidBrush(CardColor);
-    HPEN pen = CreatePen(PS_SOLID, 1, RGB(42, 52, 67));
-    HGDIOBJ oldBrush = SelectObject(dc, brush);
-    HGDIOBJ oldPen = SelectObject(dc, pen);
-    RoundRect(dc, rect.left, rect.top, rect.right, rect.bottom, 16, 16);
-    SelectObject(dc, oldBrush);
-    SelectObject(dc, oldPen);
-    DeleteObject(brush);
-    DeleteObject(pen);
+void drawText(Graphics& g, const std::wstring& text, float x, float y,
+              float size, const Color& color, bool bold = false,
+              Gdiplus::StringAlignment align = Gdiplus::StringAlignmentNear) {
+    FontFamily family(L"Segoe UI");
+    Font font(&family, size, bold ? Gdiplus::FontStyleBold : Gdiplus::FontStyleRegular,
+              Gdiplus::UnitPixel);
+    SolidBrush brush(color);
+    StringFormat format;
+    format.SetAlignment(align);
+    format.SetLineAlignment(Gdiplus::StringAlignmentCenter);
+    RectF rect(x, y, 1200.0f, size + 12.0f);
+    g.DrawString(text.c_str(), -1, &font, rect, &format, &brush);
 }
 
-void drawText(HDC dc, const wchar_t* value, int x, int y, COLORREF color,
-              HFONT font = nullptr) {
-    SetBkMode(dc, TRANSPARENT);
-    SetTextColor(dc, color);
-    HGDIOBJ old = SelectObject(dc, font ? font : gFont);
-    RECT rect{x, y, 1250, y + 34};
-    DrawTextW(dc, value, -1, &rect, DT_LEFT | DT_SINGLELINE | DT_VCENTER);
-    SelectObject(dc, old);
+void drawButton(Graphics& g, int id, const RectF& r, const std::wstring& label,
+                bool selected = false, bool accent = false, float fontSize = 13.0f) {
+    const Color fill = selected ? C_PURPLE : (accent ? C_PURPLE_DARK : C_CARD_ALT);
+    const Color border = selected ? C_PURPLE : (accent ? C_PURPLE : C_BORDER);
+    fillRound(g, r, fill, border, 10.0f, 1.0f);
+    drawText(g, label, r.X + 8.0f, r.Y + 2.0f, fontSize,
+             selected ? C_PURPLE_DARK : (accent ? C_PURPLE : C_WHITE),
+             true, Gdiplus::StringAlignmentCenter);
+    addButton(id, r);
 }
 
-bool looksLikeSmk(const std::wstring& name) {
-    std::wstring lower = name;
-    std::transform(lower.begin(), lower.end(), lower.begin(),
-        [](wchar_t c) { return static_cast<wchar_t>(towlower(c)); });
-    return lower.find(L"smk") != std::wstring::npos ||
-           lower.find(L"m-vave") != std::wstring::npos ||
-           lower.find(L"mvave") != std::wstring::npos;
+void drawPill(Graphics& g, const RectF& r, const std::wstring& label,
+              const Color& fill, const Color& textColor) {
+    fillRound(g, r, fill, fill, r.Height * 0.5f, 0.0f);
+    drawText(g, label, r.X + 8.0f, r.Y + 1.0f, 11.0f, textColor, true,
+             Gdiplus::StringAlignmentCenter);
 }
 
-int whiteNoteFromIndex(int index) {
-    static constexpr int semitones[7] = {0, 2, 4, 5, 7, 9, 11};
-    return 48 + (index / 7) * 12 + semitones[index % 7];
+void drawCard(Graphics& g, const RectF& r, const std::wstring& title,
+              const std::wstring& subtitle = L"") {
+    fillRound(g, r, C_SURFACE, C_BORDER, 15.0f, 1.0f);
+    if (!title.empty()) drawText(g, title, r.X + 20.0f, r.Y + 18.0f, 15.0f, C_WHITE, true);
+    if (!subtitle.empty()) drawText(g, subtitle, r.X + 20.0f, r.Y + 43.0f, 11.0f, C_GRAY);
 }
 
-bool blackKeyAt(int x, int y, int& note) {
-    constexpr int x0 = 42;
-    constexpr int keyWidth = 55;
-    constexpr int blackWidth = 30;
-    if (y < 760 || y > 826) return false;
+std::wstring percentText(float value) {
+    return std::to_wstring(static_cast<int>(std::round(value * 100.0f))) + L"%";
+}
 
-    static constexpr int beforeWhite[5] = {0, 1, 3, 4, 5};
-    static constexpr int semitones[5] = {1, 3, 6, 8, 10};
+void drawSlider(Graphics& g, int id, float x, float y, float width,
+                float minValue, float maxValue, float value,
+                const std::wstring& label, const std::wstring& rightText = L"") {
+    drawText(g, label, x, y, 12.0f, C_GRAY, true);
+    if (!rightText.empty())
+        drawText(g, rightText, x + width - 8.0f, y, 12.0f, C_WHITE, true,
+                 Gdiplus::StringAlignmentFar);
+
+    RectF track(x, y + 26.0f, width, 6.0f);
+    fillRound(g, track, C_BORDER, C_BORDER, 3.0f, 0.0f);
+    const float normalized = std::clamp((value - minValue) / (maxValue - minValue), 0.0f, 1.0f);
+    RectF filled(x, y + 26.0f, std::max(3.0f, width * normalized), 6.0f);
+    fillRound(g, filled, C_PURPLE, C_PURPLE, 3.0f, 0.0f);
+    const float knobX = x + width * normalized;
+    SolidBrush glow(Color(70, 167, 139, 250));
+    SolidBrush knob(C_WHITE);
+    g.FillEllipse(&glow, knobX - 11.0f, y + 18.0f, 22.0f, 22.0f);
+    g.FillEllipse(&knob, knobX - 5.0f, y + 24.0f, 10.0f, 10.0f);
+    gSliderHits.push_back({id, RectF(x - 2.0f, y + 14.0f, width + 4.0f, 28.0f), minValue, maxValue});
+}
+
+void drawLogo(Graphics& g) {
+    RectF mark(24.0f, 15.0f, 46.0f, 46.0f);
+    fillRound(g, mark, C_PURPLE, C_PURPLE, 11.0f, 0.0f);
+    Pen dark(Color(255, 22, 13, 43), 2.0f);
+    g.DrawLine(&dark, 33.0f, 26.0f, 33.0f, 49.0f);
+    g.DrawLine(&dark, 41.0f, 26.0f, 41.0f, 49.0f);
+    g.DrawLine(&dark, 49.0f, 26.0f, 49.0f, 49.0f);
+    g.DrawLine(&dark, 57.0f, 26.0f, 57.0f, 49.0f);
+    g.DrawLine(&dark, 30.0f, 42.0f, 60.0f, 42.0f);
+}
+
+std::wstring currentMidiStatus() {
+    if (!gMidi) return L"MIDI indisponível";
+    if (gMidi->connected()) return L"MIDI conectado · " + gMidi->connectedName();
+    if (!gMidi->lastError().empty()) return L"MIDI · " + gMidi->lastError();
+    return L"Aguardando controlador MIDI";
+}
+
+std::wstring currentAudioStatus() {
+    if (!gAudio) return L"Áudio indisponível";
+    return gAudio->status();
+}
+
+void drawHero(Graphics& g, const Layout& l) {
+    fillRound(g, l.hero, C_CARD, C_BORDER, 16.0f, 1.0f);
+
+    if (gBanner) {
+        const int imageWidth = 360;
+        RectF imageRect(l.hero.X + l.hero.Width - imageWidth - 1.0f,
+                        l.hero.Y + 1.0f, imageWidth, l.hero.Height - 2.0f);
+        GraphicsState state = g.Save();
+        GraphicsPath clip;
+        clip.AddRectangle(imageRect);
+        g.SetClip(&clip);
+        g.DrawImage(gBanner.get(), imageRect);
+        SolidBrush shade(Color(150, 12, 14, 22));
+        g.FillRectangle(&shade, imageRect);
+        g.Restore(state);
+    }
+
+    drawPill(g, RectF(l.hero.X + 22.0f, l.hero.Y + 15.0f, 142.0f, 22.0f),
+             L"PALCO · AO VIVO", C_PURPLE_DARK, C_PURPLE);
+    drawText(g, L"SMK37 COMPANION PRO", l.hero.X + 22.0f, l.hero.Y + 46.0f,
+             24.0f, C_WHITE, true);
+    drawText(g, L"Seu módulo de som, mixer e pads em um só lugar.",
+             l.hero.X + 22.0f, l.hero.Y + 80.0f, 13.0f, C_GRAY);
+    drawPill(g, RectF(l.hero.X + l.hero.Width - 345.0f, l.hero.Y + 16.0f, 145.0f, 24.0f),
+             gMidi && gMidi->connected() ? L"MIDI CONECTADO" : L"MIDI DESCONECTADO",
+             gMidi && gMidi->connected() ? Color(255, 24, 61, 48) : Color(255, 58, 33, 43),
+             gMidi && gMidi->connected() ? C_GREEN : C_CORAL);
+    drawPill(g, RectF(l.hero.X + l.hero.Width - 190.0f, l.hero.Y + 16.0f, 164.0f, 24.0f),
+             L"ÁUDIO USB · 48 kHz", Color(255, 18, 46, 60), C_CYAN);
+    drawButton(g, BtnTestAudio,
+               RectF(l.hero.X + l.hero.Width - 188.0f, l.hero.Y + 58.0f, 164.0f, 36.0f),
+               L"TESTAR ÁUDIO", false, true, 11.0f);
+}
+
+void drawHeader(Graphics& g, const Layout& l) {
+    SolidBrush bg(C_HEADER);
+    g.FillRectangle(&bg, 0, 0, l.width, 80);
+    drawLogo(g);
+    drawText(g, L"SMK37", 82.0f, 17.0f, 20.0f, C_WHITE, true);
+    drawText(g, L"COMPANION PRO", 83.0f, 43.0f, 10.0f, C_GRAY, true);
+
+    drawButton(g, BtnMidi, l.midiButton,
+        gMidi && gMidi->connected() ? L"USB MIDI · CONECTADO" : L"USB MIDI · CONECTAR",
+        false, gMidi && gMidi->connected(), 10.0f);
+    drawButton(g, BtnAudio, l.audioButton, L"SAÍDA DE ÁUDIO USB", false, false, 10.0f);
+
+    std::wstring preset = L"PRESET · " + gActivePresetName;
+    drawButton(g, BtnPreset, l.presetButton, preset, false, false, 10.0f);
+    drawButton(g, BtnFavorite, l.favoriteButton, gFavorite ? L"★" : L"☆",
+        gFavorite, false, 18.0f);
+    drawText(g, L"PALCO", l.width - 115.0f, 34.0f, 11.0f, C_PURPLE, true);
+}
+
+void drawQuickAccess(Graphics& g, const Layout& l) {
+    fillRound(g, l.quick, C_SURFACE, C_BORDER, 13.0f, 1.0f);
+    drawText(g, L"SETLISTS", l.quick.X + 18.0f, l.quick.Y + 15.0f, 11.0f, C_GRAY, true);
+    drawButton(g, BtnStageDefault, RectF(l.quick.X + 106.0f, l.quick.Y + 8.0f, 150.0f, 34.0f),
+        L"STAGE DEFAULT", gActivePresetName == L"Stage Default", false, 10.0f);
+    drawButton(g, BtnLiveBeat, RectF(l.quick.X + 266.0f, l.quick.Y + 8.0f, 175.0f, 34.0f),
+        L"LIVE BEAT & SYNTH", gActivePresetName == L"Live Beat & Synth", false, 10.0f);
+    drawText(g, L"Toque em um preset para carregar sua configuração.",
+             l.quick.X + l.quick.Width - 18.0f, l.quick.Y + 19.0f, 11.0f, C_GRAY,
+             false, Gdiplus::StringAlignmentFar);
+}
+
+void drawTabs(Graphics& g, const Layout& l) {
+    const std::array<std::wstring, 4> labels{L"MIXER", L"TIMBRES", L"EFEITOS", L"PADS"};
+    const std::array<Section, 4> sections{Section::Mixer, Section::Timbres, Section::Effects, Section::Pads};
+    const std::array<int, 4> ids{BtnTabMixer, BtnTabTimbres, BtnTabEffects, BtnTabPads};
+    const float gap = 8.0f;
+    const float width = (l.tabs.Width - gap * 3.0f) / 4.0f;
+    for (int i = 0; i < 4; ++i) {
+        const RectF r(l.tabs.X + i * (width + gap), l.tabs.Y, width, l.tabs.Height);
+        drawButton(g, ids[i], r, labels[i], gSection == sections[i], false, 12.0f);
+    }
+}
+
+void drawPadPage(Graphics& g, const Layout& l) {
+    const float bodyY = l.body.Y;
+    const float bodyH = l.body.Height;
+    const float leftW = l.body.Width * 0.64f;
+    RectF gridCard(l.body.X, bodyY, leftW - 9.0f, bodyH);
+    RectF infoCard(l.body.X + leftW + 9.0f, bodyY, l.body.Width - leftW - 9.0f, bodyH);
+    drawCard(g, gridCard, L"DRUM PADS", L"16 pads · matriz 4 × 4 · toque para disparar");
+    drawCard(g, infoCard, L"CONFIGURAÇÃO DOS PADS", L"Kit, roteamento e diagnóstico da entrada física");
+
+    const float gridX = gridCard.X + 22.0f;
+    const float gridY = gridCard.Y + 86.0f;
+    const float gapX = 12.0f;
+    const float gapY = 12.0f;
+    const float padW = (gridCard.Width - 58.0f - gapX * 3.0f) / 4.0f;
+    const float padH = std::min(92.0f, (gridCard.Height - 125.0f - gapY * 3.0f) / 4.0f);
+    const std::array<Color, 8> palette{
+        Color(255, 44, 54, 66), Color(255, 29, 54, 66),
+        Color(255, 58, 42, 56), Color(255, 61, 52, 34),
+        Color(255, 48, 39, 64), Color(255, 24, 59, 52),
+        Color(255, 62, 44, 36), Color(255, 27, 53, 67)
+    };
+
+    for (int i = 0; i < 16; ++i) {
+        const int row = i / 4;
+        const int col = i % 4;
+        RectF pad(gridX + col * (padW + gapX), gridY + row * (padH + gapY), padW, padH);
+        const bool selected = (i == gSelectedPad);
+        fillRound(g, pad, selected ? C_PURPLE_DARK : palette[i % palette.size()],
+                  selected ? C_PURPLE : C_BORDER, 12.0f, selected ? 2.0f : 1.0f);
+        drawText(g, std::to_wstring(i + 1).insert(0, i < 9 ? L"0" : L""),
+                 pad.X + 12.0f, pad.Y + 10.0f, 11.0f,
+                 selected ? C_PURPLE : C_GRAY, true);
+        drawText(g, L"PAD " + std::to_wstring(i + 1), pad.X + pad.Width / 2.0f,
+                 pad.Y + pad.Height / 2.0f - 3.0f, 15.0f, C_WHITE, true,
+                 Gdiplus::StringAlignmentCenter);
+        drawText(g, L"GM · MIDI 10", pad.X + pad.Width / 2.0f,
+                 pad.Y + pad.Height - 23.0f, 10.0f, selected ? C_PURPLE : C_GRAY,
+                 false, Gdiplus::StringAlignmentCenter);
+        addButton(g, BtnPadBase + i, pad);
+    }
+
+    const float rx = infoCard.X + 22.0f;
+    const float rw = infoCard.Width - 44.0f;
+    drawText(g, L"PACOTE DE SONS", rx, infoCard.Y + 85.0f, 11.0f, C_GRAY, true);
+    drawButton(g, 330, RectF(rx, infoCard.Y + 108.0f, rw, 40.0f),
+               L"GENERAL MIDI · STANDARD", false, false, 11.0f);
+    drawText(g, L"ROTEAMENTO MIDI", rx, infoCard.Y + 177.0f, 11.0f, C_GRAY, true);
+    drawPill(g, RectF(rx, infoCard.Y + 199.0f, 108.0f, 27.0f), L"CANAL 10", C_PURPLE_DARK, C_PURPLE);
+    drawPill(g, RectF(rx + 116.0f, infoCard.Y + 199.0f, 125.0f, 27.0f), L"NOTA BASE 36", C_CARD_ALT, C_CYAN);
+
+    drawText(g, L"PAD SELECIONADO", rx, infoCard.Y + 257.0f, 11.0f, C_GRAY, true);
+    drawText(g, L"PAD " + std::to_wstring(gSelectedPad + 1).insert(0, gSelectedPad < 9 ? L"0" : L""),
+             rx, infoCard.Y + 282.0f, 19.0f, C_WHITE, true);
+    drawText(g, L"Os pads do controlador e a matriz virtual usam o mesmo mapeamento.",
+             rx, infoCard.Y + 315.0f, 11.0f, C_GRAY);
+
+    const float statusY = infoCard.Y + bodyH * 0.64f;
+    fillRound(g, RectF(rx, statusY, rw, 92.0f), C_CARD, C_BORDER, 11.0f, 1.0f);
+    drawText(g, L"ENTRADA MIDI", rx + 14.0f, statusY + 12.0f, 10.0f, C_GRAY, true);
+    drawText(g, gMidi && gMidi->connected() ? gMidi->connectedName() : L"Aguardando SMK-37",
+             rx + 14.0f, statusY + 33.0f, 12.0f, gMidi && gMidi->connected() ? C_GREEN : C_CORAL, true);
+    const auto count = gMidi ? gMidi->messagesReceived() : 0;
+    drawText(g, L"Mensagens recebidas: " + std::to_wstring(count),
+             rx + 14.0f, statusY + 58.0f, 10.0f, C_GRAY);
+    drawButton(g, BtnLoadSf2, RectF(rx, infoCard.Y + bodyH - 56.0f, rw * 0.48f, 38.0f),
+               L"CARREGAR SF2", false, false, 10.0f);
+    drawButton(g, BtnTestAudio, RectF(rx + rw * 0.52f, infoCard.Y + bodyH - 56.0f, rw * 0.48f, 38.0f),
+               L"TESTAR ÁUDIO", false, true, 10.0f);
+}
+
+void drawMixerPage(Graphics& g, const Layout& l) {
+    drawText(g, L"MIXER DE PERFORMANCE", l.body.X + 4.0f, l.body.Y + 2.0f, 16.0f, C_WHITE, true);
+    drawText(g, L"Controle as quatro camadas que recebem as notas do teclado.",
+             l.body.X + 4.0f, l.body.Y + 28.0f, 11.0f, C_GRAY);
+    const float top = l.body.Y + 62.0f;
+    const float gap = 12.0f;
+    const float cardW = (l.body.Width - gap * 3.0f) / 4.0f;
+    const float cardH = l.body.Height - 76.0f;
+    const std::array<std::wstring, 4> names{L"MAIN PIANO", L"PAD / AMBIÊNCIA", L"EP / RHODES", L"BASS / LAYER"};
+    for (int i = 0; i < 4; ++i) {
+        RectF card(l.body.X + i * (cardW + gap), top, cardW, cardH);
+        drawCard(g, card, L"LAYER 0" + std::to_wstring(i + 1), names[i]);
+        drawText(g, L"INSTRUMENTO", card.X + 18.0f, card.Y + 88.0f, 10.0f, C_GRAY, true);
+        std::wstring program = i == 0 && gLayerPrograms[i] < 0 ? L"Preset principal do SF2" :
+            L"GM " + std::to_wstring(std::max(0, gLayerPrograms[i]));
+        drawButton(g, BtnLayerProgramBase + i,
+            RectF(card.X + 16.0f, card.Y + 112.0f, card.Width - 32.0f, 38.0f),
+            program, false, false, 10.0f);
+        drawSlider(g, SliderLayer0 + i, card.X + 18.0f, card.Y + 187.0f,
+                   card.Width - 36.0f, 0.0f, 1.0f, gLayerVolumes[i],
+                   L"VOLUME", percentText(gLayerVolumes[i]));
+        drawText(g, L"OITAVA", card.X + 18.0f, card.Y + 255.0f, 10.0f, C_GRAY, true);
+        drawButton(g, BtnLayerOctMinusBase + i, RectF(card.X + 18.0f, card.Y + 282.0f, 42.0f, 34.0f), L"−");
+        drawPill(g, RectF(card.X + 68.0f, card.Y + 286.0f, 84.0f, 26.0f),
+                 (gLayerOctaves[i] > 0 ? L"+" : L"") + std::to_wstring(gLayerOctaves[i]),
+                 C_CARD_ALT, C_CYAN);
+        drawButton(g, BtnLayerOctPlusBase + i, RectF(card.X + 160.0f, card.Y + 282.0f, 42.0f, 34.0f), L"+");
+    }
+
+    const float footerY = top + cardH + 10.0f;
+    drawText(g, L"VOLUME GERAL", l.body.X + 4.0f, footerY + 2.0f, 10.0f, C_GRAY, true);
+    drawSlider(g, SliderMaster, l.body.X + 120.0f, footerY - 1.0f,
+               std::min(380.0f, l.body.Width - 180.0f), 0.0f, 1.0f, gMasterVolume,
+               L"", percentText(gMasterVolume));
+}
+
+void drawTimbresPage(Graphics& g, const Layout& l) {
+    const float top = l.body.Y;
+    const float cardH = l.body.Height - 174.0f;
+    const float leftW = l.body.Width * 0.38f;
+    RectF soundCard(l.body.X, top, leftW - 8.0f, cardH);
+    RectF layerCard(l.body.X + leftW + 8.0f, top, l.body.Width - leftW - 8.0f, cardH);
+    drawCard(g, soundCard, L"TIMBRES", L"SoundFont e seleção de instrumento");
+    drawCard(g, layerCard, L"CAMADAS DE PERFORMANCE", L"Os timbres que soam juntos ao tocar o SMK-37");
+
+    drawText(g, L"SOUNDFONT CARREGADO", soundCard.X + 20.0f, soundCard.Y + 83.0f, 10.0f, C_GRAY, true);
+    drawText(g, gSoundFontName, soundCard.X + 20.0f, soundCard.Y + 108.0f, 16.0f, C_WHITE, true);
+    drawButton(g, BtnLoadSf2, RectF(soundCard.X + 18.0f, soundCard.Y + 143.0f, soundCard.Width - 36.0f, 38.0f),
+               L"ABRIR OUTRO SOUNDFONT (.SF2)", false, false, 10.0f);
+    drawText(g, L"PRESET ATUAL", soundCard.X + 20.0f, soundCard.Y + 211.0f, 10.0f, C_GRAY, true);
+    std::wstring presetName = gAudio ? gAudio->presetName(gSelectedPreset) : L"";
+    if (presetName.empty()) presetName = L"Acoustic Grand Piano";
+    drawButton(g, BtnPreset, RectF(soundCard.X + 18.0f, soundCard.Y + 236.0f, soundCard.Width - 36.0f, 40.0f),
+               presetName, false, true, 11.0f);
+    drawSlider(g, SliderMaster, soundCard.X + 20.0f, soundCard.Y + 306.0f,
+               soundCard.Width - 40.0f, 0.0f, 1.0f, gMasterVolume,
+               L"VOLUME GERAL", percentText(gMasterVolume));
+    drawText(g, L"TRANSPOSIÇÃO", soundCard.X + 20.0f, soundCard.Y + 375.0f, 10.0f, C_GRAY, true);
+    drawButton(g, BtnMasterOctMinus, RectF(soundCard.X + 20.0f, soundCard.Y + 404.0f, 46.0f, 34.0f), L"−");
+    drawPill(g, RectF(soundCard.X + 75.0f, soundCard.Y + 408.0f, 96.0f, 26.0f),
+             (gMasterOctave > 0 ? L"+" : L"") + std::to_wstring(gMasterOctave),
+             C_CARD_ALT, C_CYAN);
+    drawButton(g, BtnMasterOctPlus, RectF(soundCard.X + 180.0f, soundCard.Y + 404.0f, 46.0f, 34.0f), L"+");
+
+    const std::array<std::wstring, 4> names{L"MAIN PIANO", L"PAD / AMBIÊNCIA", L"EP / RHODES", L"BASS / LAYER"};
+    const float rowY = layerCard.Y + 90.0f;
+    for (int i = 0; i < 4; ++i) {
+        const float y = rowY + i * 82.0f;
+        drawText(g, names[i], layerCard.X + 20.0f, y, 11.0f, C_WHITE, true);
+        drawText(g, percentText(gLayerVolumes[i]), layerCard.X + layerCard.Width - 20.0f,
+                 y, 11.0f, C_PURPLE, true, Gdiplus::StringAlignmentFar);
+        drawSlider(g, SliderLayer0 + i, layerCard.X + 20.0f, y + 30.0f,
+                   layerCard.Width - 40.0f, 0.0f, 1.0f, gLayerVolumes[i], L"");
+    }
+
+    drawText(g, L"TECLADO VIRTUAL", l.body.X + 4.0f, top + cardH + 8.0f, 11.0f, C_GRAY, true);
+    RectF keyboard(l.body.X + 4.0f, top + cardH + 31.0f, l.body.Width - 8.0f, 132.0f);
+    gLayout.keyboard = keyboard;
+    const int whiteKeys = 21;
+    const float keyW = keyboard.Width / static_cast<float>(whiteKeys);
+    const float y0 = keyboard.Y;
+    for (int i = 0; i < whiteKeys; ++i) {
+        RectF key(keyboard.X + i * keyW, y0, keyW - 1.0f, keyboard.Height);
+        Color fill = (gHeldVirtualNote >= 0 && gHeldVirtualNote == (48 + (i / 7) * 12 +
+            std::array<int,7>{0,2,4,5,7,9,11}[i % 7])) ? Color(255, 220, 205, 255) : Color(255, 242, 245, 249);
+        fillRound(g, key, fill, Color(255, 93, 106, 120), 3.0f, 0.7f);
+    }
+    constexpr int beforeWhite[5] = {0, 1, 3, 4, 5};
+    constexpr int semitones[5] = {1, 3, 6, 8, 10};
     for (int octave = 0; octave < 3; ++octave) {
         for (int k = 0; k < 5; ++k) {
-            const int center = x0 + (octave * 7 + beforeWhite[k] + 1) * keyWidth;
-            const int left = center - blackWidth / 2;
-            if (x >= left && x <= left + blackWidth) {
-                note = 48 + octave * 12 + semitones[k];
-                return true;
+            const float center = keyboard.X + (octave * 7 + beforeWhite[k] + 1) * keyW;
+            const int note = 48 + octave * 12 + semitones[k];
+            const bool pressed = gHeldVirtualNote == note;
+            RectF key(center - keyW * 0.26f, y0, keyW * 0.52f, keyboard.Height * 0.57f);
+            fillRound(g, key, pressed ? C_PURPLE : Color(255, 10, 13, 19), C_BORDER, 3.0f, 0.7f);
+        }
+    }
+}
+
+void drawEffectsPage(Graphics& g, const Layout& l) {
+    const float gap = 12.0f;
+    const float cardW = (l.body.Width - gap) / 2.0f;
+    const float cardH = (l.body.Height - gap) / 2.0f;
+    RectF eq(l.body.X, l.body.Y, cardW, cardH);
+    RectF delay(l.body.X + cardW + gap, l.body.Y, cardW, cardH);
+    RectF reverb(l.body.X, l.body.Y + cardH + gap, cardW, cardH);
+    RectF modulation(l.body.X + cardW + gap, l.body.Y + cardH + gap, cardW, cardH);
+
+    drawCard(g, eq, L"EQUALIZADOR", L"Controle de graves, médios e agudos");
+    drawSlider(g, SliderEqLow, eq.X + 20.0f, eq.Y + 88.0f, cardW - 40.0f, -12.0f, 12.0f, gEqLow, L"GRAVES", std::to_wstring(static_cast<int>(gEqLow)) + L" dB");
+    drawSlider(g, SliderEqMid, eq.X + 20.0f, eq.Y + 155.0f, cardW - 40.0f, -12.0f, 12.0f, gEqMid, L"MÉDIOS", std::to_wstring(static_cast<int>(gEqMid)) + L" dB");
+    drawSlider(g, SliderEqHigh, eq.X + 20.0f, eq.Y + 222.0f, cardW - 40.0f, -12.0f, 12.0f, gEqHigh, L"AGUDOS", std::to_wstring(static_cast<int>(gEqHigh)) + L" dB");
+
+    drawCard(g, delay, L"DELAY", L"Repetições estéreo com realimentação");
+    drawSlider(g, SliderDelayMix, delay.X + 20.0f, delay.Y + 88.0f, cardW - 40.0f, 0.0f, 0.75f, gDelayMix, L"MIX", percentText(gDelayMix));
+    drawSlider(g, SliderDelayFeedback, delay.X + 20.0f, delay.Y + 155.0f, cardW - 40.0f, 0.0f, 0.82f, gDelayFeedback, L"FEEDBACK", percentText(gDelayFeedback));
+    drawSlider(g, SliderDelayTime, delay.X + 20.0f, delay.Y + 222.0f, cardW - 40.0f, 80.0f, 900.0f, gDelayTime, L"TEMPO", std::to_wstring(static_cast<int>(gDelayTime)) + L" ms");
+
+    drawCard(g, reverb, L"REVERB", L"Tamanho e decaimento de sala");
+    drawSlider(g, SliderReverbMix, reverb.X + 20.0f, reverb.Y + 88.0f, cardW - 40.0f, 0.0f, 0.65f, gReverbMix, L"MIX", percentText(gReverbMix));
+    drawSlider(g, SliderReverbSize, reverb.X + 20.0f, reverb.Y + 155.0f, cardW - 40.0f, 0.0f, 1.0f, gReverbSize, L"TAMANHO", percentText(gReverbSize));
+    drawSlider(g, SliderReverbDamping, reverb.X + 20.0f, reverb.Y + 222.0f, cardW - 40.0f, 0.0f, 1.0f, gReverbDamping, L"AMORTECIMENTO", percentText(gReverbDamping));
+
+    drawCard(g, modulation, L"MODULAÇÃO E DINÂMICA", L"Chorus, drive e largura estéreo");
+    drawSlider(g, SliderChorusMix, modulation.X + 20.0f, modulation.Y + 88.0f, cardW - 40.0f, 0.0f, 0.5f, gChorusMix, L"CHORUS", percentText(gChorusMix));
+    drawSlider(g, SliderChorusRate, modulation.X + 20.0f, modulation.Y + 155.0f, cardW - 40.0f, 0.05f, 4.0f, gChorusRate, L"VELOCIDADE", std::to_wstring(gChorusRate).substr(0,4));
+    drawSlider(g, SliderDrive, modulation.X + 20.0f, modulation.Y + 222.0f, cardW - 40.0f, 0.0f, 1.0f, gDrive, L"DRIVE", percentText(gDrive));
+    drawSlider(g, SliderStereoWidth, modulation.X + 20.0f, modulation.Y + 289.0f, cardW - 40.0f, 0.0f, 2.0f, gStereoWidth, L"LARGURA ESTÉREO", std::to_wstring(static_cast<int>(gStereoWidth * 100.0f)) + L"%");
+}
+
+Layout makeLayout(HWND window) {
+    RECT client{};
+    GetClientRect(window, &client);
+    Layout l;
+    l.width = std::max(1200L, client.right - client.left);
+    l.height = std::max(780L, client.bottom - client.top);
+    l.header = RectF(0.0f, 0.0f, static_cast<float>(l.width), 80.0f);
+    l.hero = RectF(22.0f, 96.0f, static_cast<float>(l.width - 44), 116.0f);
+    l.quick = RectF(22.0f, 222.0f, static_cast<float>(l.width - 44), 54.0f);
+    l.tabs = RectF(22.0f, 286.0f, static_cast<float>(l.width - 44), 46.0f);
+    l.body = RectF(22.0f, 344.0f, static_cast<float>(l.width - 44), static_cast<float>(l.height - 366));
+    l.midiButton = RectF(280.0f, 20.0f, 198.0f, 40.0f);
+    l.audioButton = RectF(488.0f, 20.0f, 190.0f, 40.0f);
+    l.presetButton = RectF(static_cast<float>(l.width - 470), 20.0f, 235.0f, 40.0f);
+    l.favoriteButton = RectF(static_cast<float>(l.width - 222), 20.0f, 42.0f, 40.0f);
+    l.testButton = RectF(static_cast<float>(l.width - 190), 0.0f, 150.0f, 32.0f);
+    return l;
+}
+
+void drawApp(HWND hwnd, HDC hdc) {
+    gButtonHits.clear();
+    gSliderHits.clear();
+    Graphics g(hdc);
+    g.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
+    g.SetTextRenderingHint(Gdiplus::TextRenderingHintClearTypeGridFit);
+    gLayout = makeLayout(hwnd);
+
+    SolidBrush background(C_BG);
+    g.FillRectangle(&background, 0, 0, gLayout.width, gLayout.height);
+    drawHeader(g, gLayout);
+    drawHero(g, gLayout);
+    drawQuickAccess(g, gLayout);
+    drawTabs(g, gLayout);
+
+    switch (gSection) {
+    case Section::Mixer: drawMixerPage(g, gLayout); break;
+    case Section::Timbres: drawTimbresPage(g, gLayout); break;
+    case Section::Effects: drawEffectsPage(g, gLayout); break;
+    case Section::Pads: drawPadPage(g, gLayout); break;
+    }
+
+    const std::wstring midiStats = gMidi
+        ? L"MIDI: " + std::to_wstring(gMidi->messagesReceived()) + L" mensagens"
+        : L"MIDI: aguardando";
+    drawText(g, midiStats, 28.0f, static_cast<float>(gLayout.height - 20), 10.0f, C_GRAY);
+    drawText(g, gAudio ? gAudio->diagnostics() : L"Áudio: indisponível",
+             static_cast<float>(gLayout.width - 28), static_cast<float>(gLayout.height - 20),
+             10.0f, C_GRAY, false, Gdiplus::StringAlignmentFar);
+}
+
+void applySlider(int id, float value) {
+    if (id == SliderMaster) {
+        gMasterVolume = value;
+        if (gAudio) gAudio->setMasterVolume(value);
+    } else if (id >= SliderLayer0 && id <= SliderLayer3) {
+        const int layer = id - SliderLayer0;
+        gLayerVolumes[layer] = value;
+        if (gAudio) gAudio->setLayerVolume(layer, value);
+    } else {
+        switch (id) {
+        case SliderEqLow: gEqLow = value; break;
+        case SliderEqMid: gEqMid = value; break;
+        case SliderEqHigh: gEqHigh = value; break;
+        case SliderDelayMix: gDelayMix = value; break;
+        case SliderDelayFeedback: gDelayFeedback = value; break;
+        case SliderDelayTime: gDelayTime = value; break;
+        case SliderReverbMix: gReverbMix = value; break;
+        case SliderReverbSize: gReverbSize = value; break;
+        case SliderReverbDamping: gReverbDamping = value; break;
+        case SliderChorusMix: gChorusMix = value; break;
+        case SliderChorusRate: gChorusRate = value; break;
+        case SliderDrive: gDrive = value; break;
+        case SliderStereoWidth: gStereoWidth = value; break;
+        default: break;
+        }
+        if (gAudio) {
+            gAudio->setEqualizer(gEqLow, gEqMid, gEqHigh);
+            gAudio->setDelayMix(gDelayMix);
+            gAudio->setDelayFeedback(gDelayFeedback);
+            gAudio->setDelayTimeMs(static_cast<int>(std::round(gDelayTime)));
+            gAudio->setReverbMix(gReverbMix);
+            gAudio->setReverbSize(gReverbSize);
+            gAudio->setReverbDamping(gReverbDamping);
+            gAudio->setChorusMix(gChorusMix);
+            gAudio->setChorusRate(gChorusRate);
+            gAudio->setDrive(gDrive);
+            gAudio->setStereoWidth(gStereoWidth);
+        }
+    }
+}
+
+void updateSliderFromX(int id, float x) {
+    auto it = std::find_if(gSliderHits.begin(), gSliderHits.end(),
+        [id](const SliderHit& hit) { return hit.id == id; });
+    if (it == gSliderHits.end()) return;
+    const float normalized = std::clamp((x - it->track.X) / it->track.Width, 0.0f, 1.0f);
+    applySlider(id, it->minimum + normalized * (it->maximum - it->minimum));
+}
+
+bool hitVirtualKey(float x, float y, int& note) {
+    const RectF k = gLayout.keyboard;
+    if (k.Width <= 0 || x < k.X || x >= k.X + k.Width || y < k.Y || y >= k.Y + k.Height) return false;
+    const int whiteIndex = std::clamp(static_cast<int>((x - k.X) / (k.Width / 21.0f)), 0, 20);
+    constexpr int semitones[7] = {0, 2, 4, 5, 7, 9, 11};
+    const float keyW = k.Width / 21.0f;
+    constexpr int beforeWhite[5] = {0, 1, 3, 4, 5};
+    constexpr int blackSemi[5] = {1, 3, 6, 8, 10};
+    if (y <= k.Y + k.Height * 0.57f) {
+        for (int octave = 0; octave < 3; ++octave) {
+            for (int key = 0; key < 5; ++key) {
+                const float center = k.X + (octave * 7 + beforeWhite[key] + 1) * keyW;
+                const float half = keyW * 0.26f;
+                if (x >= center - half && x <= center + half) {
+                    note = 48 + octave * 12 + blackSemi[key];
+                    return true;
+                }
             }
         }
     }
-    return false;
-}
-
-bool whiteKeyAt(int x, int y, int& note) {
-    if (y < 760 || y > 875) return false;
-    const int index = (x - 42) / 55;
-    if (index < 0 || index >= 21) return false;
-    note = whiteNoteFromIndex(index);
+    note = 48 + (whiteIndex / 7) * 12 + semitones[whiteIndex % 7];
     return true;
 }
 
-void drawKeyboard(HDC dc) {
-    constexpr int x0 = 42;
-    constexpr int y0 = 760;
-    constexpr int keyWidth = 55;
-    constexpr int keyHeight = 115;
-
-    for (int i = 0; i < 21; ++i) {
-        RECT key{x0 + i * keyWidth, y0, x0 + (i + 1) * keyWidth - 1, y0 + keyHeight};
-        HBRUSH brush = CreateSolidBrush(RGB(241, 244, 248));
-        FillRect(dc, &key, brush);
-        DeleteObject(brush);
-        FrameRect(dc, &key, reinterpret_cast<HBRUSH>(GetStockObject(GRAY_BRUSH)));
-    }
-
-    static constexpr int beforeWhite[5] = {0, 1, 3, 4, 5};
-    for (int octave = 0; octave < 3; ++octave) {
-        for (int k = 0; k < 5; ++k) {
-            const int center = x0 + (octave * 7 + beforeWhite[k] + 1) * keyWidth;
-            RECT key{center - 15, y0, center + 15, y0 + 66};
-            HBRUSH brush = CreateSolidBrush(RGB(10, 13, 19));
-            FillRect(dc, &key, brush);
-            DeleteObject(brush);
-            FrameRect(dc, &key, reinterpret_cast<HBRUSH>(GetStockObject(BLACK_BRUSH)));
-        }
-    }
+int rawMidiNoteForPad(int pad) {
+    static constexpr int offsets[16] = {4, 5, 6, 7, 12, 13, 14, 15, 0, 1, 2, 3, 8, 9, 10, 11};
+    return 36 + offsets[std::clamp(pad, 0, 15)];
 }
 
-void updateStatus() {
-    if (!gAudio || !gMidi) return;
-
-    const std::wstring audioStatus = gAudio->status();
-    SetWindowTextW(gAudioStatus, audioStatus.c_str());
-
-    const std::wstring midiText = gMidi->connected()
-        ? L"Conectado: " + gMidi->connectedName()
-        : L"Desconectado — selecione a entrada do SMK-37 e clique em Conectar.";
-    SetWindowTextW(gMidiStatus, midiText.c_str());
-
-    const std::wstring general = gMidi->connected()
-        ? L"CONTROLADOR CONECTADO"
-        : L"AGUARDANDO CONTROLADOR";
-    SetWindowTextW(gGeneralStatus, general.c_str());
-
-    const std::wstring diag = gAudio->diagnostics();
-    SetWindowTextW(gDiagnostics, diag.c_str());
+void triggerPad(HWND hwnd, int pad) {
+    gSelectedPad = pad;
+    const int raw = rawMidiNoteForPad(pad);
+    if (gAudio) gAudio->noteOn(raw, 115, 9);
+    SetTimer(hwnd, PadTimerBase + pad, 190, nullptr);
+    InvalidateRect(hwnd, nullptr, FALSE);
 }
 
 void connectBestMidiDevice() {
     if (!gMidi) return;
     const auto& devices = gMidi->devices();
+    if (devices.empty()) return;
+
     for (size_t i = 0; i < devices.size(); ++i) {
-        if (looksLikeSmk(devices[i].name)) {
+        std::wstring name = devices[i].name;
+        std::transform(name.begin(), name.end(), name.begin(),
+            [](wchar_t c) { return static_cast<wchar_t>(towlower(c)); });
+        if (name.find(L"smk") != std::wstring::npos ||
+            name.find(L"m-vave") != std::wstring::npos ||
+            name.find(L"mvave") != std::wstring::npos) {
             std::wstring error;
-            if (gMidi->connect(i, error)) {
-                if (gMidiCombo) SendMessageW(gMidiCombo, CB_SETCURSEL, static_cast<WPARAM>(i), 0);
-                return;
-            }
+            if (gMidi->connect(i, error)) { gSelectedMidiInput = static_cast<int>(i); return; }
         }
     }
-}
-
-void populateMidi(bool autoConnect = false) {
-    if (!gMidi || !gMidiCombo) return;
-    gMidi->refresh();
-    SendMessageW(gMidiCombo, CB_RESETCONTENT, 0, 0);
-
-    int preferred = 0;
-    const auto& devices = gMidi->devices();
-    for (size_t i = 0; i < devices.size(); ++i) {
-        const LRESULT pos = SendMessageW(gMidiCombo, CB_ADDSTRING, 0,
-            reinterpret_cast<LPARAM>(devices[i].name.c_str()));
-        SendMessageW(gMidiCombo, CB_SETITEMDATA, pos, static_cast<LPARAM>(i));
-        if (looksLikeSmk(devices[i].name)) preferred = static_cast<int>(i);
+    if (devices.size() == 1) {
+        std::wstring error;
+        if (gMidi->connect(0, error)) gSelectedMidiInput = 0;
     }
-
-    if (!devices.empty()) SendMessageW(gMidiCombo, CB_SETCURSEL, preferred, 0);
-    if (autoConnect) connectBestMidiDevice();
 }
 
-void populateAudio() {
-    if (!gAudio || !gAudioCombo) return;
-    SendMessageW(gAudioCombo, CB_RESETCONTENT, 0, 0);
-    const auto& outputs = gAudio->outputs();
+void showMidiMenu(HWND window, int x, int y) {
+    if (!gMidi) return;
+    HMENU menu = CreatePopupMenu();
+    const auto& devices = gMidi->devices();
+    if (devices.empty()) AppendMenuW(menu, MF_GRAYED, 1, L"Nenhuma entrada MIDI encontrada");
+    for (size_t i = 0; i < devices.size(); ++i)
+        AppendMenuW(menu, MF_STRING, 5000 + static_cast<UINT>(i), devices[i].name.c_str());
+    AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(menu, MF_STRING, 5900, L"Atualizar dispositivos");
+    AppendMenuW(menu, MF_STRING, 5901, gMidi->connected() ? L"Desconectar MIDI" : L"Conectar selecionado");
+    const UINT selected = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON,
+        x, y, 0, window, nullptr);
+    DestroyMenu(menu);
 
-    int preferred = 0;
+    if (selected >= 5000 && selected < 5900) {
+        const size_t index = selected - 5000;
+        std::wstring error;
+        if (!gMidi->connect(index, error))
+            MessageBoxW(window, error.c_str(), L"Conexão MIDI", MB_ICONWARNING | MB_OK);
+        else gSelectedMidiInput = static_cast<int>(index);
+    } else if (selected == 5900) {
+        gMidi->refresh();
+        connectBestMidiDevice();
+    } else if (selected == 5901) {
+        if (gMidi->connected()) gMidi->disconnect();
+        else connectBestMidiDevice();
+    }
+    InvalidateRect(window, nullptr, FALSE);
+}
+
+void showAudioMenu(HWND window, int x, int y) {
+    if (!gAudio) return;
+    HMENU menu = CreatePopupMenu();
+    const auto& outputs = gAudio->outputs();
     for (size_t i = 0; i < outputs.size(); ++i) {
         std::wstring label = outputs[i].name;
-        if (outputs[i].isDefault) label += L"  (padrão do Windows)";
-        const LRESULT pos = SendMessageW(gAudioCombo, CB_ADDSTRING, 0,
-            reinterpret_cast<LPARAM>(label.c_str()));
-        SendMessageW(gAudioCombo, CB_SETITEMDATA, pos, static_cast<LPARAM>(i));
-        if (looksLikeSmk(outputs[i].name)) preferred = static_cast<int>(i);
-        else if (outputs[i].isDefault && preferred == 0) preferred = static_cast<int>(i);
+        if (outputs[i].isDefault) label += L"  (padrão)";
+        AppendMenuW(menu, MF_STRING, 6000 + static_cast<UINT>(i), label.c_str());
     }
+    AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(menu, MF_STRING, 6900, L"Atualizar saídas");
+    const UINT selected = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON,
+        x, y, 0, window, nullptr);
+    DestroyMenu(menu);
 
-    if (!outputs.empty())
-        SendMessageW(gAudioCombo, CB_SETCURSEL, static_cast<WPARAM>(preferred), 0);
+    if (selected >= 6000 && selected < 6900) {
+        const size_t index = selected - 6000;
+        if (!gAudio->selectOutput(index))
+            MessageBoxW(window, gAudio->status().c_str(), L"Saída de áudio", MB_ICONWARNING | MB_OK);
+    } else if (selected == 6900) {
+        gAudio->refreshOutputs();
+    }
+    InvalidateRect(window, nullptr, FALSE);
 }
 
-void populatePresets() {
-    if (!gPresetCombo) return;
-    SendMessageW(gPresetCombo, CB_RESETCONTENT, 0, 0);
-    for (int i = 0; i < 128; ++i) {
-        wchar_t label[64]{};
-        swprintf_s(label, L"Preset %03d", i);
-        SendMessageW(gPresetCombo, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(label));
+void showPresetMenu(HWND window, int x, int y) {
+    if (!gAudio) return;
+    HMENU menu = CreatePopupMenu();
+    const int count = std::min(gAudio->presetCount(), 128);
+    for (int i = 0; i < count; ++i) {
+        const std::wstring name = gAudio->presetName(i);
+        AppendMenuW(menu, MF_STRING | (i == gSelectedPreset ? MF_CHECKED : 0),
+                    7000 + static_cast<UINT>(i), name.empty() ? L"Preset" : name.c_str());
     }
-    SendMessageW(gPresetCombo, CB_SETCURSEL, 0, 0);
+    const UINT selected = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON,
+        x, y, 0, window, nullptr);
+    DestroyMenu(menu);
+    if (selected >= 7000 && selected < 7128) {
+        gSelectedPreset = static_cast<int>(selected - 7000);
+        gAudio->selectPreset(gSelectedPreset);
+    }
+    InvalidateRect(window, nullptr, FALSE);
 }
 
-void loadSoundFont(HWND window) {
+void showLayerProgramMenu(HWND window, int x, int y, int layer) {
+    HMENU menu = CreatePopupMenu();
+    struct Tone { int program; const wchar_t* label; };
+    static constexpr Tone layer0[] = {
+        {-1, L"Preset principal do SF2"}, {0, L"Acoustic Grand Piano"},
+        {1, L"Bright Acoustic Piano"}, {2, L"Electric Grand Piano"},
+        {3, L"Honky-Tonk Piano"}
+    };
+    static constexpr Tone layer1[] = {
+        {88, L"Pad New Age"}, {89, L"Pad Warm"}, {90, L"Pad Polysynth"},
+        {91, L"Pad Choir"}, {92, L"Pad Bowed"}, {93, L"Pad Metallic"},
+        {94, L"Pad Halo"}, {95, L"Pad Sweep"}, {80, L"Lead Square"},
+        {81, L"Lead Sawtooth"}, {83, L"Lead Chiff"}
+    };
+    static constexpr Tone layer2[] = {
+        {4, L"Electric Piano 1 · Rhodes"}, {5, L"Electric Piano 2 · DX"},
+        {6, L"Harpsichord"}, {7, L"Clavinet"}, {88, L"Pad New Age"},
+        {89, L"Pad Warm"}
+    };
+    static constexpr Tone layer3[] = {
+        {32, L"Acoustic Bass"}, {33, L"Fingered Electric Bass"},
+        {34, L"Picked Bass"}, {35, L"Fretless Bass"},
+        {36, L"Slap Bass 1"}, {37, L"Slap Bass 2"},
+        {38, L"Synth Bass 1"}, {39, L"Synth Bass 2"}
+    };
+
+    const Tone* tones = layer0;
+    size_t count = std::size(layer0);
+    if (layer == 1) { tones = layer1; count = std::size(layer1); }
+    if (layer == 2) { tones = layer2; count = std::size(layer2); }
+    if (layer == 3) { tones = layer3; count = std::size(layer3); }
+
+    for (size_t i = 0; i < count; ++i) {
+        const UINT id = 8000 + static_cast<UINT>(layer * 128 + (tones[i].program + 1));
+        AppendMenuW(menu, MF_STRING | (gLayerPrograms[layer] == tones[i].program ? MF_CHECKED : 0),
+                    id, tones[i].label);
+    }
+    const UINT selected = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, x, y, 0, window, nullptr);
+    DestroyMenu(menu);
+    if (selected >= 8000 && selected < 8700) {
+        const int value = static_cast<int>((selected - 8000) % 128) - 1;
+        if (layer == 0 && value == -1) {
+            gLayerPrograms[layer] = -1;
+            if (gAudio) gAudio->setLayerProgram(layer, -1);
+        } else {
+            gLayerPrograms[layer] = value;
+            if (gAudio) gAudio->setLayerProgram(layer, value);
+        }
+    }
+    InvalidateRect(window, nullptr, FALSE);
+}
+
+void openSoundFont(HWND window) {
     wchar_t path[MAX_PATH]{};
     OPENFILENAMEW ofn{};
     ofn.lStructSize = sizeof(ofn);
@@ -273,272 +849,265 @@ void loadSoundFont(HWND window) {
     ofn.lpstrFile = path;
     ofn.nMaxFile = MAX_PATH;
     ofn.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_EXPLORER;
-    ofn.lpstrTitle = L"Selecionar SoundFont SF2";
-
+    ofn.lpstrTitle = L"Selecionar SoundFont";
     if (!GetOpenFileNameW(&ofn)) return;
 
     std::wstring error;
     if (gAudio->loadSoundFont(path, error)) {
-        const std::wstring fullPath(path);
-        const size_t slash = fullPath.find_last_of(L"\\/");
-        const std::wstring fileName = slash == std::wstring::npos ? fullPath : fullPath.substr(slash + 1);
-        SetWindowTextW(gSf2Status, (L"SoundFont carregado: " + fileName).c_str());
-        gAudio->programChange(0, 0);
+        const size_t slash = std::wstring(path).find_last_of(L"\\/");
+        gSoundFontName = slash == std::wstring::npos ? std::wstring(path) : std::wstring(path).substr(slash + 1);
+        gSelectedPreset = 0;
+        gAudio->selectPreset(0);
     } else {
-        MessageBoxW(window, error.c_str(), L"Falha ao carregar SoundFont", MB_ICONERROR | MB_OK);
+        MessageBoxW(window, error.c_str(), L"Não foi possível carregar o SoundFont", MB_ICONERROR | MB_OK);
+    }
+    InvalidateRect(window, nullptr, FALSE);
+}
+
+void loadBundledSoundFont() {
+    if (!gAudio) return;
+    const std::wstring base = appDirectory();
+    const std::array<std::wstring, 3> candidates{
+        base + L"\\assets\\SoundFonts\\GeneralUser-GS.sf2",
+        base + L"\\assets\\GeneralUser-GS.sf2",
+        base + L"\\GeneralUser-GS.sf2"
+    };
+    for (const auto& path : candidates) {
+        const DWORD attr = GetFileAttributesW(path.c_str());
+        if (attr == INVALID_FILE_ATTRIBUTES || (attr & FILE_ATTRIBUTE_DIRECTORY)) continue;
+        std::wstring error;
+        if (gAudio->loadSoundFont(path, error)) {
+            gSoundFontName = L"GeneralUser GS";
+            gSelectedPreset = 0;
+            return;
+        }
+    }
+    gSoundFontName = L"Nenhum SoundFont carregado";
+}
+
+void applyStagePreset(bool liveBeat) {
+    gActivePresetName = liveBeat ? L"Live Beat & Synth" : L"Stage Default";
+    if (!gAudio) return;
+    if (liveBeat) {
+        gLayerVolumes = {0.80f, 0.36f, 0.28f, 0.18f};
+        gLayerPrograms = {-1, 89, 4, 38};
+        gAudio->setLayerProgram(1, 89);
+        gAudio->setLayerProgram(2, 4);
+        gAudio->setLayerProgram(3, 38);
+        gDelayMix = 0.12f;
+        gReverbMix = 0.18f;
+        gAudio->setDelayMix(gDelayMix);
+        gAudio->setReverbMix(gReverbMix);
+    } else {
+        gLayerVolumes = {0.85f, 0.0f, 0.0f, 0.0f};
+        gLayerPrograms = {-1, 89, 4, 33};
+        gAudio->setLayerProgram(1, 89);
+        gAudio->setLayerProgram(2, 4);
+        gAudio->setLayerProgram(3, 33);
+        gDelayMix = 0.0f;
+        gReverbMix = 0.0f;
+        gAudio->setDelayMix(gDelayMix);
+        gAudio->setReverbMix(gReverbMix);
+    }
+    for (int i = 0; i < 4; ++i) gAudio->setLayerVolume(i, gLayerVolumes[i]);
+}
+
+void applyButton(HWND hwnd, int id, int x, int y) {
+    if (id == BtnMidi) showMidiMenu(hwnd, x, y);
+    else if (id == BtnAudio) showAudioMenu(hwnd, x, y);
+    else if (id == BtnPreset) showPresetMenu(hwnd, x, y);
+    else if (id == BtnFavorite) { gFavorite = !gFavorite; InvalidateRect(hwnd, nullptr, FALSE); }
+    else if (id == BtnTestAudio) { if (gAudio) gAudio->triggerTestTone(); }
+    else if (id == BtnLoadSf2) openSoundFont(hwnd);
+    else if (id == BtnTabMixer) gSection = Section::Mixer;
+    else if (id == BtnTabTimbres) gSection = Section::Timbres;
+    else if (id == BtnTabEffects) gSection = Section::Effects;
+    else if (id == BtnTabPads) gSection = Section::Pads;
+    else if (id == BtnStageDefault) applyStagePreset(false);
+    else if (id == BtnLiveBeat) applyStagePreset(true);
+    else if (id >= BtnPadBase && id < BtnPadBase + 16) triggerPad(hwnd, id - BtnPadBase);
+    else if (id >= BtnLayerProgramBase && id < BtnLayerProgramBase + 4)
+        showLayerProgramMenu(hwnd, x, y, id - BtnLayerProgramBase);
+    else if (id >= BtnLayerOctMinusBase && id < BtnLayerOctMinusBase + 4) {
+        const int layer = id - BtnLayerOctMinusBase;
+        gLayerOctaves[layer] = std::max(-2, gLayerOctaves[layer] - 1);
+        if (gAudio) gAudio->setLayerOctaveShift(layer, gLayerOctaves[layer]);
+    } else if (id >= BtnLayerOctPlusBase && id < BtnLayerOctPlusBase + 4) {
+        const int layer = id - BtnLayerOctPlusBase;
+        gLayerOctaves[layer] = std::min(2, gLayerOctaves[layer] + 1);
+        if (gAudio) gAudio->setLayerOctaveShift(layer, gLayerOctaves[layer]);
+    } else if (id == BtnMasterOctMinus) {
+        gMasterOctave = std::max(-3, gMasterOctave - 1);
+        if (gAudio) gAudio->setOctaveShift(gMasterOctave);
+    } else if (id == BtnMasterOctPlus) {
+        gMasterOctave = std::min(3, gMasterOctave + 1);
+        if (gAudio) gAudio->setOctaveShift(gMasterOctave);
+    }
+    InvalidateRect(hwnd, nullptr, FALSE);
+}
+
+bool onMouseDown(HWND hwnd, int x, int y) {
+    for (auto it = gSliderHits.rbegin(); it != gSliderHits.rend(); ++it) {
+        if (x >= it->track.X && x <= it->track.X + it->track.Width &&
+            y >= it->track.Y && y <= it->track.Y + it->track.Height) {
+            gDragging = true;
+            gDraggingSlider = it->id;
+            SetCapture(hwnd);
+            updateSliderFromX(it->id, static_cast<float>(x));
+            InvalidateRect(hwnd, nullptr, FALSE);
+            return true;
+        }
+    }
+
+    if (gSection == Section::Timbres) {
+        int note = -1;
+        if (hitVirtualKey(static_cast<float>(x), static_cast<float>(y), note)) {
+            gHeldVirtualNote = note;
+            if (gAudio) gAudio->noteOn(note, 100, 0);
+            SetCapture(hwnd);
+            InvalidateRect(hwnd, nullptr, FALSE);
+            return true;
+        }
+    }
+
+    for (const auto& hit : gButtonHits) {
+        if (x >= hit.rect.X && x <= hit.rect.X + hit.rect.Width &&
+            y >= hit.rect.Y && y <= hit.rect.Y + hit.rect.Height) {
+            applyButton(hwnd, hit.id, x, y);
+            return true;
+        }
+    }
+    return false;
+}
+
+void onMouseMove(HWND hwnd, int x, int y) {
+    if (gDragging && gDraggingSlider >= 0) {
+        updateSliderFromX(gDraggingSlider, static_cast<float>(x));
+        InvalidateRect(hwnd, nullptr, FALSE);
+    } else if (gHeldVirtualNote >= 0 && gSection == Section::Timbres) {
+        int note = -1;
+        const bool overKey = hitVirtualKey(static_cast<float>(x), static_cast<float>(y), note);
+        if (overKey && note != gHeldVirtualNote) {
+            if (gAudio) {
+                gAudio->noteOff(gHeldVirtualNote, 0);
+                gAudio->noteOn(note, 100, 0);
+            }
+            gHeldVirtualNote = note;
+            InvalidateRect(hwnd, nullptr, FALSE);
+        }
     }
 }
 
-void createControls(HWND window) {
-    gGeneralStatus = makeControl(window, L"STATIC", L"AGUARDANDO CONTROLADOR",
-        SS_LEFT, 46, 218, 620, 24, ID_STATUS);
-
-    gMidiCombo = makeControl(window, L"COMBOBOX", L"",
-        CBS_DROPDOWNLIST | WS_VSCROLL, 44, 286, 335, 260, ID_MIDI_COMBO);
-    makeControl(window, L"BUTTON", L"Conectar", BS_PUSHBUTTON, 392, 284, 124, 34, ID_MIDI_CONNECT);
-    makeControl(window, L"BUTTON", L"Atualizar", BS_PUSHBUTTON, 526, 284, 102, 34, ID_MIDI_REFRESH);
-    gMidiStatus = makeControl(window, L"STATIC", L"MIDI: aguardando...",
-        SS_LEFT, 44, 327, 570, 38, ID_MIDI_STATUS);
-
-    gAudioCombo = makeControl(window, L"COMBOBOX", L"",
-        CBS_DROPDOWNLIST | WS_VSCROLL, 664, 286, 330, 260, ID_AUDIO_COMBO);
-    makeControl(window, L"BUTTON", L"Aplicar saída", BS_PUSHBUTTON, 1008, 284, 118, 34, ID_AUDIO_APPLY);
-    makeControl(window, L"BUTTON", L"Testar áudio", BS_PUSHBUTTON, 1138, 284, 112, 34, ID_TEST_TONE);
-    gAudioStatus = makeControl(window, L"STATIC", L"Áudio: inicializando...",
-        SS_LEFT, 664, 327, 570, 38, ID_AUDIO_STATUS);
-
-    makeControl(window, L"BUTTON", L"Carregar SoundFont (.SF2)", BS_PUSHBUTTON,
-        44, 414, 214, 36, ID_SF2_LOAD);
-    gPresetCombo = makeControl(window, L"COMBOBOX", L"",
-        CBS_DROPDOWNLIST | WS_VSCROLL, 276, 414, 205, 260, ID_PRESET_COMBO);
-    gSf2Status = makeControl(window, L"STATIC",
-        L"Sem SF2: som de teste interno ativo para verificar o áudio.",
-        SS_LEFT, 503, 418, 730, 28, ID_SF2_STATUS);
-
-    gDiagnostics = makeControl(window, L"STATIC", L"MIDI: 0 eventos / 0 notas  |  Áudio: aguardando...",
-        SS_LEFT, 44, 474, 1190, 28, ID_DIAGNOSTICS);
-
-    for (int i = 0; i < 16; ++i) {
-        wchar_t label[24]{};
-        swprintf_s(label, L"PAD %02d", i + 1);
-        const int row = i / 8;
-        const int col = i % 8;
-        makeControl(window, L"BUTTON", label, BS_PUSHBUTTON | BS_OWNERDRAW,
-            44 + col * 148, 550 + row * 45, 132, 36, ID_PAD_BASE + i);
+void releaseMouse(HWND hwnd) {
+    if (gDragging) {
+        gDragging = false;
+        gDraggingSlider = -1;
+        ReleaseCapture();
+    }
+    if (gHeldVirtualNote >= 0) {
+        if (gAudio) gAudio->noteOff(gHeldVirtualNote, 0);
+        gHeldVirtualNote = -1;
+        ReleaseCapture();
+        InvalidateRect(hwnd, nullptr, FALSE);
     }
 }
 
-void drawOwnerButton(const DRAWITEMSTRUCT* item) {
-    HDC dc = item->hDC;
-    RECT rect = item->rcItem;
-    const bool down = (item->itemState & ODS_SELECTED) != 0;
-    HBRUSH brush = CreateSolidBrush(down ? RGB(91, 121, 28) : RGB(38, 49, 63));
-    HPEN pen = CreatePen(PS_SOLID, 1, down ? AccentColor : RGB(74, 88, 107));
-    HGDIOBJ oldBrush = SelectObject(dc, brush);
-    HGDIOBJ oldPen = SelectObject(dc, pen);
-
-    RoundRect(dc, rect.left, rect.top, rect.right, rect.bottom, 9, 9);
-    SetBkMode(dc, TRANSPARENT);
-    SetTextColor(dc, TextColor);
-    wchar_t text[32]{};
-    GetWindowTextW(item->hwndItem, text, 32);
-    DrawTextW(dc, text, -1, &rect, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
-
-    SelectObject(dc, oldBrush);
-    SelectObject(dc, oldPen);
-    DeleteObject(brush);
-    DeleteObject(pen);
-}
-
-LRESULT CALLBACK windowProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
+LRESULT CALLBACK windowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam) {
     switch (message) {
     case WM_CREATE: {
-        gFont = CreateFontW(17, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
-            DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
-            DEFAULT_PITCH | FF_DONTCARE, L"Segoe UI");
-        gTitleFont = CreateFontW(30, 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE, FALSE,
-            DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
-            DEFAULT_PITCH | FF_DONTCARE, L"Segoe UI");
-
-        loadBanner();
-        createControls(window);
-
         gAudio = std::make_unique<AudioEngine>();
         gMidi = std::make_unique<MidiInput>(*gAudio);
         gAudio->initialize();
-        populateAudio();
-        populateMidi(true);
-        populatePresets();
-
-        if (!gAudio->smkOutputDetected()) {
-            const std::wstring note = L"SMK-37 ainda não aparece como saída de áudio. Confira o driver/cabo.";
-            SetWindowTextW(gAudioStatus, note.c_str());
+        gMidi->refresh();
+        connectBestMidiDevice();
+        loadBundledSoundFont();
+        gAudio->setMasterVolume(gMasterVolume);
+        for (int i = 0; i < 4; ++i) {
+            gAudio->setLayerVolume(i, gLayerVolumes[i]);
+            if (gLayerPrograms[i] >= 0) gAudio->setLayerProgram(i, gLayerPrograms[i]);
         }
-
-        SetTimer(window, ID_STATUS_TIMER, 250, nullptr);
-        updateStatus();
+        gAudio->setEqualizer(gEqLow, gEqMid, gEqHigh);
+        SetTimer(hwnd, StatusTimer, 250, nullptr);
         return 0;
     }
-    case WM_COMMAND: {
-        const int id = LOWORD(wParam);
-        if (id == ID_MIDI_CONNECT && HIWORD(wParam) == BN_CLICKED) {
-            const LRESULT selected = SendMessageW(gMidiCombo, CB_GETCURSEL, 0, 0);
-            if (selected != CB_ERR) {
-                const size_t index = static_cast<size_t>(SendMessageW(gMidiCombo, CB_GETITEMDATA, selected, 0));
-                std::wstring error;
-                if (!gMidi->connect(index, error))
-                    MessageBoxW(window, error.c_str(), L"Conexão MIDI", MB_ICONWARNING | MB_OK);
-            }
-            updateStatus();
-        } else if (id == ID_MIDI_REFRESH && HIWORD(wParam) == BN_CLICKED) {
-            populateMidi(true);
-            updateStatus();
-        } else if (id == ID_AUDIO_APPLY && HIWORD(wParam) == BN_CLICKED) {
-            const LRESULT selected = SendMessageW(gAudioCombo, CB_GETCURSEL, 0, 0);
-            if (selected != CB_ERR) {
-                const size_t index = static_cast<size_t>(SendMessageW(gAudioCombo, CB_GETITEMDATA, selected, 0));
-                if (!gAudio->selectOutput(index))
-                    MessageBoxW(window, gAudio->status().c_str(), L"Saída de áudio", MB_ICONWARNING | MB_OK);
-            }
-            updateStatus();
-        } else if (id == ID_TEST_TONE && HIWORD(wParam) == BN_CLICKED) {
-            gAudio->triggerTestTone();
-            updateStatus();
-        } else if (id == ID_SF2_LOAD && HIWORD(wParam) == BN_CLICKED) {
-            loadSoundFont(window);
-        } else if (id == ID_PRESET_COMBO && HIWORD(wParam) == CBN_SELCHANGE) {
-            const LRESULT selected = SendMessageW(gPresetCombo, CB_GETCURSEL, 0, 0);
-            if (selected != CB_ERR) gAudio->programChange(static_cast<int>(selected), 0);
-        } else if (id >= ID_PAD_BASE && id < ID_PAD_BASE + 16 && HIWORD(wParam) == BN_CLICKED) {
-            const int note = 36 + (id - ID_PAD_BASE);
-            gAudio->noteOn(note, 115, 9);
-            SetTimer(window, static_cast<UINT_PTR>(3000 + note), 180, nullptr);
-        }
+    case WM_SIZE:
+        InvalidateRect(hwnd, nullptr, TRUE);
         return 0;
-    }
-    case WM_TIMER: {
-        const UINT_PTR timer = static_cast<UINT_PTR>(wParam);
-        if (timer == ID_STATUS_TIMER) {
-            updateStatus();
-        } else if (timer >= 3000 + 36 && timer <= 3000 + 51) {
-            const int note = static_cast<int>(timer - 3000);
-            KillTimer(window, timer);
-            gAudio->noteOff(note, 9);
-        }
+    case WM_LBUTTONDOWN:
+        onMouseDown(hwnd, GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam));
         return 0;
-    }
-    case WM_LBUTTONDOWN: {
-        const int x = GET_X_LPARAM(lParam);
-        const int y = GET_Y_LPARAM(lParam);
-        int note = -1;
-        if (blackKeyAt(x, y, note) || whiteKeyAt(x, y, note)) {
-            gHeldVirtualNote = note;
-            gAudio->noteOn(note, 100, 0);
-            SetCapture(window);
-        }
+    case WM_MOUSEMOVE:
+        if (wParam & MK_LBUTTON) onMouseMove(hwnd, GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam));
         return 0;
-    }
     case WM_LBUTTONUP:
-        if (gHeldVirtualNote >= 0) {
+        releaseMouse(hwnd);
+        return 0;
+    case WM_CAPTURECHANGED:
+        if (gHeldVirtualNote >= 0 && gAudio) {
             gAudio->noteOff(gHeldVirtualNote, 0);
             gHeldVirtualNote = -1;
-            ReleaseCapture();
+        }
+        gDragging = false;
+        gDraggingSlider = -1;
+        return 0;
+    case WM_TIMER: {
+        const UINT_PTR timer = static_cast<UINT_PTR>(wParam);
+        if (timer == StatusTimer) {
+            InvalidateRect(hwnd, nullptr, FALSE);
+        } else if (timer >= PadTimerBase && timer < PadTimerBase + 16) {
+            const int pad = static_cast<int>(timer - PadTimerBase);
+            KillTimer(hwnd, timer);
+            if (gAudio) gAudio->noteOff(rawMidiNoteForPad(pad), 9);
         }
         return 0;
-    case WM_DRAWITEM:
-        if (wParam >= ID_PAD_BASE && wParam < ID_PAD_BASE + 16) {
-            drawOwnerButton(reinterpret_cast<const DRAWITEMSTRUCT*>(lParam));
-            return TRUE;
-        }
-        break;
-    case WM_CTLCOLORSTATIC: {
-        HDC dc = reinterpret_cast<HDC>(wParam);
-        SetTextColor(dc, TextColor);
-        SetBkMode(dc, TRANSPARENT);
-        return reinterpret_cast<LRESULT>(GetStockObject(NULL_BRUSH));
-    }
-    case WM_ERASEBKGND: {
-        RECT rect{};
-        GetClientRect(window, &rect);
-        HBRUSH brush = CreateSolidBrush(BgColor);
-        FillRect(reinterpret_cast<HDC>(wParam), &rect, brush);
-        DeleteObject(brush);
-        return 1;
     }
     case WM_PAINT: {
         PAINTSTRUCT ps{};
-        HDC dc = BeginPaint(window, &ps);
-        drawCard(dc, 22, 228, 618, 145);
-        drawCard(dc, 650, 228, 604, 145);
-        drawCard(dc, 22, 387, 1232, 105);
-        drawCard(dc, 22, 510, 1232, 126);
-        drawCard(dc, 22, 650, 1232, 255);
-
-        if (gBanner) {
-            Gdiplus::Graphics graphics(dc);
-            graphics.SetInterpolationMode(Gdiplus::InterpolationModeHighQualityBicubic);
-            graphics.DrawImage(gBanner.get(), 22, 18, 1232, 192);
-            Gdiplus::SolidBrush shade(Gdiplus::Color(158, 4, 7, 11));
-            graphics.FillRectangle(&shade, 22, 18, 1232, 192);
-        } else {
-            drawCard(dc, 22, 18, 1232, 192);
-        }
-
-        drawText(dc, L"SMK-37 PRO STUDIO", 48, 48, AccentColor, gTitleFont);
-        drawText(dc, L"Seu teclado. Seus timbres. Seu palco.", 50, 91, TextColor);
-        drawText(dc, L"CONTROLADOR MIDI + MÓDULO DE SOM PARA WINDOWS", 50, 132, MutedColor);
-        drawText(dc, L"STATUS DO SISTEMA", 46, 235, AccentColor);
-        drawText(dc, L"ENTRADA MIDI", 44, 252, MutedColor);
-        drawText(dc, L"SAÍDA DE ÁUDIO USB", 664, 252, MutedColor);
-        drawText(dc, L"SOUNDFONT E TIMBRES", 44, 391, AccentColor);
-        drawText(dc, L"16 DRUM PADS", 44, 516, AccentColor);
-        drawText(dc, L"TECLADO VIRTUAL — CLIQUE E SEGURE PARA TOCAR", 44, 656, AccentColor);
-        drawKeyboard(dc);
-        EndPaint(window, &ps);
+        HDC hdc = BeginPaint(hwnd, &ps);
+        drawApp(hwnd, hdc);
+        EndPaint(hwnd, &ps);
         return 0;
     }
+    case WM_ERASEBKGND:
+        return 1;
     case WM_DESTROY:
-        KillTimer(window, ID_STATUS_TIMER);
+        KillTimer(hwnd, StatusTimer);
         if (gMidi) gMidi->disconnect();
         if (gAudio) gAudio->shutdown();
         gBanner.reset();
-        if (gFont) DeleteObject(gFont);
-        if (gTitleFont) DeleteObject(gTitleFont);
         PostQuitMessage(0);
         return 0;
     }
-    return DefWindowProcW(window, message, wParam, lParam);
+    return DefWindowProcW(hwnd, message, wParam, lParam);
 }
-}
+
+} // namespace
 
 int APIENTRY wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand) {
     Gdiplus::GdiplusStartupInput gdiplusStartupInput;
-    if (Gdiplus::GdiplusStartup(&gGdiPlusToken, &gdiplusStartupInput, nullptr) != Gdiplus::Ok)
-        gGdiPlusToken = 0;
-
-    INITCOMMONCONTROLSEX common{sizeof(common), ICC_STANDARD_CLASSES};
-    InitCommonControlsEx(&common);
+    if (Gdiplus::GdiplusStartup(&gGdiPlusToken, &gdiplusStartupInput, nullptr) == Gdiplus::Ok)
+        loadBanner();
 
     WNDCLASSEXW wc{};
     wc.cbSize = sizeof(wc);
     wc.lpfnWndProc = windowProc;
     wc.hInstance = instance;
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
-    wc.hbrBackground = CreateSolidBrush(BgColor);
+    wc.hbrBackground = CreateSolidBrush(RGB(8, 11, 16));
     wc.lpszClassName = WindowClass;
     wc.hIcon = LoadIconW(nullptr, IDI_APPLICATION);
     RegisterClassExW(&wc);
 
-    HWND window = CreateWindowExW(0, WindowClass, L"SMK-37 PRO Studio — Windows",
-        WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, 1320, 980,
+    HWND hwnd = CreateWindowExW(0, WindowClass, L"SMK37 Companion Pro",
+        WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, 1460, 1020,
         nullptr, nullptr, instance, nullptr);
-    if (!window) {
+    if (!hwnd) {
         if (gGdiPlusToken) Gdiplus::GdiplusShutdown(gGdiPlusToken);
         return 1;
     }
 
-    ShowWindow(window, showCommand);
-    UpdateWindow(window);
+    ShowWindow(hwnd, showCommand);
+    UpdateWindow(hwnd);
 
     MSG msg{};
     while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
