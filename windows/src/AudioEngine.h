@@ -34,6 +34,8 @@ public:
     std::wstring status() const { return status_; }
 
     bool loadSoundFont(const std::wstring& path, std::wstring& error);
+    void triggerTestTone();
+    std::wstring diagnostics() const;
     void sendMidi(uint32_t packedMessage);
     void noteOn(int note, int velocity, int channel = 0);
     void noteOff(int note, int channel = 0);
@@ -76,6 +78,13 @@ private:
     SRWLOCK queueLock_ = SRWLOCK_INIT;
 
     std::atomic<tsf*> activeSynth_{nullptr};
+    std::atomic<uint64_t> midiMessages_{0};
+    std::atomic<uint64_t> noteOns_{0};
+    std::atomic<uint64_t> audioCallbacks_{0};
+    std::atomic<uint64_t> renderedFrames_{0};
+    std::atomic<float> outputPeak_{0.0f};
+    std::atomic<int> testToneFrames_{0};
+    float testTonePhase_ = 0.0f;
     std::vector<tsf*> retainedSynths_;
     std::array<Voice, 96> voices_{};
     std::array<bool, 16> sustain_{};
