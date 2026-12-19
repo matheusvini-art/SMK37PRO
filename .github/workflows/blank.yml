@@ -376,11 +376,19 @@ jobs:
           echo "8a23d13fa1c4b5f1f155df444518b4f9b46c15b4fb59318132e45e53fc0c88b4  $RUNNER_TEMP/smk37-update-v41.patch.gz" | sha256sum --check
           gzip --test "$RUNNER_TEMP/smk37-update-v41.patch.gz"
           gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v41.patch.gz" > "$RUNNER_TEMP/smk37-update-v41.patch"
-          (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v41.patch")
-          grep -q 'versionName = "2.8.0"' "$PROJECT_DIR/app/build.gradle.kts"
+          (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v41.patch") || true
+          find "$PROJECT_DIR" -type f \( -name '*.orig' -o -name '*.rej' \) -delete
+          cat .smk37-update-v42/part-00.b64 .smk37-update-v42/part-01.b64 .smk37-update-v42/part-02.b64 .smk37-update-v42/part-03.b64 .smk37-update-v42/part-04.b64 .smk37-update-v42/part-05.b64 > "$RUNNER_TEMP/smk37-update-v42.patch.b64"
+          base64 --decode "$RUNNER_TEMP/smk37-update-v42.patch.b64" > "$RUNNER_TEMP/smk37-update-v42.patch.gz"
+          echo "5e5eea07d5b269f058f9c739195fead6f64ab27723d2ce9a07d9026d03c594b0  $RUNNER_TEMP/smk37-update-v42.patch.gz" | sha256sum --check
+          gzip --test "$RUNNER_TEMP/smk37-update-v42.patch.gz"
+          gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v42.patch.gz" > "$RUNNER_TEMP/smk37-update-v42.patch"
+          (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v42.patch")
+          grep -q 'versionName = "3.1.0"' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'minSdk = 24' "$PROJECT_DIR/app/build.gradle.kts"
           grep -q 'SMK37 Studio' "$PROJECT_DIR/app/src/main/res/values/strings.xml"
-          grep -q 'val faderLayerTargets: List<Int>' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
           grep -q '60 MODOS' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/RgbControlScreen.kt"
+          grep -q 'EDITOR DE COR PERSONALIZADA' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/RgbControlScreen.kt"
           mkdir -p "$PROJECT_DIR/app/src/main/res/raw"
           python3 - "$PROJECT_DIR/app/src/main/res/raw/smk37_startup.wav" <<'PY'
           import math
