@@ -1,0 +1,3 @@
+Imagem de destaque original criada para o SMK37 Companion Pro.
+Arquivo: assets/smk37-studio.jpg
+Uso: elemento visual da interface do aplicativo.
