@@ -10,6 +10,7 @@ A interface segue a organização do aplicativo móvel, com quatro áreas princi
 - **TIMBRES:** SoundFont, seleção de preset, transposição e teclado virtual de três oitavas.
 - **EFEITOS:** equalizador, delay, reverb, chorus, drive e largura estéreo.
 - **PADS:** matriz de 16 pads com mapeamento General MIDI.
+- **RGB:** controle das 16 luzes do SMK-37, cor individual por pad, seletor de cor, aplicar cor a todos e efeitos Estático, Reativo ao Toque, Onda, Arco-íris e Pulso BPM. O envio usa MIDI SysEx com pacotes espaçados para respeitar a comunicação do teclado.
 
 A tela inicial também oferece os presets rápidos **Stage Default** e **Live Beat & Synth**.
 
@@ -23,6 +24,7 @@ A tela inicial também oferece os presets rápidos **Stage Default** e **Live Be
 - Pads no canal MIDI 10, com mapeamento General MIDI de 16 posições.
 - Indicadores inferiores de atividade MIDI e áudio.
 - Botão **TESTAR ÁUDIO** para emitir um tom de referência sem depender das teclas.
+- Melodia original de boas-vindas reproduzida uma vez ao iniciar o aplicativo, pela saída WASAPI selecionada. A opção pode ser ligada/desligada na aba **RGB** e fica salva no `SMK37Pro.ini`.
 
 O **GeneralUser GS SoundFont** já acompanha o pacote e é carregado automaticamente na inicialização. Você não precisa procurar um arquivo SF2 para começar. O botão **CARREGAR SF2** permite trocar por outro arquivo compatível.
 
@@ -44,6 +46,10 @@ O **GeneralUser GS SoundFont** já acompanha o pacote e é carregado automaticam
 **O tom de teste funciona, mas as teclas não tocam:** confira se a entrada MIDI está conectada e observe o contador MIDI no rodapé. Se ele permanecer parado, atualize a lista de dispositivos e conecte a entrada correta.
 
 **O contador MIDI aumenta, mas não há som:** confirme que o SoundFont foi carregado (por padrão, GeneralUser GS), que o volume geral e a camada MAIN PIANO não estão zerados e que a saída selecionada é a do SMK-37 Pro.
+
+## RGB e compatibilidade do protocolo
+
+O controle RGB utiliza os campos SysEx capturados para o SMK-37 Pro v15. O formato não é publicado pelo fabricante; por isso, a compatibilidade com outros firmwares, revisões Elite e configurações modificadas não está confirmada. Conecte a saída MIDI correspondente ao SMK-37 Pro e use **ENVIAR MIDI RGB** para aplicar as cores atuais. O Windows pode enumerar a entrada e a saída MIDI com nomes diferentes.
 
 ## Compatibilidade e observações
 
