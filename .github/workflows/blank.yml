@@ -371,7 +371,8 @@ jobs:
           grep -q 'mModulationValue' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.h"
           grep -q 'tsf_channel_set_pitchwheel' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
           grep -q 'PATCH MIDI' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/components/FaderLayerMixerSection.kt"
-          base64 --decode .smk37-update-v41/patch.b64 > "$RUNNER_TEMP/smk37-update-v41.patch.gz"
+          cat .smk37-update-v41/part-00.b64 .smk37-update-v41/part-01.b64 .smk37-update-v41/part-02.b64 .smk37-update-v41/part-03a.b64 .smk37-update-v41/part-03b.b64 .smk37-update-v41/part-04.b64 .smk37-update-v41/part-05.b64 > "$RUNNER_TEMP/smk37-update-v41.patch.b64"
+          base64 --decode "$RUNNER_TEMP/smk37-update-v41.patch.b64" > "$RUNNER_TEMP/smk37-update-v41.patch.gz"
           echo "8a23d13fa1c4b5f1f155df444518b4f9b46c15b4fb59318132e45e53fc0c88b4  $RUNNER_TEMP/smk37-update-v41.patch.gz" | sha256sum --check
           gzip --test "$RUNNER_TEMP/smk37-update-v41.patch.gz"
           gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v41.patch.gz" > "$RUNNER_TEMP/smk37-update-v41.patch"
