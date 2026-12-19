@@ -87,14 +87,18 @@ bool AudioEngine::refreshOutputs() {
         output.id = playbackInfos[i].id;
         output.isDefault = playbackInfos[i].isDefault == MA_TRUE;
         if (output.isDefault) defaultIndex = outputs_.size();
-        if (lowerCopy(output.name).find(L"smk-37") != std::wstring::npos)
+        if ((lowerCopy(output.name).find(L"smk") != std::wstring::npos ||
+             lowerCopy(output.name).find(L"m-vave") != std::wstring::npos ||
+             lowerCopy(output.name).find(L"mvave") != std::wstring::npos))
             smkOutputDetected_ = true;
         outputs_.push_back(std::move(output));
     }
 
     size_t preferred = defaultIndex;
     for (size_t i = 0; i < outputs_.size(); ++i) {
-        if (lowerCopy(outputs_[i].name).find(L"smk-37") != std::wstring::npos) {
+        if ((lowerCopy(outputs_[i].name).find(L"smk") != std::wstring::npos ||
+            lowerCopy(outputs_[i].name).find(L"m-vave") != std::wstring::npos ||
+            lowerCopy(outputs_[i].name).find(L"mvave") != std::wstring::npos)) {
             preferred = i;
             break;
         }
@@ -144,6 +148,7 @@ bool AudioEngine::startDevice(size_t index) {
     selectedOutput_ = index;
     status_ = L"Saída: " + outputs_[index].name +
         L"  |  WASAPI compartilhado  |  48 kHz  |  128 frames solicitados";
+    if (!smkOutputDetected_) status_ += L"  |  SMK-37 não listado como saída USB";
     return true;
 }
 
