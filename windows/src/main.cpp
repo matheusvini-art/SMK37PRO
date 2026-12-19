@@ -445,7 +445,7 @@ void drawMixerPage(Graphics& g, const Layout& l) {
     const float top = l.body.Y + 62.0f;
     const float gap = 12.0f;
     const float cardW = (l.body.Width - gap * 3.0f) / 4.0f;
-    const float cardH = l.body.Height - 76.0f;
+    const float cardH = l.body.Height - 112.0f;
     const std::array<std::wstring, 4> names{L"MAIN PIANO", L"PAD / AMBIÊNCIA", L"EP / RHODES", L"BASS / LAYER"};
     for (int i = 0; i < 4; ++i) {
         RectF card(l.body.X + i * (cardW + gap), top, cardW, cardH);
