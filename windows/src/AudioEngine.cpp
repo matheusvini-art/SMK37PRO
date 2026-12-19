@@ -189,7 +189,7 @@ bool AudioEngine::loadSoundFont(const std::wstring& path, std::wstring& error) {
         return false;
     }
 
-    tsf_set_output(synth, TSF_STEREO, sampleRate_, -3.0f);
+    tsf_set_output(synth, TSF_STEREO_INTERLEAVED, sampleRate_, -3.0f);
     tsf_set_max_voices(synth, 128);
     tsf_channel_set_presetnumber(synth, 0, 0, 0);
     tsf_channel_set_presetnumber(synth, 9, 0, 1);
