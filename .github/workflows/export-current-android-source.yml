@@ -1,0 +1,391 @@
+name: Export fully patched Android source for Windows UI parity
+
+on:
+  push:
+    branches:
+      - "windows-pc-audio-ui-20261219"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  export-current-android:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+            - name: Extract Android Studio project
+              shell: bash
+              run: |
+                set -euo pipefail
+                unzip -q SMK37-Companion.zip -d "$RUNNER_TEMP/smk37-source"
+                PROJECT_DIR="$RUNNER_TEMP/smk37-source/SMK37-Companion"
+                test -f "$PROJECT_DIR/settings.gradle.kts"
+                test -f "$PROJECT_DIR/gradle/libs.versions.toml"
+                test -f "$PROJECT_DIR/app/build.gradle.kts"
+                cat .smk37-update/patch.part*.b64 | base64 --decode > "$RUNNER_TEMP/smk37-update.patch.gz"
+                gzip --decompress --stdout "$RUNNER_TEMP/smk37-update.patch.gz" > "$RUNNER_TEMP/smk37-update.patch"
+                (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update.patch")
+                base64 --decode .smk37-update-v2/patch.b64 > "$RUNNER_TEMP/smk37-update-v2.patch.gz"
+                gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v2.patch.gz" > "$RUNNER_TEMP/smk37-update-v2.patch"
+                (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v2.patch")
+                base64 --decode .smk37-update-v3/patch.b64 > "$RUNNER_TEMP/smk37-update-v3.patch.gz"
+                gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v3.patch.gz" > "$RUNNER_TEMP/smk37-update-v3.patch"
+                (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v3.patch")
+                base64 --decode .smk37-update-v4/patch.b64 > "$RUNNER_TEMP/smk37-update-v4.patch.gz"
+                gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v4.patch.gz" > "$RUNNER_TEMP/smk37-update-v4.patch"
+                (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v4.patch")
+                cat .smk37-update-v7/part*.b64 > "$RUNNER_TEMP/smk37-update-v7.patch.b64"
+                echo "2ab48393c99fb427174b4309e77625820f9254d131a0eeecd88cd2dc39957819  $RUNNER_TEMP/smk37-update-v7.patch.b64" | sha256sum --check
+                base64 --decode "$RUNNER_TEMP/smk37-update-v7.patch.b64" > "$RUNNER_TEMP/smk37-update-v7.patch.gz"
+                echo "8a73a5efad7a9ca646067d7523bb1e3432b7793d65f96138ca1570741f50df81  $RUNNER_TEMP/smk37-update-v7.patch.gz" | sha256sum --check
+                gzip --test "$RUNNER_TEMP/smk37-update-v7.patch.gz"
+                gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v7.patch.gz" > "$RUNNER_TEMP/smk37-update-v7.patch"
+                echo "9b7876345b349b31fa558e32a0e98fff362eda3d408cd5529ca6fbed56acb053  $RUNNER_TEMP/smk37-update-v7.patch" | sha256sum --check
+                (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v7.patch")
+                base64 --decode .smk37-update-v8/patch.b64 > "$RUNNER_TEMP/smk37-update-v8.patch.gz"
+                echo "74ab505401ab0fba6f7ecd467d133f2f155e9a2e462147811583f9cec9db9150  $RUNNER_TEMP/smk37-update-v8.patch.gz" | sha256sum --check
+                gzip --test "$RUNNER_TEMP/smk37-update-v8.patch.gz"
+                gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v8.patch.gz" > "$RUNNER_TEMP/smk37-update-v8.patch"
+                (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v8.patch")
+                base64 --decode .smk37-update-v9/patch.b64 > "$RUNNER_TEMP/smk37-update-v9.patch.gz"
+                echo "fdeaa1dca9fde318cbfd9b6aa00632821bbb8fce2f79a81d0f9d144521f3b00e  $RUNNER_TEMP/smk37-update-v9.patch.gz" | sha256sum --check
+                gzip --test "$RUNNER_TEMP/smk37-update-v9.patch.gz"
+                gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v9.patch.gz" > "$RUNNER_TEMP/smk37-update-v9.patch"
+                echo "979c528897350c2618e4ea8459ac8d7ecbb83cb013d11d12f8bf004a0cbd6766  $RUNNER_TEMP/smk37-update-v9.patch" | sha256sum --check
+                (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v9.patch")
+                base64 --decode .smk37-update-v10/patch.b64 > "$RUNNER_TEMP/smk37-update-v10.patch.gz"
+                echo "6bd8a79598dbedb2d966140807b967f8da1c1f974c5d7a0914cb0e7c2ae116cb  $RUNNER_TEMP/smk37-update-v10.patch.gz" | sha256sum --check
+                gzip --test "$RUNNER_TEMP/smk37-update-v10.patch.gz"
+                gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v10.patch.gz" > "$RUNNER_TEMP/smk37-update-v10.patch"
+                echo "9ed8da735f0d745a0b7b70a0203265868d40e3de6a9d55ca3350d283e687183c  $RUNNER_TEMP/smk37-update-v10.patch" | sha256sum --check
+                (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v10.patch")
+                base64 --decode .smk37-update-v11/patch.b64 > "$RUNNER_TEMP/smk37-update-v11.patch.gz"
+                echo "e7e9f61f38a13d71cd7249184b890e71a7e871e8c0c7feabf31147dd35c92ed7  $RUNNER_TEMP/smk37-update-v11.patch.gz" | sha256sum --check
+                gzip --test "$RUNNER_TEMP/smk37-update-v11.patch.gz"
+                gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v11.patch.gz" > "$RUNNER_TEMP/smk37-update-v11.patch"
+                (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v11.patch")
+                base64 --decode .smk37-update-v12/patch.b64 > "$RUNNER_TEMP/smk37-update-v12.patch.gz"
+                echo "d19f267cddf46efb6491d1511b14e51ded3af3d0e59dcc90875649a16ac7a5c5  $RUNNER_TEMP/smk37-update-v12.patch.gz" | sha256sum --check
+                gzip --test "$RUNNER_TEMP/smk37-update-v12.patch.gz"
+                gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v12.patch.gz" > "$RUNNER_TEMP/smk37-update-v12.patch"
+                (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v12.patch")
+                base64 --decode .smk37-update-v13/patch.b64 > "$RUNNER_TEMP/smk37-update-v13.patch.gz"
+                echo "97c04e7c6a1c05614d5e93fb471a055f97e141b83c6d5131fc0765f83b4ad580  $RUNNER_TEMP/smk37-update-v13.patch.gz" | sha256sum --check
+                gzip --test "$RUNNER_TEMP/smk37-update-v13.patch.gz"
+                gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v13.patch.gz" > "$RUNNER_TEMP/smk37-update-v13.patch"
+                (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v13.patch")
+                base64 --decode .smk37-update-v14/patch.b64 > "$RUNNER_TEMP/smk37-update-v14.patch.gz"
+                echo "ae011d659606a8a31f1f2196078ed73da8470dc2aa8bb4ca7d7b5ab2c82f2a77  $RUNNER_TEMP/smk37-update-v14.patch.gz" | sha256sum --check
+                gzip --test "$RUNNER_TEMP/smk37-update-v14.patch.gz"
+                gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v14.patch.gz" > "$RUNNER_TEMP/smk37-update-v14.patch"
+                echo "fc32bcc682b27894928556404bec80548c0a91a1f49e0b8910b89c6774760536  $RUNNER_TEMP/smk37-update-v14.patch" | sha256sum --check
+                (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v14.patch")
+                base64 --decode .smk37-update-v15/patch.b64 > "$RUNNER_TEMP/smk37-update-v15.patch.gz"
+                echo "9b11ee57cbbfbcb1b654ecc4a67294093cfca31454f282e8784c40faec8b804c  $RUNNER_TEMP/smk37-update-v15.patch.gz" | sha256sum --check
+                gzip --test "$RUNNER_TEMP/smk37-update-v15.patch.gz"
+                gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v15.patch.gz" > "$RUNNER_TEMP/smk37-update-v15.patch"
+                echo "2262115d5b3456ef4395f8bb739fb6113346c065bd52e0e89a8a30f17d98a101  $RUNNER_TEMP/smk37-update-v15.patch" | sha256sum --check
+                (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v15.patch")
+                base64 --decode .smk37-update-v16/patch.b64 > "$RUNNER_TEMP/smk37-update-v16.patch.gz"
+                gzip --test "$RUNNER_TEMP/smk37-update-v16.patch.gz"
+                gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v16.patch.gz" > "$RUNNER_TEMP/smk37-update-v16.patch"
+                if ! (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v16.patch"); then
+                  python3 - "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp" <<'PY'
+                import pathlib
+                import sys
+      
+                path = pathlib.Path(sys.argv[1])
+                source = path.read_text()
+                replacements = [
+                    (
+                        "if (voice.held) voice.frameCursor = 0;",
+                        "if (voice.held || voice.releaseFrames > 0) voice.frameCursor = 0;"
+                    ),
+                    (
+                        "float releaseGain = 1.0f;\n            if (!voice.held && voice.releaseFrames > 0) {",
+                        "float releaseGain = 1.0f;\n            if (voice.attackFrames > 0) {\n                const int totalAttack = std::max(1, static_cast<int>(mSampleRate * 0.025));\n                const float attackPosition = 1.0f - static_cast<float>(voice.attackFrames) / totalAttack;\n                releaseGain *= std::clamp(attackPosition, 0.0f, 1.0f);\n                --voice.attackFrames;\n            }\n            if (!voice.held && voice.releaseFrames > 0) {"
+                    ),
+                    (
+                        "releaseGain = std::clamp(static_cast<float>(voice.releaseFrames) / (mSampleRate * 0.42f), 0.0f, 1.0f);",
+                        "const float releasePosition = std::clamp(static_cast<float>(voice.releaseFrames) / (mSampleRate * 4.5f), 0.0f, 1.0f);\n                releaseGain *= releasePosition * releasePosition * (3.0f - 2.0f * releasePosition);"
+                    )
+                ]
+                for before, after in replacements:
+                    count = source.count(before)
+                    if count != 1:
+                        raise SystemExit(f"Expected exactly one occurrence of patch target, found {count}: {before[:90]}")
+                    source = source.replace(before, after, 1)
+                path.write_text(source)
+                PY
+                fi
+                rm -f "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp.rej" "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp.orig"
+                grep -q 'voice.held || voice.releaseFrames > 0' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
+                grep -q 'voice.attackFrames > 0' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
+                grep -q 'attackFrames' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.h"
+                grep -q 'ambientKit && v.active' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
+                grep -q 'voice.held || voice.releaseFrames > 0' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
+                grep -q 'versionName = "1.9.1"' "$PROJECT_DIR/app/build.gradle.kts"
+                grep -q 'const double breathe = 0.84' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
+                grep -q 'const double airL' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
+                grep -q "Evolving worship pad" "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
+                grep -q 'versionName = "1.9.1"' "$PROJECT_DIR/app/build.gradle.kts"
+                grep -q 'id = "booms_transitions"' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/DrumKitCatalog.kt"
+                grep -q 'synthesizeAmbientPad' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
+                grep -q 'releaseFrames' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
+                grep -q 'versionName = "1.9.1"' "$PROJECT_DIR/app/build.gradle.kts"
+                grep -q 'id = "worship_atmos"' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/DrumKitCatalog.kt"
+                grep -q 'id = "stage_drums"' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/DrumKitCatalog.kt"
+                grep -q 'id = "chromatic_pad"' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/DrumKitCatalog.kt"
+                grep -q 'kitId == 4' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
+                grep -q 'kitId > 6' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
+                grep -q 'loadPadWavFromAsset' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/audio/NativeAudioEngine.kt"
+                grep -q 'kitId == 3' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
+                grep -q 'id = "worship"' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/DrumKitCatalog.kt"
+                grep -q 'id = "trap"' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/DrumKitCatalog.kt"
+                grep -q 'loadBuiltinPadKit' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
+                grep -q 'versionName = "1.9.1"' "$PROJECT_DIR/app/build.gradle.kts"
+                grep -q '58 ANIMAÇÕES FÍSICAS' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/RgbControlScreen.kt"
+                base64 --decode .smk37-update-v17/patch.b64 > "$RUNNER_TEMP/smk37-update-v17.patch.gz"
+                gzip --test "$RUNNER_TEMP/smk37-update-v17.patch.gz"
+                gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v17.patch.gz" > "$RUNNER_TEMP/smk37-update-v17.patch"
+                (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v17.patch")
+                grep -q 'versionName = "1.9.2"' "$PROJECT_DIR/app/build.gradle.kts"
+                grep -q 'setLayerVolume' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
+                grep -q 'faderCcMapFlow' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/PresetDataStore.kt"
+                grep -q 'MIXER DOS 4 FADERS' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/components/FaderLayerMixerSection.kt"
+                base64 --decode .smk37-update-v18/patch.b64 > "$RUNNER_TEMP/smk37-update-v18.patch.gz"
+                gzip --test "$RUNNER_TEMP/smk37-update-v18.patch.gz"
+                gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v18.patch.gz" > "$RUNNER_TEMP/smk37-update-v18.patch"
+                (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v18.patch")
+                grep -q 'KNOBS DE CONTROLE GLOBAL' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/components/GlobalKnobControlSection.kt"
+                grep -q 'nativeSetAmbientEnabled' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/audio/NativeAudioEngine.kt"
+                grep -q 'saveGlobalCcMap' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/PresetDataStore.kt"
+                cat .smk37-update-v19/part*.b64 > "$RUNNER_TEMP/smk37-update-v19.patch.b64"
+                echo "2363f6549420fde9accd95250e003190b85f5bcc2665d58fcaea1413cd71b45f  $RUNNER_TEMP/smk37-update-v19.patch.b64" | sha256sum --check
+                base64 --decode "$RUNNER_TEMP/smk37-update-v19.patch.b64" > "$RUNNER_TEMP/smk37-update-v19.patch.gz"
+                echo "4754477e3a7650b2c639f43399aebbd239a9fcdd5e0d2bf64fc1b9bd64ffb631  $RUNNER_TEMP/smk37-update-v19.patch.gz" | sha256sum --check
+                gzip --test "$RUNNER_TEMP/smk37-update-v19.patch.gz"
+                gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v19.patch.gz" > "$RUNNER_TEMP/smk37-update-v19.patch"
+                echo "7dcf119743fbe8f3e3a787477a68ba08282b7a5fb74b4cd558dc90efcc0ca2e6  $RUNNER_TEMP/smk37-update-v19.patch" | sha256sum --check
+                (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v19.patch")
+                grep -q 'versionName = "1.9.4"' "$PROJECT_DIR/app/build.gradle.kts"
+                grep -q 'setLayerProgram' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
+                grep -q 'setLayerOctaveShift' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/audio/NativeAudioEngine.kt"
+                grep -q 'Subgrave' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/PerformanceLayerCatalog.kt"
+                grep -q 'onSelectLayerProgram' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/StageScreen.kt"
+                base64 --decode .smk37-update-v20/patch.b64 > "$RUNNER_TEMP/smk37-update-v20.patch.gz"
+                echo "1575862f8724a4a27c46b213e8090916f65ebff46f8f326e03881f409068688d  .smk37-update-v20/patch.b64" | sha256sum --check
+                echo "ae91b5f953d6406db2545f0e62c0bb85f0db2c75254b2e592d63d814d3b4eb58  $RUNNER_TEMP/smk37-update-v20.patch.gz" | sha256sum --check
+                gzip --test "$RUNNER_TEMP/smk37-update-v20.patch.gz"
+                gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v20.patch.gz" > "$RUNNER_TEMP/smk37-update-v20.patch"
+                echo "4fb563df0e2f3addc0781ab2b6a83e17926e200dc7e87eda343d66d4dba32965  $RUNNER_TEMP/smk37-update-v20.patch" | sha256sum --check
+                (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v20.patch")
+                grep -q 'versionName = "1.9.5"' "$PROJECT_DIR/app/build.gradle.kts"
+                grep -q 'ChannelAftertouch' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/midi/MidiController.kt"
+                grep -q 'PitchBend' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/midi/MidiController.kt"
+                grep -q 'globalMidiMapFlow' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/PresetDataStore.kt"
+                grep -q 'saveGlobalMidiMap' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
+                cat .smk37-update-v21/part*.b64 > "$RUNNER_TEMP/smk37-update-v21.patch.b64"
+                echo "b2b2937f4655bdf284fab3bfd0d888e3a5edbbfdb11a7cb185529cc403cef1e8  $RUNNER_TEMP/smk37-update-v21.patch.b64" | sha256sum --check
+                base64 --decode "$RUNNER_TEMP/smk37-update-v21.patch.b64" > "$RUNNER_TEMP/smk37-update-v21.patch.gz"
+                echo "70b6f3d1218529535386053001dababaaf8ae16065dae8b2b61895fc578acff1  $RUNNER_TEMP/smk37-update-v21.patch.gz" | sha256sum --check
+                gzip --test "$RUNNER_TEMP/smk37-update-v21.patch.gz"
+                gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v21.patch.gz" > "$RUNNER_TEMP/smk37-update-v21.patch"
+                echo "2dee6f262de9d40fdd77c992cf8775c7ca73ebf84f372d89772bc9425ee76a7c  $RUNNER_TEMP/smk37-update-v21.patch" | sha256sum --check
+                (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v21.patch")
+                grep -q 'versionName = "1.9.6"' "$PROJECT_DIR/app/build.gradle.kts"
+                grep -q 'controlMidiMappingsFlow' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/PresetDataStore.kt"
+                grep -q 'saveControlMidiMappings' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/PresetDataStore.kt"
+                grep -q 'val layerIndex = state.faderCcNumbers.indexOf(ccNumber)' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
+                base64 --decode .smk37-update-v22/patch.b64 > "$RUNNER_TEMP/smk37-update-v22.patch.gz"
+                echo "e7c2c2ff27c01d5ef0f7611e22b6f67ab3c5f99234677e32b2d862f460795b84  $RUNNER_TEMP/smk37-update-v22.patch.gz" | sha256sum --check
+                gzip --test "$RUNNER_TEMP/smk37-update-v22.patch.gz"
+                gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v22.patch.gz" > "$RUNNER_TEMP/smk37-update-v22.patch"
+                echo "6def284610c77f76d952515045a932ebce9844d0e8459af6d238b45b9561004c  $RUNNER_TEMP/smk37-update-v22.patch" | sha256sum --check
+                (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v22.patch")
+                grep -q 'versionName = "1.9.7"' "$PROJECT_DIR/app/build.gradle.kts"
+                grep -q 'List(8) { index -> normalizeGlobalBinding' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/PresetDataStore.kt"
+                grep -q 'if (index !in 0..7) return' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
+                grep -q 'lastMidiInputMessage' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
+                grep -q 'GlobalKnobInfo("K8"' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/components/GlobalKnobControlSection.kt"
+                echo "3d5af110fbfcb19eac016cc38fe62c5e01d28c49bf553cfe83219d2c31ed16d4  .smk37-update-v23/patch.b64" | sha256sum --check
+                base64 --decode .smk37-update-v23/patch.b64 > "$RUNNER_TEMP/smk37-update-v23.patch.gz"
+                echo "b08767c7cb6ba6850d3395d17896a6393bc6fa56d42475416b4657e2991f088a  $RUNNER_TEMP/smk37-update-v23.patch.gz" | sha256sum --check
+                gzip --test "$RUNNER_TEMP/smk37-update-v23.patch.gz"
+                gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v23.patch.gz" > "$RUNNER_TEMP/smk37-update-v23.patch"
+                echo "eeb8b81018db41c35677e4afbf88dfe9b2352bacdac126e3306ad764d95b0584  $RUNNER_TEMP/smk37-update-v23.patch" | sha256sum --check
+                (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v23.patch")
+                base64 --decode .smk37-update-v24/patch.b64 > "$RUNNER_TEMP/smk37-update-v24.patch.gz"
+                gzip --test "$RUNNER_TEMP/smk37-update-v24.patch.gz"
+                gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v24.patch.gz" > "$RUNNER_TEMP/smk37-update-v24.patch"
+                (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v24.patch")
+                grep -q "Color(0xFFA78BFA)" "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/theme/Color.kt"
+                grep -q "SMK37 PRO  /  STAGE" "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/StageScreen.kt"
+                grep -q 'versionName = "1.9.9"' "$PROJECT_DIR/app/build.gradle.kts"
+                cat .smk37-update-v25/patch.part1 .smk37-update-v25/patch.part2 | base64 --decode > "$RUNNER_TEMP/smk37-update-v25.patch.gz"
+                gzip --test "$RUNNER_TEMP/smk37-update-v25.patch.gz"
+                gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v25.patch.gz" > "$RUNNER_TEMP/smk37-update-v25.patch"
+                (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v25.patch")
+                grep -q 'versionName = "2.0.0"' "$PROJECT_DIR/app/build.gradle.kts"
+                grep -q 'PERFORMANCE MIXER' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/StageScreen.kt"
+                grep -q 'PAD MATRIX' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/StageScreen.kt"
+                base64 --decode .smk37-update-v26/patch.b64 > "$RUNNER_TEMP/smk37-update-v26.patch.gz"
+                echo "131bf820f2c350c93dde11ac8fdff91fdccd69143b52dc00f114a6c6ba2c7ab2  $RUNNER_TEMP/smk37-update-v26.patch.gz" | sha256sum --check
+                gzip --test "$RUNNER_TEMP/smk37-update-v26.patch.gz"
+                gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v26.patch.gz" > "$RUNNER_TEMP/smk37-update-v26.patch"
+                (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v26.patch")
+                grep -q 'versionName = "2.1.0"' "$PROJECT_DIR/app/build.gradle.kts"
+                grep -q 'MIXER DE PERFORMANCE' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/StageScreen.kt"
+                grep -q 'CONTROLES GLOBAIS' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/StageScreen.kt"
+                grep -q 'usbMidiEnabledFlow' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/PresetDataStore.kt"
+                grep -q 'setConnectionEnabled' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/midi/MidiController.kt"
+                grep -q 'toggleUsbMidiConnection' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
+                grep -q 'USB MIDI OFF' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/components/TopConnectionBar.kt"
+                grep -q 'raw.startsWith("NOTE:")' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/PresetDataStore.kt"
+                base64 --decode .smk37-update-v27/patch.b64 > "$RUNNER_TEMP/smk37-update-v27.patch.gz"
+                echo "21a2e7775b6c6d22b3de76ae93ee69cf831f2113031f4e2e2c123d4dc76dcd66  $RUNNER_TEMP/smk37-update-v27.patch.gz" | sha256sum --check
+                gzip --test "$RUNNER_TEMP/smk37-update-v27.patch.gz"
+                gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v27.patch.gz" > "$RUNNER_TEMP/smk37-update-v27.patch"
+                (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v27.patch")
+                grep -q 'versionName = "2.2.0"' "$PROJECT_DIR/app/build.gradle.kts"
+                grep -q 'PACKS DE RITMOS' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/components/SynthSection.kt"
+                grep -q 'RhythmSoundPack("World / Afro"' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/components/SynthSection.kt"
+                base64 --decode .smk37-update-v28/patch.b64 > "$RUNNER_TEMP/smk37-update-v28.patch.gz"
+                echo "f89c348bd80b223d1d17f1b880f8c1cd42b41f34a43d5878091e687ca6033916  $RUNNER_TEMP/smk37-update-v28.patch.gz" | sha256sum --check
+                gzip --test "$RUNNER_TEMP/smk37-update-v28.patch.gz"
+                gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v28.patch.gz" > "$RUNNER_TEMP/smk37-update-v28.patch"
+                (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v28.patch")
+                grep -q 'versionName = "2.3.0"' "$PROJECT_DIR/app/build.gradle.kts"
+                grep -q 'drumKitId: String' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/components/SynthSection.kt"
+                grep -q 'synth bass 1' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/components/SynthSection.kt"
+                grep -q 'case 12: drumProgram = 25' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
+                grep -q 'id = "urban_808"' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/DrumKitCatalog.kt"
+                base64 --decode .smk37-update-v29/patch.b64 > "$RUNNER_TEMP/smk37-update-v29.patch.gz"
+                echo "5e8a3702101ec9cc5ad71fb4001b6e9b01fcd75691c9b8d7f409b42f535a3a10  $RUNNER_TEMP/smk37-update-v29.patch.gz" | sha256sum --check
+                gzip --test "$RUNNER_TEMP/smk37-update-v29.patch.gz"
+                gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v29.patch.gz" > "$RUNNER_TEMP/smk37-update-v29.patch"
+                (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v29.patch")
+                grep -q 'SoundFont drumkit' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
+                grep -q 'drumNote = 36 + padIndex' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
+                grep -q 'drumNote = 60 + padIndex' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
+                base64 --decode .smk37-update-v30/patch.b64 > "$RUNNER_TEMP/smk37-update-v30.patch.gz"
+                echo "6b7b6de58b8462a79b1ec7e8601699b2f3c2160b42c01c4827063f8dba438861  $RUNNER_TEMP/smk37-update-v30.patch.gz" | sha256sum --check
+                gzip --test "$RUNNER_TEMP/smk37-update-v30.patch.gz"
+                gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v30.patch.gz" > "$RUNNER_TEMP/smk37-update-v30.patch"
+                (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v30.patch")
+                grep -q 'versionName = "2.4.0"' "$PROJECT_DIR/app/build.gradle.kts"
+                grep -q 'fun selectRhythmPack' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
+                grep -q 'rhythmPackId: String' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/PresetModels.kt"
+                grep -q 'AudioEngine::setDrive' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
+                grep -q 'AudioEngine::setStereoWidth' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
+                grep -q 'rock_drive' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
+                grep -q 'funk_punch' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
+                grep -q '5 PROCESSADORES' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/components/EffectsSection.kt"
+                cat .smk37-update-v31/part*.b64 > "$RUNNER_TEMP/smk37-update-v31.patch.b64"
+                echo "726946fcc8deaef3309cf8acf25d08b96fc72437fd8dc4ddb44556ab70b9342d  $RUNNER_TEMP/smk37-update-v31.patch.b64" | sha256sum --check
+                base64 --decode "$RUNNER_TEMP/smk37-update-v31.patch.b64" > "$RUNNER_TEMP/smk37-update-v31.patch.gz"
+                gzip --test "$RUNNER_TEMP/smk37-update-v31.patch.gz"
+                gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v31.patch.gz" > "$RUNNER_TEMP/smk37-update-v31.patch"
+                echo "4585eeb98c450513328d53abb8e3287452c86cd4da97af721537d447adb4155d  $RUNNER_TEMP/smk37-update-v31.patch" | sha256sum --check
+                (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v31.patch")
+                grep -q 'versionName = "2.5.0"' "$PROJECT_DIR/app/build.gradle.kts"
+                grep -q 'id = "worship_morada"' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/DrumKitCatalog.kt"
+                grep -q 'id = "estacoes_dunamis"' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/DrumKitCatalog.kt"
+                grep -q 'fun loadPadWavPack' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
+                grep -q 'padPackSamples' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/PresetModels.kt"
+                grep -q 'ActivityResultContracts.OpenMultipleDocuments' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/MainActivity.kt"
+                grep -q '"estacoes_live" -> current.copy' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
+                grep -q 'IMPORTAR PACK WAV' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/components/DrumPadGrid.kt"
+                cat .smk37-update-v33/part*.b64 > "$RUNNER_TEMP/smk37-update-v33.patch.b64"
+                echo "dc072732f2491b833b37a24ec03dbd7b317dac2f0b1b0f9989a4c55cae29a43a  $RUNNER_TEMP/smk37-update-v33.patch.b64" | sha256sum --check
+                base64 --decode "$RUNNER_TEMP/smk37-update-v33.patch.b64" > "$RUNNER_TEMP/smk37-update-v33.patch.gz"
+                echo "260b675c257f2cda7b865ec4b5e0adbd157b04ab999add4e7f6ee10d8f65d1b7  $RUNNER_TEMP/smk37-update-v33.patch.gz" | sha256sum --check
+                gzip --test "$RUNNER_TEMP/smk37-update-v33.patch.gz"
+                gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v33.patch.gz" > "$RUNNER_TEMP/smk37-update-v33.patch"
+                echo "9d6202e0c4a94cffaf626a5bc4ef2f40a59267338218a258eac722bd5a586597  $RUNNER_TEMP/smk37-update-v33.patch" | sha256sum --check
+                (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v33.patch")
+                grep -q 'versionName = "2.6.0"' "$PROJECT_DIR/app/build.gradle.kts"
+                grep -q 'playbackMode: String' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/PresetModels.kt"
+                grep -q 'fun updatePadSettings' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
+                grep -q 'setEqualizer' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
+                grep -q 'nativeSetEqualizer' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/audio/NativeAudioEngine.kt"
+                grep -q 'SINCRONIZAR AO BPM' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/components/EffectsSection.kt"
+                grep -q 'MASTER EQ' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/components/EffectsSection.kt"
+                grep -q '6 PROCESSADORES' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/components/EffectsSection.kt"
+                grep -q 'StageQuickAccessBar' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/StageScreen.kt"
+                grep -q 'fun clearGlobalControl' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
+                grep -q 'fun clearFaderMapping' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
+                base64 --decode .smk37-update-v34/patch.b64 > "$RUNNER_TEMP/smk37-update-v34.patch.gz"
+                echo "ba0618d284243de329a727b835a57640a5d82f927818720015558e8d266d9cda  $RUNNER_TEMP/smk37-update-v34.patch.gz" | sha256sum --check
+                gzip --test "$RUNNER_TEMP/smk37-update-v34.patch.gz"
+                gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v34.patch.gz" > "$RUNNER_TEMP/smk37-update-v34.patch"
+                echo "8b9b22e1df5d2077f970a5e9716c53a71ee20fe947733f4d8e703b43781699e6  $RUNNER_TEMP/smk37-update-v34.patch" | sha256sum --check
+                (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v34.patch")
+                grep -q 'versionName = "2.7.0"' "$PROJECT_DIR/app/build.gradle.kts"
+                grep -q 'MobileStageTab' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/StageScreen.kt"
+                grep -q 'phoneLayout = maxWidth < 620.dp' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/components/TopConnectionBar.kt"
+                grep -q 'val columnCount = if (phoneGrid) 4 else 8' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/components/DrumPadGrid.kt"
+                if sed -n '/android:name=".MainActivity"/,/<\\/activity>/p' "$PROJECT_DIR/app/src/main/AndroidManifest.xml" | grep -q 'screenOrientation'; then exit 1; fi
+                mkdir -p "$PROJECT_DIR/app/src/main/res/raw"
+                python3 - "$PROJECT_DIR/app/src/main/res/raw/smk37_startup.wav" <<'PY'
+                import math
+                import struct
+                import sys
+                import wave
+      
+                sample_rate = 44100
+                duration = 2.45
+                # Original two-part welcome motif: a warm ascending arpeggio and a soft bell-like resolve.
+                notes = [
+                    (220.00, 0.00, 0.72),
+                    (440.00, 0.00, 0.46),
+                    (554.37, 0.17, 0.50),
+                    (659.25, 0.34, 0.58),
+                    (880.00, 0.55, 0.82),
+                    (1108.73, 0.86, 0.88),
+                    (1318.51, 1.10, 0.92),
+                    (1760.00, 1.36, 0.76),
+                    (1318.51, 1.62, 0.62),
+                    (1760.00, 1.86, 0.50)
+                ]
+                frames = []
+                for sample_index in range(int(sample_rate * duration)):
+                    time_value = sample_index / sample_rate
+                    signal = 0.0
+                    for frequency, start, length in notes:
+                        local_time = time_value - start
+                        if 0 <= local_time < length:
+                            attack = min(1.0, local_time / 0.018)
+                            release = min(1.0, (length - local_time) / 0.24)
+                            decay = math.exp(-1.6 * local_time / length)
+                            envelope = max(0.0, min(attack, release)) * decay
+                            signal += 0.145 * envelope * (
+                                math.sin(2 * math.pi * frequency * local_time)
+                                + 0.16 * math.sin(2 * math.pi * frequency * 2.01 * local_time)
+                            )
+                    signal = max(-0.72, min(0.72, signal))
+                    pcm = int(signal * 32767)
+                    frames.append(struct.pack("<hh", pcm, pcm))
+      
+                with wave.open(sys.argv[1], "wb") as wav_file:
+                    wav_file.setnchannels(2)
+                    wav_file.setsampwidth(2)
+                    wav_file.setframerate(sample_rate)
+                    wav_file.writeframes(b"".join(frames))
+                PY
+                test -f "$PROJECT_DIR/app/src/main/java/com/smk37/companion/audio/StartupChime.kt"
+                test -s "$PROJECT_DIR/app/src/main/res/raw/smk37_startup.wav"
+                test -f "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/StudioRecorderScreen.kt"
+                test -f "$PROJECT_DIR/app/src/main/java/com/smk37/companion/recording/StudioMediaMuxer.kt"
+                echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+
+      - name: Upload fully patched Android source
+        uses: actions/upload-artifact@v4
+        with:
+          name: SMK37-Android-Current-Patched-Source
+          path: ${{ env.PROJECT_DIR }}/
+          if-no-files-found: error
+          compression-level: 6
