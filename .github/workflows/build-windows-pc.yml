@@ -1,0 +1,44 @@
+name: Build SMK-37 PRO Windows
+
+on:
+  push:
+    branches:
+      - "windows-pc-audio-ui-20261219"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure x64 build
+        shell: pwsh
+        run: cmake -S windows -B windows/build -G "Visual Studio 18 2026" -A x64
+
+      - name: Compile application
+        shell: pwsh
+        run: cmake --build windows/build --config Release --parallel
+
+      - name: Package Windows app
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item windows/build/Release/SMK37Pro.exe dist/
+          Copy-Item windows/README.md dist/README.txt
+          Copy-Item windows/THIRD-PARTY-NOTICES.txt dist/
+          New-Item -ItemType Directory -Force -Path dist/assets | Out-Null
+          Invoke-WebRequest -Uri "https://images.unsplash.com/photo-1741745978060-9add161ba2c2?auto=format&fit=crop&fm=jpg&ixid=NHwxMjA3fDA%3D&ixlib=rb-4.1.0&q=60&w=1800" -OutFile dist/assets/smk37-studio.jpg
+          Copy-Item windows/PHOTO-CREDIT.txt dist/PHOTO-CREDIT.txt
+          Compress-Archive -Path dist/* -DestinationPath SMK37Pro-Windows-x64.zip -Force
+
+      - name: Upload Windows ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: SMK37Pro-Windows-x64
+          path: SMK37Pro-Windows-x64.zip
+          if-no-files-found: error
