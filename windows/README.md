@@ -1,18 +1,18 @@
-# SMK37 COMPANION PRO — WINDOWS 10
+# SMK37 STUDIO — WINDOWS 10 / 11
 
 Versão para Windows do SMK37 Companion Pro. Desenvolvida para o M-VAVE SMK-37 Pro conectado por um único cabo USB-C.
 
 ## Interface
 
-A interface segue a organização do aplicativo móvel, com quatro áreas principais:
+A interface usa a nova organização SMK37 Studio, com navegação lateral, barra superior unificada e áreas de trabalho adaptáveis:
 
-- **MIXER:** controle independente das quatro camadas de performance e do volume geral.
-- **TIMBRES:** SoundFont, seleção de preset, transposição e teclado virtual de três oitavas.
+- **MIXER:** quatro canais de performance, volumes e transposição.
+- **TIMBRES:** biblioteca SoundFont, seleção de preset, transposição e teclado virtual de 37 teclas.
 - **EFEITOS:** equalizador, delay, reverb, chorus, drive e largura estéreo.
 - **PADS:** matriz de 16 pads com mapeamento General MIDI.
 - **RGB:** controle das 16 luzes do SMK-37, cor individual por pad, seletor de cor, aplicar cor a todos e efeitos Estático, Reativo ao Toque, Onda, Arco-íris e Pulso BPM. O envio usa MIDI SysEx com pacotes espaçados para respeitar a comunicação do teclado.
 
-A tela inicial também oferece os presets rápidos **Stage Default** e **Live Beat & Synth**.
+A barra superior concentra conexão, saída de áudio, preset ativo e teste de áudio. A faixa de presets rápidos oferece **Stage Default** e **Live Beat & Synth**. A navegação lateral mantém Mixer, Timbres, Efeitos, Pads e RGB acessíveis sem duplicar abas.
 
 ## Áudio e MIDI
 
@@ -53,7 +53,7 @@ O controle RGB utiliza os campos SysEx capturados para o SMK-37 Pro v15 e reprod
 
 ## Compatibilidade e observações
 
-- Aplicativo Windows 10/11, arquitetura x64.
+- Aplicativo Windows 10/11, arquitetura x64.\n- Layout redesenhado com barra superior, navegação lateral e área de trabalho principal.\n- A interface mantém o motor de áudio/MIDI separado da camada visual.
 - A conexão USB MIDI class-compliant do SMK-37 Pro não exige driver MIDI adicional.
 - O caminho de áudio depende do endpoint de áudio USB do teclado estar enumerado pelo Windows.
 - Não existe promessa de latência zero. O resultado depende do driver, do período de áudio negociado pelo Windows, do dispositivo e do estado do sistema.
