@@ -13,6 +13,7 @@
 
 #include "AudioEngine.h"
 #include "MidiInput.h"
+#include "MidiOutput.h"
 
 #pragma comment(lib, "gdiplus.lib")
 
@@ -31,6 +32,7 @@ using Gdiplus::StringFormat;
 constexpr wchar_t WindowClass[] = L"SMK37CompanionWindows";
 constexpr UINT_PTR StatusTimer = 7001;
 constexpr UINT_PTR PadTimerBase = 7200;
+constexpr UINT_PTR RgbAnimationTimer = 7401;
 
 constexpr int BtnMidi = 1;
 constexpr int BtnAudio = 2;
@@ -42,6 +44,15 @@ constexpr int BtnTabMixer = 10;
 constexpr int BtnTabTimbres = 11;
 constexpr int BtnTabEffects = 12;
 constexpr int BtnTabPads = 13;
+constexpr int BtnTabRgb = 14;
+constexpr int BtnRgbPadBase = 400;
+constexpr int BtnRgbModeBase = 430;
+constexpr int BtnRgbPaletteBase = 440;
+constexpr int BtnRgbCustom = 450;
+constexpr int BtnRgbApplyAll = 451;
+constexpr int BtnRgbSend = 452;
+constexpr int BtnRgbConnect = 453;
+constexpr int BtnStartupSound = 454;
 constexpr int BtnStageDefault = 20;
 constexpr int BtnLiveBeat = 21;
 constexpr int BtnPadBase = 100;
@@ -51,7 +62,8 @@ constexpr int BtnLayerOctPlusBase = 230;
 constexpr int BtnMasterOctMinus = 240;
 constexpr int BtnMasterOctPlus = 241;
 
-enum class Section { Mixer, Timbres, Effects, Pads };
+enum class Section { Mixer, Timbres, Effects, Pads, Rgb };
+enum class RgbMode { Static, TouchReactive, Wave, Rainbow, BpmPulse };
 enum SliderId {
     SliderMaster = 1,
     SliderLayer0 = 10,
@@ -70,7 +82,8 @@ enum SliderId {
     SliderChorusMix,
     SliderChorusRate,
     SliderDrive,
-    SliderStereoWidth
+    SliderStereoWidth,
+    SliderRgbBpm = 50
 };
 
 struct ButtonHit {
@@ -103,6 +116,7 @@ struct Layout {
 
 std::unique_ptr<AudioEngine> gAudio;
 std::unique_ptr<MidiInput> gMidi;
+std::unique_ptr<MidiOutput> gMidiOut;
 std::unique_ptr<Gdiplus::Image> gBanner;
 ULONG_PTR gGdiPlusToken = 0;
 HFONT gSmallFont = nullptr;
@@ -123,6 +137,15 @@ bool gDragging = false;
 int gDraggingSlider = -1;
 int gHeldVirtualNote = -1;
 int gSelectedMidiInput = -1;
+std::array<RgbColor, 16> gPadColors{};
+int gRgbSelectedPad = 0;
+RgbMode gRgbMode = RgbMode::Static;
+int gRgbBpm = 120;
+int gRgbFrame = 0;
+int gRgbLastLitPad = -1;
+int gRgbLastComponent = -1;
+int gRgbLastOriginalValue = 0;
+bool gStartupSoundEnabled = true;
 std::wstring gActivePresetName = L"Stage Default";
 std::wstring gSoundFontName = L"GeneralUser GS";
 std::wstring gStatusMessage = L"Inicializando áudio e MIDI...";
@@ -217,22 +240,36 @@ void drawText(Graphics& g, const std::wstring& text, float x, float y,
     g.DrawString(text.c_str(), -1, &font, rect, &format, &brush);
 }
 
+void drawTextBox(Graphics& g, const std::wstring& text, const RectF& bounds,
+                  float size, const Color& color, bool bold = false,
+                  Gdiplus::StringAlignment align = Gdiplus::StringAlignmentCenter) {
+    FontFamily family(L"Segoe UI");
+    Font font(&family, size, bold ? Gdiplus::FontStyleBold : Gdiplus::FontStyleRegular,
+              Gdiplus::UnitPixel);
+    SolidBrush brush(color);
+    StringFormat format;
+    format.SetAlignment(align);
+    format.SetLineAlignment(Gdiplus::StringAlignmentCenter);
+    format.SetTrimming(Gdiplus::StringTrimmingEllipsisCharacter);
+    format.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
+    g.DrawString(text.c_str(), -1, &font, bounds, &format, &brush);
+}
+
 void drawButton(Graphics& g, int id, const RectF& r, const std::wstring& label,
                 bool selected = false, bool accent = false, float fontSize = 13.0f) {
     const Color fill = selected ? C_PURPLE : (accent ? C_PURPLE_DARK : C_CARD_ALT);
     const Color border = selected ? C_PURPLE : (accent ? C_PURPLE : C_BORDER);
     fillRound(g, r, fill, border, 10.0f, 1.0f);
-    drawText(g, label, r.X + 8.0f, r.Y + 2.0f, fontSize,
-             selected ? C_PURPLE_DARK : (accent ? C_PURPLE : C_WHITE),
-             true, Gdiplus::StringAlignmentCenter);
+    drawTextBox(g, label, RectF(r.X + 5.0f, r.Y + 2.0f, r.Width - 10.0f, r.Height - 4.0f),
+                fontSize, selected ? C_PURPLE_DARK : (accent ? C_PURPLE : C_WHITE), true);
     addButton(id, r);
 }
 
 void drawPill(Graphics& g, const RectF& r, const std::wstring& label,
               const Color& fill, const Color& textColor) {
     fillRound(g, r, fill, fill, r.Height * 0.5f, 0.0f);
-    drawText(g, label, r.X + 8.0f, r.Y + 1.0f, 11.0f, textColor, true,
-             Gdiplus::StringAlignmentCenter);
+    drawTextBox(g, label, RectF(r.X + 5.0f, r.Y + 1.0f, r.Width - 10.0f, r.Height - 2.0f),
+                11.0f, textColor, true);
 }
 
 void drawCard(Graphics& g, const RectF& r, const std::wstring& title,
@@ -356,12 +393,12 @@ void drawQuickAccess(Graphics& g, const Layout& l) {
 }
 
 void drawTabs(Graphics& g, const Layout& l) {
-    const std::array<std::wstring, 4> labels{L"MIXER", L"TIMBRES", L"EFEITOS", L"PADS"};
-    const std::array<Section, 4> sections{Section::Mixer, Section::Timbres, Section::Effects, Section::Pads};
-    const std::array<int, 4> ids{BtnTabMixer, BtnTabTimbres, BtnTabEffects, BtnTabPads};
+    const std::array<std::wstring, 5> labels{L"MIXER", L"TIMBRES", L"EFEITOS", L"PADS", L"RGB"};
+    const std::array<Section, 5> sections{Section::Mixer, Section::Timbres, Section::Effects, Section::Pads, Section::Rgb};
+    const std::array<int, 5> ids{BtnTabMixer, BtnTabTimbres, BtnTabEffects, BtnTabPads, BtnTabRgb};
     const float gap = 8.0f;
-    const float width = (l.tabs.Width - gap * 3.0f) / 4.0f;
-    for (int i = 0; i < 4; ++i) {
+    const float width = (l.tabs.Width - gap * 4.0f) / 5.0f;
+    for (int i = 0; i < 5; ++i) {
         const RectF r(l.tabs.X + i * (width + gap), l.tabs.Y, width, l.tabs.Height);
         drawButton(g, ids[i], r, labels[i], gSection == sections[i], false, 12.0f);
     }
@@ -538,6 +575,101 @@ void drawTimbresPage(Graphics& g, const Layout& l) {
     }
 }
 
+void drawRgbPage(Graphics& g, const Layout& l) {
+    const float leftW = l.body.Width * 0.57f;
+    RectF previewCard(l.body.X, l.body.Y, leftW - 8.0f, l.body.Height);
+    RectF controlCard(l.body.X + leftW + 8.0f, l.body.Y, l.body.Width - leftW - 8.0f, l.body.Height);
+    drawCard(g, previewCard, L"RGB · MATRIZ DO SMK-37", L"16 LEDs físicos · duas fileiras de oito pads");
+    drawCard(g, controlCard, L"ILUMINAÇÃO E PERSONALIZAÇÃO", L"Cor por pad, efeitos e envio MIDI SysEx");
+
+    const float gridX = previewCard.X + 22.0f;
+    const float gapX = 7.0f;
+    const float padW = (previewCard.Width - 58.0f - gapX * 7.0f) / 8.0f;
+    const float padH = std::min(84.0f, (previewCard.Height - 178.0f) / 2.0f);
+    const float gridY = previewCard.Y + 112.0f;
+    for (int i = 0; i < 16; ++i) {
+        const int row = i / 8;
+        const int col = i % 8;
+        RectF pad(gridX + col * (padW + gapX), gridY + row * (padH + 14.0f), padW, padH);
+        const auto color = gPadColors[i];
+        const bool selected = i == gRgbSelectedPad;
+        const Color base(255, color.r, color.g, color.b);
+        fillRound(g, pad, Color(255, 20, 27, 38), selected ? C_PURPLE : C_BORDER,
+                  11.0f, selected ? 2.0f : 1.0f);
+        SolidBrush glow(Color(70, color.r, color.g, color.b));
+        SolidBrush led(base);
+        const float ledSize = std::min(28.0f, padH * 0.36f);
+        g.FillEllipse(&glow, pad.X + (pad.Width - ledSize * 1.55f) * 0.5f,
+                      pad.Y + 8.0f, ledSize * 1.55f, ledSize * 1.55f);
+        g.FillEllipse(&led, pad.X + (pad.Width - ledSize) * 0.5f,
+                      pad.Y + 8.0f + ledSize * 0.275f, ledSize, ledSize);
+        drawTextBox(g, L"PAD " + std::to_wstring(i + 1),
+                    RectF(pad.X + 3.0f, pad.Y + padH - 26.0f, pad.Width - 6.0f, 20.0f),
+                    10.0f, selected ? C_PURPLE : C_WHITE, true);
+        addButton(BtnRgbPadBase + i, pad);
+    }
+
+    const float x = controlCard.X + 20.0f;
+    const float w = controlCard.Width - 40.0f;
+    drawText(g, L"EFEITOS RGB", x, controlCard.Y + 76.0f, 11.0f, C_GRAY, true);
+    const std::array<std::wstring, 5> modes{
+        L"ESTÁTICO", L"REATIVO AO TOQUE", L"ONDA", L"ARCO-ÍRIS", L"PULSO BPM"
+    };
+    const float modeGap = 7.0f;
+    const float modeW = (w - modeGap) * 0.5f;
+    for (int i = 0; i < 5; ++i) {
+        const int row = i / 2;
+        const int col = i % 2;
+        RectF r(x + col * (modeW + modeGap), controlCard.Y + 98.0f + row * 40.0f,
+                modeW, 34.0f);
+        drawButton(g, BtnRgbModeBase + i, r, modes[i], static_cast<int>(gRgbMode) == i, false, 10.0f);
+    }
+
+    drawText(g, L"COR DO PAD " + std::to_wstring(gRgbSelectedPad + 1), x,
+             controlCard.Y + 230.0f, 11.0f, C_GRAY, true);
+    const std::array<RgbColor, 8> palette{{
+        {183,239,0}, {0,229,255}, {255,61,113}, {255,184,0},
+        {157,78,221}, {0,245,155}, {255,107,53}, {255,255,255}
+    }};
+    const float swatchGap = 8.0f;
+    const float swatchW = (w - swatchGap * 3.0f) / 4.0f;
+    for (int i = 0; i < 8; ++i) {
+        const int row = i / 4;
+        const int col = i % 4;
+        RectF swatch(x + col * (swatchW + swatchGap),
+                     controlCard.Y + 252.0f + row * 34.0f, swatchW, 27.0f);
+        const auto c = palette[i];
+        const Color fill(255, c.r, c.g, c.b);
+        fillRound(g, swatch, fill, C_BORDER, 8.0f, 1.0f);
+        if (gPadColors[gRgbSelectedPad].r == c.r && gPadColors[gRgbSelectedPad].g == c.g &&
+            gPadColors[gRgbSelectedPad].b == c.b) {
+            Pen selected(C_WHITE, 2.0f);
+            g.DrawRectangle(&selected, swatch.X + 2.0f, swatch.Y + 2.0f,
+                            swatch.Width - 4.0f, swatch.Height - 4.0f);
+        }
+        addButton(BtnRgbPaletteBase + i, swatch);
+    }
+
+    drawButton(g, BtnRgbCustom, RectF(x, controlCard.Y + 326.0f, w, 32.0f),
+               L"ESCOLHER OUTRA COR…", false, false, 10.0f);
+    drawButton(g, BtnRgbApplyAll, RectF(x, controlCard.Y + 365.0f, w, 32.0f),
+               L"APLICAR ESTA COR AOS 16 PADS", false, false, 10.0f);
+    drawSlider(g, SliderRgbBpm, x, controlCard.Y + 410.0f, w, 40.0f, 240.0f,
+               static_cast<float>(gRgbBpm), L"BPM DO EFEITO", std::to_wstring(gRgbBpm) + L" BPM");
+    drawButton(g, BtnRgbConnect, RectF(x, controlCard.Y + controlCard.Height - 92.0f, w * 0.48f, 34.0f),
+               gMidiOut && gMidiOut->connected() ? L"MIDI RGB CONECTADO" : L"CONECTAR MIDI OUT",
+               false, gMidiOut && gMidiOut->connected(), 9.0f);
+    drawButton(g, BtnRgbSend, RectF(x + w * 0.52f, controlCard.Y + controlCard.Height - 92.0f, w * 0.48f, 34.0f),
+               L"ENVIAR MIDI RGB", false, true, 9.0f);
+    drawButton(g, BtnStartupSound, RectF(x, controlCard.Y + controlCard.Height - 50.0f, w, 32.0f),
+               gStartupSoundEnabled ? L"SOM DE ABERTURA · ATIVADO" : L"SOM DE ABERTURA · DESATIVADO",
+               gStartupSoundEnabled, false, 9.0f);
+    const std::wstring rgbStatus = gMidiOut && gMidiOut->connected()
+        ? (L"Saída: " + gMidiOut->connectedName())
+        : (gMidiOut ? gMidiOut->status() : L"Saída MIDI RGB indisponível");
+    drawText(g, rgbStatus, x, controlCard.Y + controlCard.Height - 116.0f, 10.0f, C_GRAY);
+}
+
 void drawEffectsPage(Graphics& g, const Layout& l) {
     const float gap = 12.0f;
     const float cardW = (l.body.Width - gap) / 2.0f;
@@ -608,6 +740,7 @@ void drawApp(HWND hwnd, HDC hdc) {
     case Section::Timbres: drawTimbresPage(g, gLayout); break;
     case Section::Effects: drawEffectsPage(g, gLayout); break;
     case Section::Pads: drawPadPage(g, gLayout); break;
+    case Section::Rgb: drawRgbPage(g, gLayout); break;
     }
 
     const std::wstring midiStats = gMidi
@@ -937,6 +1070,61 @@ void applyStagePreset(bool liveBeat) {
     for (int i = 0; i < 4; ++i) gAudio->setLayerVolume(i, gLayerVolumes[i]);
 }
 
+void showMidiOutputMenu(HWND window, int x, int y) {
+    if (!gMidiOut) return;
+    gMidiOut->refresh();
+    HMENU menu = CreatePopupMenu();
+    const auto& devices = gMidiOut->devices();
+    if (devices.empty()) AppendMenuW(menu, MF_GRAYED, 1, L"Nenhuma saída MIDI encontrada");
+    for (size_t i = 0; i < devices.size(); ++i)
+        AppendMenuW(menu, MF_STRING, 6500 + static_cast<UINT>(i), devices[i].name.c_str());
+    AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(menu, MF_STRING, 6590, L"Atualizar saídas MIDI");
+    AppendMenuW(menu, MF_STRING, 6591, L"Desconectar saída MIDI");
+    const UINT selected = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, x, y, 0, window, nullptr);
+    DestroyMenu(menu);
+    if (selected >= 6500 && selected < 6590) {
+        std::wstring error;
+        if (!gMidiOut->connect(selected - 6500, error))
+            MessageBoxW(window, error.c_str(), L"Saída MIDI RGB", MB_ICONWARNING | MB_OK);
+    } else if (selected == 6590) {
+        gMidiOut->refresh();
+        gMidiOut->connectBestMatch();
+    } else if (selected == 6591) {
+        gMidiOut->disconnect();
+    }
+    InvalidateRect(window, nullptr, FALSE);
+}
+
+void advanceRgbAnimation(HWND hwnd) {
+    if (!gMidiOut || !gMidiOut->connected() || gRgbMode == RgbMode::Static ||
+        gRgbMode == RgbMode::TouchReactive) return;
+    if (gRgbMode == RgbMode::BpmPulse) {
+        const int ticksPerBeat = std::max(2, static_cast<int>(std::round(60000.0 / gRgbBpm / 180.0)));
+        if ((gRgbFrame % ticksPerBeat) != 0) { ++gRgbFrame; return; }
+    }
+    const int pad = (gRgbFrame / (gRgbMode == RgbMode::BpmPulse ? 2 : 1)) % 16;
+    if (gRgbLastLitPad >= 0 && gRgbLastLitPad != pad && gRgbLastComponent >= 0)
+        gMidiOut->queuePadComponent(gRgbLastLitPad, gRgbLastComponent, gRgbLastOriginalValue);
+
+    const auto color = gPadColors[pad];
+    const int channels[3] = {color.r, color.g, color.b};
+    int component = (gRgbMode == RgbMode::Rainbow) ? pad % 3 : 0;
+    if (gRgbMode != RgbMode::Rainbow) {
+        if (channels[1] > channels[component]) component = 1;
+        if (channels[2] > channels[component]) component = 2;
+    }
+    const int original = channels[component];
+    const bool illuminated = (gRgbFrame % 2) == 0;
+    const int value = illuminated ? (original < 128 ? 255 : 0) : original;
+    gMidiOut->queuePadComponent(pad, component, value);
+    gRgbLastLitPad = pad;
+    gRgbLastComponent = component;
+    gRgbLastOriginalValue = original;
+    ++gRgbFrame;
+    InvalidateRect(hwnd, nullptr, FALSE);
+}
+
 void applyButton(HWND hwnd, int id, int x, int y) {
     if (id == BtnMidi) showMidiMenu(hwnd, x, y);
     else if (id == BtnAudio) showAudioMenu(hwnd, x, y);
@@ -948,7 +1136,72 @@ void applyButton(HWND hwnd, int id, int x, int y) {
     else if (id == BtnTabTimbres) gSection = Section::Timbres;
     else if (id == BtnTabEffects) gSection = Section::Effects;
     else if (id == BtnTabPads) gSection = Section::Pads;
-    else if (id == BtnStageDefault) applyStagePreset(false);
+    else if (id == BtnTabRgb) gSection = Section::Rgb;
+    else if (id >= BtnRgbModeBase && id < BtnRgbModeBase + 5) {
+        gRgbMode = static_cast<RgbMode>(id - BtnRgbModeBase);
+        gRgbFrame = 0;
+        gRgbLastLitPad = -1;
+        gRgbLastComponent = -1;
+        if (gRgbMode == RgbMode::Static || gRgbMode == RgbMode::TouchReactive) {
+            KillTimer(hwnd, RgbAnimationTimer);
+            if (gMidiOut && gRgbMode == RgbMode::Static) gMidiOut->queueAllColors(gPadColors);
+        } else {
+            if (gMidiOut) gMidiOut->queueAllColors(gPadColors);
+            SetTimer(hwnd, RgbAnimationTimer, 180, nullptr);
+        }
+    } else if (id >= BtnRgbPadBase && id < BtnRgbPadBase + 16) {
+        gRgbSelectedPad = id - BtnRgbPadBase;
+        if (gRgbMode == RgbMode::TouchReactive && gMidiOut) {
+            const auto c = gPadColors[gRgbSelectedPad];
+            const int rgb[3] = {c.r, c.g, c.b};
+            int component = 0;
+            if (rgb[1] > rgb[component]) component = 1;
+            if (rgb[2] > rgb[component]) component = 2;
+            gRgbLastComponent = component;
+            gRgbLastOriginalValue = rgb[component];
+            gMidiOut->queuePadComponent(gRgbSelectedPad, component, rgb[component] < 128 ? 255 : 0);
+            gRgbLastLitPad = gRgbSelectedPad;
+            SetTimer(hwnd, PadTimerBase + gRgbSelectedPad, 190, nullptr);
+        }
+    } else if (id >= BtnRgbPaletteBase && id < BtnRgbPaletteBase + 8) {
+        static constexpr RgbColor palette[8] = {
+            {183,239,0}, {0,229,255}, {255,61,113}, {255,184,0},
+            {157,78,221}, {0,245,155}, {255,107,53}, {255,255,255}
+        };
+        gPadColors[gRgbSelectedPad] = palette[id - BtnRgbPaletteBase];
+        if (gMidiOut) gMidiOut->queuePadColor(gRgbSelectedPad, gPadColors[gRgbSelectedPad]);
+    } else if (id == BtnRgbCustom) {
+        CHOOSECOLORW cc{};
+        COLORREF customColors[16]{};
+        const auto c = gPadColors[gRgbSelectedPad];
+        cc.lStructSize = sizeof(cc);
+        cc.hwndOwner = hwnd;
+        cc.rgbResult = RGB(c.r, c.g, c.b);
+        cc.lpCustColors = customColors;
+        cc.Flags = CC_FULLOPEN | CC_RGBINIT;
+        if (ChooseColorW(&cc)) {
+            gPadColors[gRgbSelectedPad] = {
+                static_cast<uint8_t>(GetRValue(cc.rgbResult)),
+                static_cast<uint8_t>(GetGValue(cc.rgbResult)),
+                static_cast<uint8_t>(GetBValue(cc.rgbResult))
+            };
+            if (gMidiOut) gMidiOut->queuePadColor(gRgbSelectedPad, gPadColors[gRgbSelectedPad]);
+        }
+    } else if (id == BtnRgbApplyAll) {
+        const auto selectedColor = gPadColors[gRgbSelectedPad];
+        gPadColors.fill(selectedColor);
+        if (gMidiOut) gMidiOut->queueAllColors(gPadColors);
+    } else if (id == BtnRgbSend) {
+        if (gMidiOut) gMidiOut->queueAllColors(gPadColors);
+    } else if (id == BtnRgbConnect) {
+        showMidiOutputMenu(hwnd, x, y);
+    } else if (id == BtnStartupSound) {
+        gStartupSoundEnabled = !gStartupSoundEnabled;
+        if (gAudio) gAudio->setStartupChimeEnabled(gStartupSoundEnabled);
+        const std::wstring ini = appDirectory() + L"\\SMK37Pro.ini";
+        WritePrivateProfileStringW(L"General", L"StartupSoundEnabled",
+            gStartupSoundEnabled ? L"1" : L"0", ini.c_str());
+    } else if (id == BtnStageDefault) applyStagePreset(false);
     else if (id == BtnLiveBeat) applyStagePreset(true);
     else if (id >= BtnPadBase && id < BtnPadBase + 16) triggerPad(hwnd, id - BtnPadBase);
     else if (id >= BtnLayerProgramBase && id < BtnLayerProgramBase + 4)
@@ -1042,11 +1295,20 @@ LRESULT CALLBACK windowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPara
     case WM_CREATE: {
         gAudio = std::make_unique<AudioEngine>();
         gMidi = std::make_unique<MidiInput>(*gAudio);
+        gMidiOut = std::make_unique<MidiOutput>();
+        gMidiOut->refresh();
+        gMidiOut->connectBestMatch();
+        const std::wstring ini = appDirectory() + L"\\SMK37Pro.ini";
+        gStartupSoundEnabled = GetPrivateProfileIntW(L"General", L"StartupSoundEnabled", 1, ini.c_str()) != 0;
+        std::wstring chimeError;
+        gAudio->loadStartupChime(appDirectory() + L"\\assets\\smk37_startup.wav", chimeError);
+        gAudio->setStartupChimeEnabled(gStartupSoundEnabled);
         gAudio->initialize();
         gMidi->refresh();
         connectBestMidiDevice();
         loadBundledSoundFont();
         gAudio->setMasterVolume(gMasterVolume);
+        if (gStartupSoundEnabled) gAudio->triggerStartupChime();
         for (int i = 0; i < 4; ++i) {
             gAudio->setLayerVolume(i, gLayerVolumes[i]);
             if (gLayerPrograms[i] >= 0) gAudio->setLayerProgram(i, gLayerPrograms[i]);
@@ -1085,10 +1347,16 @@ LRESULT CALLBACK windowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPara
         const UINT_PTR timer = static_cast<UINT_PTR>(wParam);
         if (timer == StatusTimer) {
             InvalidateRect(hwnd, nullptr, FALSE);
+        } else if (timer == RgbAnimationTimer) {
+            advanceRgbAnimation(hwnd);
         } else if (timer >= PadTimerBase && timer < PadTimerBase + 16) {
             const int pad = static_cast<int>(timer - PadTimerBase);
             KillTimer(hwnd, timer);
             if (gAudio) gAudio->noteOff(rawMidiNoteForPad(pad), 9);
+            if (gMidiOut && gRgbLastLitPad == pad && gRgbLastComponent >= 0) {
+                gMidiOut->queuePadComponent(pad, gRgbLastComponent, gRgbLastOriginalValue);
+                gRgbLastLitPad = -1;
+            }
         }
         return 0;
     }
@@ -1120,7 +1388,10 @@ LRESULT CALLBACK windowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPara
         return 1;
     case WM_DESTROY:
         KillTimer(hwnd, StatusTimer);
+        KillTimer(hwnd, RgbAnimationTimer);
         if (gMidi) gMidi->disconnect();
+        if (gMidiOut) gMidiOut->disconnect();
+        gMidiOut.reset();
         if (gAudio) gAudio->shutdown();
         gBanner.reset();
         PostQuitMessage(0);
