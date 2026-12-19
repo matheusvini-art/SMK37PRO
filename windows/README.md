@@ -39,5 +39,6 @@ Requer Visual Studio 2022 Build Tools e CMake 3.24+. O CMake baixa miniaudio.h e
 
 ## Licenças de dependências
 
-- miniaudio: public domain / MIT-0.
-- TinySoundFont: MIT (aviso de copyright e licença mantidos no próprio tsf.h).
+- miniaudio: domínio público / MIT-0.
+- TinySoundFont: MIT.
+- Os avisos e textos de licença acompanham o pacote em THIRD-PARTY-NOTICES.txt.

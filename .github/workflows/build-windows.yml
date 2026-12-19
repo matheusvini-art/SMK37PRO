@@ -6,6 +6,7 @@ on:
       - "windows-pc-initial-20261218"
       - "windows-pc-build2-20261219"
       - "windows-pc-build3-20261219"
+      - "windows-pc-release-20261219"
   workflow_dispatch:
 
 permissions:
@@ -32,6 +33,7 @@ jobs:
           New-Item -ItemType Directory -Force -Path dist | Out-Null
           Copy-Item windows/build/Release/SMK37Pro.exe dist/
           Copy-Item windows/README.md dist/README.txt
+          Copy-Item windows/THIRD-PARTY-NOTICES.txt dist/
           Compress-Archive -Path dist/* -DestinationPath SMK37Pro-Windows-x64.zip -Force
 
       - name: Upload Windows ZIP
