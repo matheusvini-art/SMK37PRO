@@ -850,6 +850,8 @@ void drawApp(HWND hwnd, HDC hdc) {
              10.0f, C_GRAY, false, Gdiplus::StringAlignmentFar);
 }
 
+void saveRgbSettings();
+
 void applySlider(int id, float value) {
     if (id == SliderMaster) {
         gMasterVolume = value;
@@ -1622,6 +1624,14 @@ void restoreRgbAnimation() {
 }
 
 void setRgbMode(HWND hwnd, RgbMode mode) {
+    for (int pad = 0; pad < 16; ++pad) {
+        KillTimer(hwnd, RgbTouchTimerBase + pad);
+        if (gMidiOut && gMidiOut->connected() && gRgbMode == RgbMode::TouchReactive &&
+            gRgbTouchComponents[pad] >= 0) {
+            gMidiOut->queuePadComponent(pad, gRgbTouchComponents[pad], gRgbTouchOriginals[pad]);
+        }
+        gRgbTouchComponents[pad] = -1;
+    }
     KillTimer(hwnd, RgbAnimationTimer);
     if (gMidiOut) gMidiOut->clearQueue();
     restoreRgbAnimation();
