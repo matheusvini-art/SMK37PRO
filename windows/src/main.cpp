@@ -622,45 +622,49 @@ void drawMixerPage(Graphics& g, const Layout& l) {
 
 void drawTimbresPage(Graphics& g, const Layout& l) {
     const float top = l.body.Y;
-    const float cardH = l.body.Height - 174.0f;
+    const float cardH = l.body.Height - 158.0f;
     const float leftW = l.body.Width * 0.38f;
     RectF soundCard(l.body.X, top, leftW - 8.0f, cardH);
     RectF layerCard(l.body.X + leftW + 8.0f, top, l.body.Width - leftW - 8.0f, cardH);
-    drawCard(g, soundCard, L"TIMBRES", L"SoundFont e seleção de instrumento");
-    drawCard(g, layerCard, L"CAMADAS DE PERFORMANCE", L"Os timbres que soam juntos ao tocar o SMK-37");
+    drawCard(g, soundCard, L"TIMBRES", L"Biblioteca SoundFont e instrumento principal");
+    drawCard(g, layerCard, L"CAMADAS DE PERFORMANCE", L"Quatro sons independentes que respondem ao teclado");
 
-    drawText(g, L"SOUNDFONT CARREGADO", soundCard.X + 20.0f, soundCard.Y + 83.0f, 10.0f, C_GRAY, true);
-    drawText(g, gSoundFontName, soundCard.X + 20.0f, soundCard.Y + 108.0f, 16.0f, C_WHITE, true);
-    drawButton(g, BtnLoadSf2, RectF(soundCard.X + 18.0f, soundCard.Y + 143.0f, soundCard.Width - 36.0f, 38.0f),
-               L"ABRIR OUTRO SOUNDFONT (.SF2)", false, false, 10.0f);
-    drawText(g, L"PRESET ATUAL", soundCard.X + 20.0f, soundCard.Y + 211.0f, 10.0f, C_GRAY, true);
+    drawText(g, L"SOUNDFONT CARREGADO", soundCard.X + 20.0f, soundCard.Y + 76.0f, 10.0f, C_GRAY, true);
+    drawTextBox(g, gSoundFontName, RectF(soundCard.X + 20.0f, soundCard.Y + 91.0f,
+                soundCard.Width - 40.0f, 28.0f), 14.0f, C_WHITE, true, Gdiplus::StringAlignmentNear);
+    drawButton(g, BtnLoadSf2, RectF(soundCard.X + 18.0f, soundCard.Y + 126.0f, soundCard.Width - 36.0f, 36.0f),
+               L"ABRIR SOUNDFONT (.SF2)", false, false, 10.0f);
+    drawText(g, L"PRESET PRINCIPAL", soundCard.X + 20.0f, soundCard.Y + 183.0f, 10.0f, C_GRAY, true);
     std::wstring presetName = gAudio ? gAudio->presetName(gSelectedPreset) : L"";
     if (presetName.empty()) presetName = L"Acoustic Grand Piano";
-    drawButton(g, BtnPreset, RectF(soundCard.X + 18.0f, soundCard.Y + 236.0f, soundCard.Width - 36.0f, 40.0f),
-               presetName, false, true, 11.0f);
-    drawSlider(g, SliderMaster, soundCard.X + 20.0f, soundCard.Y + 306.0f,
+    drawButton(g, BtnPreset, RectF(soundCard.X + 18.0f, soundCard.Y + 204.0f, soundCard.Width - 36.0f, 38.0f),
+               presetName, false, true, 10.0f);
+    drawSlider(g, SliderMaster, soundCard.X + 20.0f, soundCard.Y + 260.0f,
                soundCard.Width - 40.0f, 0.0f, 1.0f, gMasterVolume,
                L"VOLUME GERAL", percentText(gMasterVolume));
-    drawText(g, L"TRANSPOSIÇÃO", soundCard.X + 20.0f, soundCard.Y + 375.0f, 10.0f, C_GRAY, true);
-    drawButton(g, BtnMasterOctMinus, RectF(soundCard.X + 20.0f, soundCard.Y + 404.0f, 46.0f, 34.0f), L"−");
-    drawPill(g, RectF(soundCard.X + 75.0f, soundCard.Y + 408.0f, 96.0f, 26.0f),
+    drawText(g, L"TRANSPOSIÇÃO", soundCard.X + 20.0f, soundCard.Y + 315.0f, 10.0f, C_GRAY, true);
+    drawButton(g, BtnMasterOctMinus, RectF(soundCard.X + 20.0f, soundCard.Y + 337.0f, 42.0f, 32.0f), L"−");
+    drawPill(g, RectF(soundCard.X + 70.0f, soundCard.Y + 340.0f, 90.0f, 26.0f),
              (gMasterOctave > 0 ? L"+" : L"") + std::to_wstring(gMasterOctave),
              C_CARD_ALT, C_CYAN);
-    drawButton(g, BtnMasterOctPlus, RectF(soundCard.X + 180.0f, soundCard.Y + 404.0f, 46.0f, 34.0f), L"+");
+    drawButton(g, BtnMasterOctPlus, RectF(soundCard.X + 168.0f, soundCard.Y + 337.0f, 42.0f, 32.0f), L"+");
 
     const std::array<std::wstring, 4> names{L"MAIN PIANO", L"PAD / AMBIÊNCIA", L"EP / RHODES", L"BASS / LAYER"};
-    const float rowY = layerCard.Y + 90.0f;
+    const float rowY = layerCard.Y + 88.0f;
+    const float rowStep = std::min(76.0f, (cardH - 112.0f) / 4.0f);
     for (int i = 0; i < 4; ++i) {
-        const float y = rowY + i * 82.0f;
+        const float y = rowY + i * rowStep;
         drawText(g, names[i], layerCard.X + 20.0f, y, 11.0f, C_WHITE, true);
         drawText(g, percentText(gLayerVolumes[i]), layerCard.X + layerCard.Width - 20.0f,
                  y, 11.0f, C_AMBER, true, Gdiplus::StringAlignmentFar);
-        drawSlider(g, SliderLayer0 + i, layerCard.X + 20.0f, y + 30.0f,
+        drawSlider(g, SliderLayer0 + i, layerCard.X + 20.0f, y + 27.0f,
                    layerCard.Width - 40.0f, 0.0f, 1.0f, gLayerVolumes[i], L"");
     }
 
-    drawText(g, L"TECLADO VIRTUAL", l.body.X + 4.0f, top + cardH + 8.0f, 11.0f, C_GRAY, true);
-    RectF keyboard(l.body.X + 4.0f, top + cardH + 31.0f, l.body.Width - 8.0f, 132.0f);
+    const float keyboardY = top + cardH + 30.0f;
+    drawText(g, L"TECLADO VIRTUAL · 37 TECLAS", l.body.X + 4.0f, keyboardY - 20.0f, 10.0f, C_GRAY, true);
+    RectF keyboard(l.body.X + 4.0f, keyboardY, l.body.Width - 8.0f,
+                   std::min(126.0f, l.body.Height - cardH - 34.0f));
     gLayout.keyboard = keyboard;
     const int whiteKeys = 21;
     const float keyW = keyboard.Width / static_cast<float>(whiteKeys);
@@ -668,8 +672,8 @@ void drawTimbresPage(Graphics& g, const Layout& l) {
     for (int i = 0; i < whiteKeys; ++i) {
         RectF key(keyboard.X + i * keyW, y0, keyW - 1.0f, keyboard.Height);
         Color fill = (gHeldVirtualNote >= 0 && gHeldVirtualNote == (48 + (i / 7) * 12 +
-            std::array<int,7>{0,2,4,5,7,9,11}[i % 7])) ? Color(255, 220, 205, 255) : Color(255, 242, 245, 249);
-        fillRound(g, key, fill, Color(255, 93, 106, 120), 3.0f, 0.7f);
+            std::array<int,7>{0,2,4,5,7,9,11}[i % 7])) ? Color(255, 255, 232, 192) : Color(255, 244, 246, 247);
+        fillRound(g, key, fill, Color(255, 83, 99, 110), 4.0f, 0.8f);
     }
     constexpr int beforeWhite[5] = {0, 1, 3, 4, 5};
     constexpr int semitones[5] = {1, 3, 6, 8, 10};
@@ -678,8 +682,8 @@ void drawTimbresPage(Graphics& g, const Layout& l) {
             const float center = keyboard.X + (octave * 7 + beforeWhite[k] + 1) * keyW;
             const int note = 48 + octave * 12 + semitones[k];
             const bool pressed = gHeldVirtualNote == note;
-            RectF key(center - keyW * 0.26f, y0, keyW * 0.52f, keyboard.Height * 0.57f);
-            fillRound(g, key, pressed ? C_AMBER : Color(255, 10, 13, 19), C_BORDER, 3.0f, 0.7f);
+            RectF key(center - keyW * 0.27f, y0, keyW * 0.54f, keyboard.Height * 0.58f);
+            fillRound(g, key, pressed ? C_AMBER : Color(255, 12, 18, 24), C_BORDER, 4.0f, 0.8f);
         }
     }
 }
