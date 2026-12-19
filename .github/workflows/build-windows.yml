@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - "windows-pc-initial-20261218"
+      - "windows-pc-build2-20261219"
   workflow_dispatch:
 
 permissions:
