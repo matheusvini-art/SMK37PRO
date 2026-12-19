@@ -30,6 +30,7 @@ add_executable(SMK37Pro WIN32
   src/main.cpp
   src/AudioEngine.cpp
   src/MidiInput.cpp
+  src/MidiOutput.cpp
 )
 
 target_include_directories(SMK37Pro PRIVATE "${VENDOR_DIR}" "src")
