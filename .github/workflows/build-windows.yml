@@ -11,6 +11,9 @@ on:
       - "windows-pc-flicker-layout-fix-20261218"
       - "windows-pc-rgb-ui-startup-20261219"
       - "smk37-commercial-redesign-20261219"
+    paths:
+      - "windows/**"
+      - ".github/workflows/build-windows.yml"
   workflow_dispatch:
 
 permissions:
