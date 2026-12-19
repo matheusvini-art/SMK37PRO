@@ -33,7 +33,20 @@ This is a source-level UI audit. The current conversation did not include live s
 ### Build readiness note
 The latest Android workflow run on the 2.8.0-upgrades branch failed during Kotlin compilation. The reported errors include missing TopConnectionBar/StageScreen callback arguments and a non-exhaustive ProgramChange `when`. These integration errors must be fixed before any redesigned Android APK is treated as release-ready.
 
-## 2. Product design principles
+## 2. What should disappear from the interface
+
+- Repeated MIDI/USB connection badges in the global header and the page body.
+- Repeated active-preset cards when the preset is already editable in the global header.
+- Two competing navigation systems for the same destination.
+- Fixed-height cards that reserve empty space or push controls below the visible area.
+- Tiny all-caps labels used as normal instructions.
+- Deeply nested cards that make every control look equally important.
+- English helper text mixed into the Portuguese interface.
+- Decorative hero banners that take space away from the live keyboard, pads and mixer.
+- RGB mode counts that do not match the actual mode catalog.
+- Hardware previews that imply exact animation timing when they are only illustrative.
+
+## 3. Product design principles
 
 1. One product identity across phone, tablet and Windows.
 2. Responsive layouts, not scaled copies of one screen.
@@ -46,7 +59,7 @@ The latest Android workflow run on the 2.8.0-upgrades branch failed during Kotli
 9. RGB preview must be generated from the same mode/frame definitions as the hardware sender.
 10. Build and test each form factor independently before public release.
 
-## 3. New visual direction — “SMK37 Studio”
+## 4. New visual direction — “SMK37 Studio”
 
 A new visual system and information architecture, not a recolor of the current card layout.
 
@@ -75,7 +88,7 @@ Use amber for primary actions and selection, teal for live signal/activity, blue
 - Use fewer nested cards, more whitespace and consistent alignment.
 - Reserve all-caps for short section labels, not paragraphs or button instructions.
 
-## 4. New information architecture
+## 5. New information architecture
 
 ### Shared destinations
 - **Palco:** live performance overview and quick preset selection.
@@ -106,7 +119,7 @@ No duplicate navigation systems. Each destination has one clear route.
 - Support 1280×720 and larger, plus 100%, 125%, 150% and 200% display scaling.
 - Keep the existing native audio/MIDI engine separate from the new presentation layer.
 
-## 5. Screen-level requirements
+## 6. Screen-level requirements
 
 ### Palco
 - Show one active preset, setlist and connection summary.
@@ -157,7 +170,7 @@ No duplicate navigation systems. Each destination has one clear route.
 - Saved recordings show format, duration, file size and share/export actions.
 - Add a Windows Studio destination with equivalent recording capabilities or explicitly scope it as a separate platform phase before public marketing.
 
-## 6. Feature parity checklist
+## 7. Feature parity checklist
 
 - [ ] SoundFont load, preset selection and 4 sound layers
 - [ ] Master volume and octave/transposition
@@ -174,7 +187,7 @@ No duplicate navigation systems. Each destination has one clear route.
 
 Any feature not yet implemented on one platform must be marked as a parity gap, not silently omitted from the design.
 
-## 7. Validation and release gates
+## 8. Validation and release gates
 
 Test screenshots and interaction at:
 - Android phone: 360×800, 390×844, 430×932 dp.
