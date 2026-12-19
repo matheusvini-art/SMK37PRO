@@ -1244,7 +1244,7 @@ void showMidiOutputMenu(HWND window, int x, int y) {
         }
     } else if (selected == 6590) {
         gMidiOut->refresh();
-        gMidiOut->connectBestMatch();
+        if (gMidiOut->connectBestMatch()) setRgbMode(window, gRgbMode);
     } else if (selected == 6591) {
         gMidiOut->disconnect();
     }
@@ -1641,6 +1641,7 @@ void restoreRgbAnimation() {
 }
 
 void setRgbMode(HWND hwnd, RgbMode mode) {
+    if (gMidiOut) gMidiOut->clearQueue();
     for (int pad = 0; pad < 16; ++pad) {
         KillTimer(hwnd, RgbTouchTimerBase + pad);
         if (gMidiOut && gMidiOut->connected() && gRgbMode == RgbMode::TouchReactive &&
@@ -1650,7 +1651,6 @@ void setRgbMode(HWND hwnd, RgbMode mode) {
         gRgbTouchComponents[pad] = -1;
     }
     KillTimer(hwnd, RgbAnimationTimer);
-    if (gMidiOut) gMidiOut->clearQueue();
     restoreRgbAnimation();
     gRgbMode = mode;
     gRgbFrame = 0;
