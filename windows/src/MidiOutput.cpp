@@ -33,9 +33,10 @@ void MidiOutput::refresh() {
             found.push_back({caps.szPname, i});
     }
     devices_ = std::move(found);
+    const bool isConnected = connected();
     std::lock_guard<std::mutex> lock(queueMutex_);
     if (devices_.empty()) lastError_ = L"O Windows não enumerou nenhuma saída MIDI.";
-    else if (!connected()) lastError_ = L"Selecione a saída MIDI do SMK-37 para controlar o RGB.";
+    else if (!isConnected) lastError_ = L"Selecione a saída MIDI do SMK-37 para controlar o RGB.";
 }
 
 bool MidiOutput::connect(size_t index, std::wstring& error) {
