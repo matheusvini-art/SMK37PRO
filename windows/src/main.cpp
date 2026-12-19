@@ -1188,33 +1188,503 @@ void showMidiOutputMenu(HWND window, int x, int y) {
     InvalidateRect(window, nullptr, FALSE);
 }
 
-void advanceRgbAnimation(HWND hwnd) {
-    if (!gMidiOut || !gMidiOut->connected() || gRgbMode == RgbMode::Static ||
-        gRgbMode == RgbMode::TouchReactive) return;
-    if (gRgbMode == RgbMode::BpmPulse) {
-        const int ticksPerBeat = std::max(2, static_cast<int>(std::round(60000.0 / gRgbBpm / 180.0)));
-        if ((gRgbFrame % ticksPerBeat) != 0) { ++gRgbFrame; return; }
-    }
-    const int pad = (gRgbFrame / (gRgbMode == RgbMode::BpmPulse ? 2 : 1)) % 16;
-    if (gRgbLastLitPad >= 0 && gRgbLastLitPad != pad && gRgbLastComponent >= 0)
-        gMidiOut->queuePadComponent(gRgbLastLitPad, gRgbLastComponent, gRgbLastOriginalValue);
+using RgbPadSet = std::set<int>;
+using RgbPadFrameList = std::vector<RgbPadSet>;
+using RgbColorFrame = std::array<RgbColor, 16>;
 
-    const auto color = gPadColors[pad];
+std::vector<int> rgbRange(int first, int last) {
+    std::vector<int> values;
+    const int step = first <= last ? 1 : -1;
+    for (int value = first; value != last + step; value += step) values.push_back(value);
+    return values;
+}
+
+RgbPadFrameList rgbSingles(const std::vector<int>& order) {
+    RgbPadFrameList frames;
+    frames.reserve(order.size());
+    for (const int pad : order) frames.push_back({pad});
+    return frames;
+}
+
+RgbPadFrameList rgbDoubleTail(const std::vector<int>& order, int length) {
+    RgbPadFrameList frames;
+    if (order.empty()) return frames;
+    for (size_t i = 0; i < order.size(); ++i) {
+        RgbPadSet frame;
+        for (int tail = 0; tail < length; ++tail)
+            frame.insert(order[(i + order.size() - static_cast<size_t>(tail) % order.size()) % order.size()]);
+        frames.push_back(std::move(frame));
+    }
+    return frames;
+}
+
+RgbPadFrameList buildRgbPadFrames(RgbMode mode) {
+    const auto forward = rgbRange(0, 15);
+    auto bounce = forward;
+    const auto bounceBack = rgbRange(14, 1);
+    bounce.insert(bounce.end(), bounceBack.begin(), bounceBack.end());
+    const auto top = rgbRange(0, 7);
+    const auto bottom = rgbRange(8, 15);
+    std::vector<RgbPadSet> columns;
+    for (int col = 0; col < 8; ++col) columns.push_back({col, col + 8});
+
+    RgbPadSet evenColumns, oddColumns, checker, inverseChecker;
+    for (int index = 0; index < 16; ++index) {
+        const int row = index / 8;
+        const int col = index % 8;
+        ((col % 2 == 0) ? evenColumns : oddColumns).insert(index);
+        if ((row + col) % 2 == 0) checker.insert(index);
+        else inverseChecker.insert(index);
+    }
+
+    std::vector<RgbPadSet> centerOut;
+    for (int distance = 0; distance <= 7; ++distance)
+        centerOut.push_back({7 - distance, 8 + distance});
+
+    std::vector<RgbPadSet> centerExpansion;
+    for (int radius = 0; radius <= 3; ++radius) {
+        RgbPadSet frame;
+        for (int col = 3 - radius; col <= 4 + radius; ++col) {
+            frame.insert(col);
+            frame.insert(col + 8);
+        }
+        centerExpansion.push_back(std::move(frame));
+    }
+
+    const RgbPadSet corners{0, 7, 8, 15};
+    const RgbPadSet center{3, 4, 11, 12};
+    const RgbPadSet outerColumns{0, 7, 8, 15};
+    const RgbPadSet innerColumns{3, 4, 11, 12};
+
+    std::vector<int> zigzag;
+    for (int col = 0; col < 8; ++col) {
+        if (col % 2 == 0) {
+            zigzag.push_back(col);
+            zigzag.push_back(col + 8);
+        } else {
+            zigzag.push_back(col + 8);
+            zigzag.push_back(col);
+        }
+    }
+    auto perimeter = top;
+    const auto bottomReverse = rgbRange(15, 8);
+    perimeter.insert(perimeter.end(), bottomReverse.begin(), bottomReverse.end());
+
+    std::mt19937 random(static_cast<uint32_t>(GetTickCount()));
+    std::uniform_int_distribution<int> padRandom(0, 15);
+    std::uniform_int_distribution<int> bottomRandom(8, 15);
+    std::bernoulli_distribution coin(0.5);
+
+    RgbPadFrameList frames;
+    switch (mode) {
+    case RgbMode::Wave:
+    case RgbMode::BpmPulse:
+    case RgbMode::BpmDouble:
+    case RgbMode::BpmHalf:
+    case RgbMode::BlackoutBounce:
+        frames = rgbSingles(bounce); break;
+    case RgbMode::Rainbow:
+        frames = rgbSingles([&] { auto v = forward; auto r = forward; std::reverse(r.begin(), r.end()); v.insert(v.end(), r.begin(), r.end()); return v; }()); break;
+    case RgbMode::ChaseForward:
+    case RgbMode::BlackoutChase:
+        frames = rgbSingles(forward); break;
+    case RgbMode::ChaseReverse:
+        frames = rgbSingles(rgbRange(15, 0)); break;
+    case RgbMode::DoubleChase:
+        for (int i = 0; i < 16; ++i) frames.push_back({i, (i + 8) % 16});
+        break;
+    case RgbMode::DualBounce:
+        for (int i = 0; i <= 7; ++i) frames.push_back({i, 15 - i});
+        for (int i = 6; i >= 1; --i) frames.push_back({i, 15 - i});
+        break;
+    case RgbMode::CenterOut: frames = centerOut; break;
+    case RgbMode::CenterIn:
+        frames = centerOut; std::reverse(frames.begin(), frames.end()); break;
+    case RgbMode::TopRow: {
+        auto order = top; auto reverse = top; std::reverse(reverse.begin(), reverse.end());
+        order.insert(order.end(), reverse.begin(), reverse.end()); frames = rgbSingles(order); break;
+    }
+    case RgbMode::BottomRow: {
+        auto order = bottom; auto reverse = bottom; std::reverse(reverse.begin(), reverse.end());
+        order.insert(order.end(), reverse.begin(), reverse.end()); frames = rgbSingles(order); break;
+    }
+    case RgbMode::ColumnScan:
+    case RgbMode::Waterfall: {
+        frames = columns; auto reverse = columns; std::reverse(reverse.begin(), reverse.end());
+        frames.insert(frames.end(), reverse.begin(), reverse.end()); break;
+    }
+    case RgbMode::Snake: {
+        auto order = top; auto reverse = bottom; std::reverse(reverse.begin(), reverse.end());
+        order.insert(order.end(), reverse.begin(), reverse.end()); frames = rgbSingles(order); break;
+    }
+    case RgbMode::Zigzag:
+    case RgbMode::BlackoutSnake: {
+        auto order = zigzag; auto reverse = zigzag; std::reverse(reverse.begin(), reverse.end());
+        order.insert(order.end(), reverse.begin(), reverse.end()); frames = rgbSingles(order); break;
+    }
+    case RgbMode::Orbit:
+        frames = rgbSingles(perimeter); break;
+    case RgbMode::OrbitReverse:
+    case RgbMode::BlackoutOrbit: {
+        auto order = perimeter; std::reverse(order.begin(), order.end());
+        frames = rgbSingles(order); break;
+    }
+    case RgbMode::Comet: frames = rgbDoubleTail(forward, 3); break;
+    case RgbMode::RowAlternate:
+        frames = {RgbPadSet(top.begin(), top.end()), RgbPadSet(bottom.begin(), bottom.end())}; break;
+    case RgbMode::ColumnAlternate:
+        frames = {evenColumns, oddColumns}; break;
+    case RgbMode::Checkerboard:
+    case RgbMode::AlternateStrobe:
+        frames = {checker, inverseChecker}; break;
+    case RgbMode::Corners:
+        frames = {corners, {}, center, {}}; break;
+    case RgbMode::Diagonal:
+        for (int col = 0; col < 8; ++col) frames.push_back({col, 8 + (7 - col)});
+        break;
+    case RgbMode::Cross:
+        frames = {center, {}, RgbPadSet{1, 6, 9, 14}, {}}; break;
+    case RgbMode::Edges:
+        frames = {outerColumns, innerColumns}; break;
+    case RgbMode::InsideOut:
+        frames = centerExpansion; break;
+    case RgbMode::OutsideIn:
+        frames = centerExpansion; std::reverse(frames.begin(), frames.end()); break;
+    case RgbMode::Starfield:
+        for (int i = 0; i < 24; ++i) frames.push_back({padRandom(random), padRandom(random)});
+        break;
+    case RgbMode::GlowTrail:
+        frames = rgbDoubleTail(perimeter, 4); break;
+    case RgbMode::Ripple:
+        frames = centerOut; {
+            auto reverse = centerOut; std::reverse(reverse.begin(), reverse.end());
+            frames.insert(frames.end(), reverse.begin(), reverse.end());
+        } break;
+    case RgbMode::Sparkle:
+        for (int i = 0; i < 32; ++i) frames.push_back(i % 2 == 0 ? RgbPadSet{padRandom(random)} : RgbPadSet{});
+        break;
+    case RgbMode::RandomSpark:
+        for (int i = 0; i < 32; ++i) {
+            if (coin(random)) frames.push_back({padRandom(random)});
+            else frames.push_back({padRandom(random), padRandom(random)});
+        }
+        break;
+    case RgbMode::Meteor: {
+        std::vector<int> order;
+        for (int col = 0; col < 8; ++col) { order.push_back(col); order.push_back(col + 8); }
+        frames = rgbDoubleTail(order, 3); break;
+    }
+    case RgbMode::Fire:
+        for (int i = 0; i < 24; ++i) frames.push_back({bottomRandom(random)});
+        break;
+    case RgbMode::Heartbeat:
+        frames = {center, {}, center, {}, {}}; break;
+    case RgbMode::DiagonalStrobe: {
+        RgbPadSet even, odd;
+        for (int col = 0; col < 8; ++col) {
+            const int padA = col, padB = 8 + (7 - col);
+            ((col % 2 == 0) ? even : odd).insert(padA);
+            ((col % 2 == 0) ? even : odd).insert(padB);
+        }
+        frames = {even, odd}; break;
+    }
+    case RgbMode::DrumRoll: {
+        auto order = zigzag; auto reverse = zigzag; std::reverse(reverse.begin(), reverse.end());
+        order.insert(order.end(), reverse.begin(), reverse.end()); frames = rgbSingles(order); break;
+    }
+    case RgbMode::BlackoutDouble:
+        for (int i = 0; i <= 7; ++i) frames.push_back({i, i + 8});
+        for (int i = 7; i >= 0; --i) frames.push_back({i, i + 8});
+        break;
+    case RgbMode::BlackoutSpark:
+        for (int i = 0; i < 36; ++i) frames.push_back(i % 2 == 0 ? RgbPadSet{padRandom(random)} : RgbPadSet{});
+        break;
+    case RgbMode::BlackoutRandom:
+        for (int i = 0; i < 36; ++i)
+            frames.push_back(coin(random) ? RgbPadSet{padRandom(random)} : RgbPadSet{});
+        break;
+    case RgbMode::BlackoutHeartbeat:
+        frames = {{3}, {}, {4}, {}, {11}, {}, {12}, {}, {}}; break;
+    case RgbMode::Nightfall:
+        for (int count = 0; count < 16; ++count) {
+            RgbPadSet frame;
+            for (int i = 0; i <= count; ++i) frame.insert(i);
+            frames.push_back(std::move(frame));
+        }
+        frames.push_back(std::set<int>(forward.begin(), forward.end()));
+        frames.push_back(std::set<int>(forward.begin(), forward.end()));
+        for (int last = 14; last >= 0; --last) {
+            RgbPadSet frame;
+            for (int i = 0; i <= last; ++i) frame.insert(i);
+            frames.push_back(std::move(frame));
+        }
+        frames.push_back({});
+        break;
+    default:
+        break;
+    }
+    if (frames.empty()) frames.push_back({});
+    std::vector<std::vector<int>> result;
+    result.reserve(frames.size());
+    for (const auto& frame : frames) result.emplace_back(frame.begin(), frame.end());
+    return result;
+}
+
+std::vector<RgbColorFrame> buildRgbColorFrames(RgbMode mode) {
+    const RgbColor black{0, 0, 0};
+    const RgbColor white{255, 255, 255};
+    const RgbColor blue{21, 158, 255};
+    const RgbColor yellow{255, 201, 40};
+    const auto blackFrame = [&] { RgbColorFrame frame{}; frame.fill(black); return frame; };
+    const auto heart = [&](RgbColor top, RgbColor bottom) {
+        auto frame = blackFrame();
+        for (int pad : {1, 2, 5, 6}) frame[pad] = top;
+        for (int pad : {10, 11, 12, 13}) frame[pad] = bottom;
+        return frame;
+    };
+    const auto binaryFrame = [&](int topMask, int bottomMask) {
+        auto frame = blackFrame();
+        for (int col = 0; col < 8; ++col) {
+            if ((topMask & (1 << col)) != 0) frame[col] = blue;
+            if ((bottomMask & (1 << col)) != 0) frame[col + 8] = white;
+        }
+        return frame;
+    };
+    auto checker = blackFrame();
+    auto inverseChecker = blackFrame();
+    for (int index = 0; index < 16; ++index) {
+        const int row = index / 8, col = index % 8;
+        checker[index] = ((row + col) % 2 == 0) ? yellow : blue;
+        inverseChecker[index] = ((row + col) % 2 == 0) ? blue : yellow;
+    }
+
+    std::vector<RgbColorFrame> frames;
+    switch (mode) {
+    case RgbMode::HeartStencil:
+        frames = {blackFrame(), heart(white, white), blackFrame(), heart(white, white), blackFrame()}; break;
+    case RgbMode::HeartDuotone:
+        frames = {blackFrame(), heart(blue, yellow), heart(yellow, blue), blackFrame()}; break;
+    case RgbMode::HeartPulseColor:
+        frames = {heart(white, white), blackFrame(), heart(yellow, blue), blackFrame(), heart(white, white), blackFrame()}; break;
+    case RgbMode::CodeRain:
+        for (int col = 0; col <= 7; ++col) {
+            auto frame = blackFrame(); frame[col] = white; frame[col + 8] = blue; frames.push_back(frame);
+        }
+        for (int col = 6; col >= 0; --col) {
+            auto frame = blackFrame(); frame[col] = white; frame[col + 8] = blue; frames.push_back(frame);
+        }
+        frames.push_back(blackFrame()); break;
+    case RgbMode::CodeBinary:
+        frames = {
+            binaryFrame(0b10101010, 0b01010101),
+            binaryFrame(0b11001100, 0b00110011),
+            blackFrame(),
+            binaryFrame(0b11110000, 0b00001111),
+            binaryFrame(0b00001111, 0b11110000),
+            blackFrame()
+        }; break;
+    case RgbMode::DualColorWave:
+        for (int col = 0; col <= 7; ++col) {
+            auto frame = blackFrame();
+            frame[col] = white; frame[col + 8] = blue;
+            if (col > 0) { frame[col - 1] = blue; frame[col + 7] = white; }
+            frames.push_back(frame);
+        }
+        for (int col = 6; col >= 0; --col) {
+            auto frame = blackFrame();
+            frame[col] = white; frame[col + 8] = blue;
+            if (col < 7) { frame[col + 1] = blue; frame[col + 9] = white; }
+            frames.push_back(frame);
+        }
+        frames.push_back(blackFrame()); break;
+    case RgbMode::GoldBlueChecker:
+        frames = {blackFrame(), checker, inverseChecker, blackFrame()}; break;
+    case RgbMode::WhiteScanner:
+        for (int pad = 0; pad < 16; ++pad) {
+            auto frame = blackFrame(); frame[pad] = white; frames.push_back(frame);
+        }
+        for (int pad = 14; pad >= 1; --pad) {
+            auto frame = blackFrame(); frame[pad] = white; frames.push_back(frame);
+        }
+        frames.push_back(blackFrame()); break;
+    case RgbMode::MatrixCode:
+        frames = {
+            binaryFrame(0b10010010, 0b00101101),
+            binaryFrame(0b01001001, 0b10010110),
+            binaryFrame(0b00100100, 0b01011011),
+            binaryFrame(0b11100001, 0b00011110),
+            blackFrame()
+        }; break;
+    default:
+        break;
+    }
+    return frames;
+}
+
+int rgbAccentComponent(int padIndex, RgbMode mode, int& original, int& highlight) {
+    const auto color = gPadColors[std::clamp(padIndex, 0, 15)];
     const int channels[3] = {color.r, color.g, color.b};
-    int component = (gRgbMode == RgbMode::Rainbow) ? pad % 3 : 0;
-    if (gRgbMode != RgbMode::Rainbow) {
+    int component = mode == RgbMode::Rainbow ? padIndex % 3
+        : (mode == RgbMode::BpmPulse ? (padIndex + 1) % 3 : 0);
+    if (mode != RgbMode::Rainbow && mode != RgbMode::BpmPulse) {
         if (channels[1] > channels[component]) component = 1;
         if (channels[2] > channels[component]) component = 2;
     }
-    const int original = channels[component];
-    const bool illuminated = (gRgbFrame % 2) == 0;
-    const int value = illuminated ? (original < 128 ? 255 : 0) : original;
-    gMidiOut->queuePadComponent(pad, component, value);
-    gRgbLastLitPad = pad;
-    gRgbLastComponent = component;
-    gRgbLastOriginalValue = original;
-    ++gRgbFrame;
+    original = channels[component];
+    highlight = original < 128 ? 255 : 0;
+    return component;
+}
+
+void restoreRgbAnimation() {
+    if (!gMidiOut || !gMidiOut->connected()) {
+        gRgbActivePads.fill(false);
+        gRgbDisplayedColors = gPadColors;
+        return;
+    }
+    const auto* previous = findRgbModeItem(gRgbMode);
+    if (previous && previous->usesColorFrames) {
+        for (int pad = 0; pad < 16; ++pad) {
+            const auto from = gRgbDisplayedColors[pad];
+            const auto to = gPadColors[pad];
+            const int a[3] = {from.r, from.g, from.b};
+            const int b[3] = {to.r, to.g, to.b};
+            for (int component = 0; component < 3; ++component)
+                if (a[component] != b[component]) gMidiOut->queuePadComponent(pad, component, b[component]);
+        }
+    } else {
+        for (int pad = 0; pad < 16; ++pad) {
+            if (!gRgbActivePads[pad]) continue;
+            if (previous && previous->usesFullBlackouts) {
+                gMidiOut->queuePadColor(pad, gPadColors[pad]);
+            } else {
+                int original = 0, highlight = 0;
+                const int component = rgbAccentComponent(pad, gRgbMode, original, highlight);
+                gMidiOut->queuePadComponent(pad, component, original);
+            }
+        }
+    }
+    gRgbActivePads.fill(false);
+    gRgbDisplayedColors = gPadColors;
+}
+
+void setRgbMode(HWND hwnd, RgbMode mode) {
+    KillTimer(hwnd, RgbAnimationTimer);
+    if (gMidiOut) gMidiOut->clearQueue();
+    restoreRgbAnimation();
+    gRgbMode = mode;
+    gRgbFrame = 0;
+    gRgbLastLitPad = -1;
+    gRgbLastComponent = -1;
+    gRgbActivePads.fill(false);
+    gRgbDisplayedColors = gPadColors;
+
+    if (mode == RgbMode::Static) {
+        if (gMidiOut && gMidiOut->connected()) gMidiOut->queueAllColors(gPadColors);
+    } else if (mode != RgbMode::TouchReactive) {
+        const auto* item = findRgbModeItem(mode);
+        if (item && item->usesColorFrames) gRgbColorFrames = buildRgbColorFrames(mode);
+        else gRgbPadFrames = buildRgbPadFrames(mode);
+        SetTimer(hwnd, RgbAnimationTimer, 180, nullptr);
+    }
     InvalidateRect(hwnd, nullptr, FALSE);
+}
+
+void showRgbModeMenu(HWND window, int x, int y) {
+    HMENU root = CreatePopupMenu();
+    const std::array<std::pair<const wchar_t*, const wchar_t*>, 7> groups{{
+        {L"BASIC", L"Modos básicos"}, {L"MOVEMENT", L"Movimento"},
+        {L"PATTERNS", L"Padrões"}, {L"ATMOSPHERE", L"Atmosfera"},
+        {L"RHYTHM", L"Ritmo"}, {L"BLACKOUT", L"Apagões"}, {L"FIGURES", L"Figuras"}
+    }};
+    std::array<HMENU, 7> submenus{};
+    for (size_t i = 0; i < groups.size(); ++i) {
+        submenus[i] = CreatePopupMenu();
+        AppendMenuW(root, MF_POPUP, reinterpret_cast<UINT_PTR>(submenus[i]), groups[i].second);
+    }
+    for (int i = 0; i < RgbModeCount; ++i) {
+        size_t groupIndex = 0;
+        for (size_t j = 0; j < groups.size(); ++j)
+            if (std::wstring(groups[j].first) == RgbModeItems[i].group) groupIndex = j;
+        AppendMenuW(submenus[groupIndex], MF_STRING | (gRgbMode == RgbModeItems[i].mode ? MF_CHECKED : 0),
+                    RgbModeCommandBase + static_cast<UINT>(i), RgbModeItems[i].label);
+    }
+    const UINT selected = TrackPopupMenu(root, TPM_RETURNCMD | TPM_RIGHTBUTTON, x, y, 0, window, nullptr);
+    DestroyMenu(root);
+    if (selected >= RgbModeCommandBase && selected < RgbModeCommandBase + RgbModeCount)
+        setRgbMode(window, static_cast<RgbMode>(selected - RgbModeCommandBase));
+}
+
+void advanceRgbAnimation(HWND hwnd) {
+    const auto* item = findRgbModeItem(gRgbMode);
+    if (!item || !item->usesColorFrames && gRgbPadFrames.empty()) return;
+
+    int packetCount = 0;
+    long requestedDelay = 210;
+    if (item->usesColorFrames) {
+        if (gRgbColorFrames.empty()) gRgbColorFrames = buildRgbColorFrames(gRgbMode);
+        if (gRgbColorFrames.empty()) return;
+        const auto& target = gRgbColorFrames[static_cast<size_t>(gRgbFrame) % gRgbColorFrames.size()];
+        for (int pad = 0; pad < 16; ++pad) {
+            const auto from = gRgbDisplayedColors[pad];
+            const auto to = target[pad];
+            const int a[3] = {from.r, from.g, from.b};
+            const int b[3] = {to.r, to.g, to.b};
+            for (int component = 0; component < 3; ++component) {
+                if (a[component] != b[component]) {
+                    if (gMidiOut && gMidiOut->connected()) gMidiOut->queuePadComponent(pad, component, b[component]);
+                    ++packetCount;
+                }
+            }
+            gRgbDisplayedColors[pad] = to;
+        }
+    } else {
+        if (gRgbPadFrames.empty()) gRgbPadFrames = buildRgbPadFrames(gRgbMode);
+        if (gRgbPadFrames.empty()) return;
+        const auto& desired = gRgbPadFrames[static_cast<size_t>(gRgbFrame) % gRgbPadFrames.size()];
+        std::array<bool, 16> desiredPads{};
+        for (const int pad : desired) if (pad >= 0 && pad < 16) desiredPads[pad] = true;
+        for (int pad = 0; pad < 16; ++pad) {
+            if (desiredPads[pad] == gRgbActivePads[pad]) continue;
+            if (gMidiOut && gMidiOut->connected()) {
+                if (item->usesFullBlackouts) {
+                    gMidiOut->queuePadColor(pad, desiredPads[pad] ? RgbColor{0, 0, 0} : gPadColors[pad]);
+                    packetCount += 3;
+                } else {
+                    int original = 0, highlight = 0;
+                    const int component = rgbAccentComponent(pad, gRgbMode, original, highlight);
+                    gMidiOut->queuePadComponent(pad, component, desiredPads[pad] ? highlight : original);
+                    ++packetCount;
+                }
+            } else {
+                ++packetCount;
+            }
+            gRgbActivePads[pad] = desiredPads[pad];
+        }
+    }
+
+    const int bpm = std::clamp(gRgbBpm, 40, 240);
+    const long beatMs = 60000L / bpm;
+    if (gRgbMode == RgbMode::BpmPulse) requestedDelay = beatMs / 2;
+    else if (gRgbMode == RgbMode::BpmDouble) requestedDelay = beatMs / 4;
+    else if (gRgbMode == RgbMode::BpmHalf) requestedDelay = beatMs;
+    else if (gRgbMode == RgbMode::Heartbeat) requestedDelay = 150;
+    else if (gRgbMode == RgbMode::DrumRoll) requestedDelay = 140;
+    const long queueBudget = std::max(1, packetCount) * 112L + 35L;
+    const long nextDelay = std::max(requestedDelay, queueBudget);
+    ++gRgbFrame;
+    SetTimer(hwnd, RgbAnimationTimer, static_cast<UINT>(std::clamp(nextDelay, 100L, 60000L)), nullptr);
+    InvalidateRect(hwnd, nullptr, FALSE);
+}
+
+void flashRgbPad(HWND hwnd, int pad) {
+    if (gRgbMode != RgbMode::TouchReactive || pad < 0 || pad >= 16 ||
+        !gMidiOut || !gMidiOut->connected()) return;
+    int original = 0, highlight = 0;
+    const int component = rgbAccentComponent(pad, RgbMode::TouchReactive, original, highlight);
+    gRgbTouchComponents[pad] = component;
+    gRgbTouchOriginals[pad] = original;
+    gMidiOut->queuePadComponent(pad, component, highlight);
+    SetTimer(hwnd, RgbTouchTimerBase + pad, 420, nullptr);
 }
 
 void applyButton(HWND hwnd, int id, int x, int y) {
