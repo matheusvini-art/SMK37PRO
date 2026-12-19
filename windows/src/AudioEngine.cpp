@@ -289,25 +289,27 @@ void AudioEngine::applyMidi(uint32_t message) {
     if ((message & 0xFF000000u) == 0xFF000000u) {
         const int command = static_cast<int>((message >> 16) & 0xFFu);
         const int target = static_cast<int>((message >> 8) & 0xFFu);
-        const int value = static_cast<int>(message & 0xFFFFu);
+        const int value = static_cast<int>(message & 0xFFu);
+        const int presetIndex = static_cast<int>(message & 0xFFFFu);
         tsf* synth = activeSynth_.load(std::memory_order_acquire);
         if (synth && command == 1) {
             const int count = tsf_get_presetcount(synth);
-            if (value >= 0 && value < count) {
-                currentPresetIndex_.store(value, std::memory_order_relaxed);
+            if (presetIndex >= 0 && presetIndex < count) {
+                currentPresetIndex_.store(presetIndex, std::memory_order_relaxed);
                 tsf_note_off_all(synth);
-                tsf_channel_set_presetindex(synth, 0, value);
+                tsf_channel_set_presetindex(synth, 0, presetIndex);
                 for (int layer = 1; layer < 4; ++layer) {
                     const int program = layerPrograms_[layer].load();
                     if (!tsf_channel_set_presetnumber(synth, layer, program, 0))
-                        tsf_channel_set_presetindex(synth, layer, value);
+                        tsf_channel_set_presetindex(synth, layer, presetIndex);
                 }
             }
         } else if (synth && command == 2 && target >= 0 && target < 4) {
-            layerPrograms_[target].store(value, std::memory_order_relaxed);
             if (target == 0 && value == 255) {
+                layerPrograms_[target].store(-1, std::memory_order_relaxed);
                 tsf_channel_set_presetindex(synth, 0, currentPresetIndex_.load());
             } else {
+                layerPrograms_[target].store(value, std::memory_order_relaxed);
                 tsf_channel_set_presetnumber(synth, target, value, 0);
             }
         }
