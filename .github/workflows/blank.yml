@@ -3,6 +3,10 @@ name: Build SMK37 Companion APK
 on:
   push:
     branches: [ "main", "master", "smk37-commercial-redesign-20261219" ]
+    paths:
+      - ".github/workflows/blank.yml"
+      - ".smk37-update-v*/**"
+      - "app/**"
   pull_request:
     branches: [ "main", "master" ]
   workflow_dispatch:
