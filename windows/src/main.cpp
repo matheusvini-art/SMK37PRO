@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cwchar>
 #include <memory>
 #include <random>
 #include <set>
@@ -932,10 +933,13 @@ int rawMidiNoteForPad(int pad) {
     return 36 + offsets[std::clamp(pad, 0, 15)];
 }
 
+void flashRgbPad(HWND hwnd, int pad);
+
 void triggerPad(HWND hwnd, int pad) {
     gSelectedPad = pad;
     const int raw = rawMidiNoteForPad(pad);
     if (gAudio) gAudio->noteOn(raw, 115, 9);
+    flashRgbPad(hwnd, pad);
     SetTimer(hwnd, PadTimerBase + pad, 190, nullptr);
     InvalidateRect(hwnd, nullptr, FALSE);
 }
@@ -1179,6 +1183,10 @@ void showMidiOutputMenu(HWND window, int x, int y) {
         std::wstring error;
         if (!gMidiOut->connect(selected - 6500, error))
             MessageBoxW(window, error.c_str(), L"Saída MIDI RGB", MB_ICONWARNING | MB_OK);
+        else {
+            if (gRgbMode == RgbMode::Static) gMidiOut->queueAllColors(gPadColors);
+            else setRgbMode(window, gRgbMode);
+        }
     } else if (selected == 6590) {
         gMidiOut->refresh();
         gMidiOut->connectBestMatch();
@@ -1713,25 +1721,15 @@ void applyButton(HWND hwnd, int id, int x, int y) {
         }
     } else if (id >= BtnRgbPadBase && id < BtnRgbPadBase + 16) {
         gRgbSelectedPad = id - BtnRgbPadBase;
-        if (gRgbMode == RgbMode::TouchReactive && gMidiOut) {
-            const auto c = gPadColors[gRgbSelectedPad];
-            const int rgb[3] = {c.r, c.g, c.b};
-            int component = 0;
-            if (rgb[1] > rgb[component]) component = 1;
-            if (rgb[2] > rgb[component]) component = 2;
-            gRgbLastComponent = component;
-            gRgbLastOriginalValue = rgb[component];
-            gMidiOut->queuePadComponent(gRgbSelectedPad, component, rgb[component] < 128 ? 255 : 0);
-            gRgbLastLitPad = gRgbSelectedPad;
-            SetTimer(hwnd, PadTimerBase + gRgbSelectedPad, 190, nullptr);
-        }
+        flashRgbPad(hwnd, gRgbSelectedPad);
     } else if (id >= BtnRgbPaletteBase && id < BtnRgbPaletteBase + 8) {
         static constexpr RgbColor palette[8] = {
             {183,239,0}, {0,229,255}, {255,61,113}, {255,184,0},
             {157,78,221}, {0,245,155}, {255,107,53}, {255,255,255}
         };
         gPadColors[gRgbSelectedPad] = palette[id - BtnRgbPaletteBase];
-        if (gMidiOut) gMidiOut->queuePadColor(gRgbSelectedPad, gPadColors[gRgbSelectedPad]);
+        if (gMidiOut && gRgbMode == RgbMode::Static) gMidiOut->queuePadColor(gRgbSelectedPad, gPadColors[gRgbSelectedPad]);
+        saveRgbSettings();
     } else if (id == BtnRgbCustom) {
         CHOOSECOLORW cc{};
         COLORREF customColors[16]{};
@@ -1747,12 +1745,14 @@ void applyButton(HWND hwnd, int id, int x, int y) {
                 static_cast<uint8_t>(GetGValue(cc.rgbResult)),
                 static_cast<uint8_t>(GetBValue(cc.rgbResult))
             };
-            if (gMidiOut) gMidiOut->queuePadColor(gRgbSelectedPad, gPadColors[gRgbSelectedPad]);
+            if (gMidiOut && gRgbMode == RgbMode::Static) gMidiOut->queuePadColor(gRgbSelectedPad, gPadColors[gRgbSelectedPad]);
+            saveRgbSettings();
         }
     } else if (id == BtnRgbApplyAll) {
         const auto selectedColor = gPadColors[gRgbSelectedPad];
         gPadColors.fill(selectedColor);
-        if (gMidiOut) gMidiOut->queueAllColors(gPadColors);
+        if (gMidiOut && gRgbMode == RgbMode::Static) gMidiOut->queueAllColors(gPadColors);
+        saveRgbSettings();
     } else if (id == BtnRgbSend) {
         if (gMidiOut) gMidiOut->queueAllColors(gPadColors);
     } else if (id == BtnRgbConnect) {
@@ -1911,14 +1911,17 @@ LRESULT CALLBACK windowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPara
             InvalidateRect(hwnd, nullptr, FALSE);
         } else if (timer == RgbAnimationTimer) {
             advanceRgbAnimation(hwnd);
+        } else if (timer >= RgbTouchTimerBase && timer < RgbTouchTimerBase + 16) {
+            const int pad = static_cast<int>(timer - RgbTouchTimerBase);
+            KillTimer(hwnd, timer);
+            if (gMidiOut && gRgbMode == RgbMode::TouchReactive && gRgbTouchComponents[pad] >= 0) {
+                gMidiOut->queuePadComponent(pad, gRgbTouchComponents[pad], gRgbTouchOriginals[pad]);
+                gRgbTouchComponents[pad] = -1;
+            }
         } else if (timer >= PadTimerBase && timer < PadTimerBase + 16) {
             const int pad = static_cast<int>(timer - PadTimerBase);
             KillTimer(hwnd, timer);
             if (gAudio) gAudio->noteOff(rawMidiNoteForPad(pad), 9);
-            if (gMidiOut && gRgbLastLitPad == pad && gRgbLastComponent >= 0) {
-                gMidiOut->queuePadComponent(pad, gRgbLastComponent, gRgbLastOriginalValue);
-                gRgbLastLitPad = -1;
-            }
         }
         return 0;
     }
@@ -1951,6 +1954,7 @@ LRESULT CALLBACK windowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPara
     case WM_DESTROY:
         KillTimer(hwnd, StatusTimer);
         KillTimer(hwnd, RgbAnimationTimer);
+        for (int pad = 0; pad < 16; ++pad) KillTimer(hwnd, RgbTouchTimerBase + pad);
         if (gMidi) gMidi->disconnect();
         if (gMidiOut) gMidiOut->disconnect();
         gMidiOut.reset();
