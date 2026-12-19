@@ -1342,8 +1342,11 @@ RgbPadFrameList buildRgbPadFrames(RgbMode mode) {
     case RgbMode::Rainbow:
         frames = rgbSingles([&] { auto v = forward; auto r = forward; std::reverse(r.begin(), r.end()); v.insert(v.end(), r.begin(), r.end()); return v; }()); break;
     case RgbMode::ChaseForward:
-    case RgbMode::BlackoutChase:
         frames = rgbSingles(forward); break;
+    case RgbMode::BlackoutChase: {
+        auto order = forward; auto reverse = forward; std::reverse(reverse.begin(), reverse.end());
+        order.insert(order.end(), reverse.begin(), reverse.end()); frames = rgbSingles(order); break;
+    }
     case RgbMode::ChaseReverse:
         frames = rgbSingles(rgbRange(15, 0)); break;
     case RgbMode::DoubleChase:
@@ -1374,16 +1377,20 @@ RgbPadFrameList buildRgbPadFrames(RgbMode mode) {
         order.insert(order.end(), reverse.begin(), reverse.end()); frames = rgbSingles(order); break;
     }
     case RgbMode::Zigzag:
+        frames = rgbSingles(zigzag); break;
     case RgbMode::BlackoutSnake: {
         auto order = zigzag; auto reverse = zigzag; std::reverse(reverse.begin(), reverse.end());
         order.insert(order.end(), reverse.begin(), reverse.end()); frames = rgbSingles(order); break;
     }
     case RgbMode::Orbit:
         frames = rgbSingles(perimeter); break;
-    case RgbMode::OrbitReverse:
-    case RgbMode::BlackoutOrbit: {
+    case RgbMode::OrbitReverse: {
         auto order = perimeter; std::reverse(order.begin(), order.end());
         frames = rgbSingles(order); break;
+    }
+    case RgbMode::BlackoutOrbit: {
+        auto order = perimeter; auto reverse = perimeter; std::reverse(reverse.begin(), reverse.end());
+        order.insert(order.end(), reverse.begin(), reverse.end()); frames = rgbSingles(order); break;
     }
     case RgbMode::Comet: frames = rgbDoubleTail(forward, 3); break;
     case RgbMode::RowAlternate:
@@ -1583,8 +1590,11 @@ int rgbAccentComponent(int padIndex, RgbMode mode, int& original, int& highlight
     int component = mode == RgbMode::Rainbow ? padIndex % 3
         : (mode == RgbMode::BpmPulse ? (padIndex + 1) % 3 : 0);
     if (mode != RgbMode::Rainbow && mode != RgbMode::BpmPulse) {
-        if (channels[1] > channels[component]) component = 1;
-        if (channels[2] > channels[component]) component = 2;
+        int bestScore = -1;
+        for (int channel = 0; channel < 3; ++channel) {
+            const int score = channels[channel] < 128 ? 255 - channels[channel] : channels[channel];
+            if (score > bestScore) { bestScore = score; component = channel; }
+        }
     }
     original = channels[component];
     highlight = original < 128 ? 255 : 0;
