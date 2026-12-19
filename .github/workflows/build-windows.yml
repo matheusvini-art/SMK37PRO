@@ -9,10 +9,12 @@ on:
       - "windows-pc-release-20261219"
       - "windows-pc-audio-ui-20261219"
       - "windows-pc-flicker-layout-fix-20261218"
+      - "windows-pc-rgb-ui-startup-20261219"
   workflow_dispatch:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   build-windows:
@@ -20,6 +22,15 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Download original mobile welcome chime
+        uses: actions/download-artifact@v4
+        with:
+          name: SMK37-Companion-Source-Snapshot
+          repository: ${{ github.repository }}
+          run-id: 48476984532
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: mobile-source
 
       - name: Configure x64 build
         shell: pwsh
@@ -38,6 +49,8 @@ jobs:
           Copy-Item windows/THIRD-PARTY-NOTICES.txt dist/
           New-Item -ItemType Directory -Force -Path dist/assets | Out-Null
           Copy-Item windows/assets/smk37-studio.jpg dist/assets/smk37-studio.jpg
+          if (!(Test-Path mobile-source/app/src/main/res/raw/smk37_startup.wav)) { throw "Original Android welcome chime was not downloaded" }
+          Copy-Item mobile-source/app/src/main/res/raw/smk37_startup.wav dist/assets/smk37_startup.wav
           New-Item -ItemType Directory -Force -Path dist/assets/SoundFonts | Out-Null
           Invoke-WebRequest -Uri "https://raw.githubusercontent.com/mrbumpy409/GeneralUser-GS/684543d5e5efaef08d02be50dcda8d552478fa60/GeneralUser-GS.sf2" -OutFile dist/assets/SoundFonts/GeneralUser-GS.sf2
           $actualHash = (Get-FileHash dist/assets/SoundFonts/GeneralUser-GS.sf2 -Algorithm SHA256).Hash.ToLowerInvariant()
