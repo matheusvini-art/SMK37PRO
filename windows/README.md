@@ -53,3 +53,6 @@ Requer Visual Studio 2022 Build Tools e CMake 3.24+. O CMake baixa miniaudio.h e
 - miniaudio: domínio público / MIT-0.
 - TinySoundFont: MIT.
 - Os avisos e textos de licença acompanham o pacote em THIRD-PARTY-NOTICES.txt.
+
+
+Interface and functionality parity with the current Android Companion is being aligned in a dedicated Windows build.
