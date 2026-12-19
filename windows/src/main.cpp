@@ -395,11 +395,12 @@ void drawSlider(Graphics& g, int id, float x, float y, float width,
     RectF filled(x, y + 26.0f, std::max(3.0f, width * normalized), 6.0f);
     fillRound(g, filled, C_AMBER, C_AMBER, 3.0f, 0.0f);
     const float knobX = x + width * normalized;
-    SolidBrush glow(Color(70, 167, 139, 250));
+    SolidBrush glow(Color(52, 242, 185, 104));
     SolidBrush knob(C_WHITE);
     g.FillEllipse(&glow, knobX - 11.0f, y + 18.0f, 22.0f, 22.0f);
     g.FillEllipse(&knob, knobX - 5.0f, y + 24.0f, 10.0f, 10.0f);
-    gSliderHits.push_back({id, RectF(x - 2.0f, y + 14.0f, width + 4.0f, 28.0f), minValue, maxValue});
+    // Larger invisible hit area makes fine adjustment easier without changing the audio path.
+    gSliderHits.push_back({id, RectF(x - 8.0f, y + 6.0f, width + 16.0f, 44.0f), minValue, maxValue});
 }
 
 void drawLogo(Graphics& g) {
@@ -470,7 +471,7 @@ void drawHeader(Graphics& g, const Layout& l) {
         gMidi && gMidi->connected() ? L"MIDI · CONECTADO" : L"CONECTAR MIDI",
         false, gMidi && gMidi->connected(), 10.0f);
     drawButton(g, BtnAudio, l.audioButton, L"SAÍDA DE ÁUDIO", false, false, 10.0f);
-    drawButton(g, BtnPreset, l.presetButton, L"PRESET · " + gActivePresetName, false, false, 10.0f);
+    drawButton(g, BtnPreset, l.presetButton, L"SOM PRINCIPAL · " + gActivePresetName, false, false, 10.0f);
     drawButton(g, BtnFavorite, l.favoriteButton, gFavorite ? L"★" : L"☆",
         gFavorite, false, 18.0f);
     drawButton(g, BtnTestAudio, l.testButton, L"TESTAR ÁUDIO", false, true, 10.0f);
@@ -488,28 +489,32 @@ void drawSidebar(Graphics& g, const Layout& l) {
         drawButton(g, ids[i], RectF(l.tabs.X + 10.0f, y, l.tabs.Width - 20.0f, 44.0f),
                    labels[i], selected, false, 11.0f);
     }
-    const float statusY = l.tabs.Y + l.tabs.Height - 116.0f;
-    fillRound(g, RectF(l.tabs.X + 10.0f, statusY, l.tabs.Width - 20.0f, 100.0f),
+    // Keep connection details in the global status areas; use this space for a contextual hint.
+    const float hintY = l.tabs.Y + l.tabs.Height - 112.0f;
+    fillRound(g, RectF(l.tabs.X + 10.0f, hintY, l.tabs.Width - 20.0f, 96.0f),
               C_CARD, C_BORDER, 12.0f, 1.0f);
-    drawText(g, L"ESTADO DO SISTEMA", l.tabs.X + 22.0f, statusY + 13.0f, 9.0f, C_GRAY, true);
-    drawPill(g, RectF(l.tabs.X + 20.0f, statusY + 34.0f, l.tabs.Width - 40.0f, 22.0f),
-             gMidi && gMidi->connected() ? L"MIDI ONLINE" : L"MIDI OFFLINE",
-             gMidi && gMidi->connected() ? Color(255, 18, 55, 43) : Color(255, 59, 37, 35),
-             gMidi && gMidi->connected() ? C_GREEN : C_CORAL);
-    drawTextBox(g, gAudio ? gAudio->status() : L"Áudio indisponível",
-                RectF(l.tabs.X + 20.0f, statusY + 61.0f, l.tabs.Width - 40.0f, 24.0f),
-                9.0f, C_GRAY, false, Gdiplus::StringAlignmentCenter);
+    drawText(g, L"DICA DE USO", l.tabs.X + 22.0f, hintY + 13.0f, 10.0f, C_AMBER, true);
+    std::wstring hint = L"Selecione uma seção para começar.";
+    switch (gSection) {
+    case Section::Mixer: hint = L"Ajuste o volume e a oitava de cada camada."; break;
+    case Section::Timbres: hint = L"Escolha um timbre e experimente no teclado virtual."; break;
+    case Section::Effects: hint = L"Faça ajustes sutis e compare o resultado no áudio."; break;
+    case Section::Pads: hint = L"Toque em um pad para disparar o som correspondente."; break;
+    case Section::Rgb: hint = L"Selecione um LED e personalize a iluminação."; break;
+    }
+    drawTextBox(g, hint, RectF(l.tabs.X + 20.0f, hintY + 34.0f, l.tabs.Width - 40.0f, 48.0f),
+                11.0f, C_GRAY, false, Gdiplus::StringAlignmentNear);
 }
 
 void drawQuickAccess(Graphics& g, const Layout& l) {
     fillRound(g, l.quick, C_SURFACE, C_BORDER, 14.0f, 1.0f);
-    drawText(g, L"PRESETS RÁPIDOS", l.quick.X + 16.0f, l.quick.Y + 16.0f, 10.0f, C_GRAY, true);
+    drawText(g, L"CENAS DE PALCO", l.quick.X + 16.0f, l.quick.Y + 16.0f, 10.0f, C_GRAY, true);
     drawButton(g, BtnStageDefault, RectF(l.quick.X + 150.0f, l.quick.Y + 7.0f, 150.0f, 36.0f),
-        L"STAGE DEFAULT", gActivePresetName == L"Stage Default", false, 10.0f);
+        L"PADRÃO DE PALCO", gActivePresetName == L"Stage Default", false, 10.0f);
     drawButton(g, BtnLiveBeat, RectF(l.quick.X + 310.0f, l.quick.Y + 7.0f, 175.0f, 36.0f),
-        L"LIVE BEAT & SYNTH", gActivePresetName == L"Live Beat & Synth", false, 10.0f);
+        L"PIANO + SYNTH", gActivePresetName == L"Live Beat & Synth", false, 10.0f);
     if (l.quick.Width > 900.0f) {
-        drawText(g, L"Troca rápida de configuração", l.quick.X + l.quick.Width - 16.0f,
+        drawText(g, L"Alterna a configuração de performance", l.quick.X + l.quick.Width - 16.0f,
                  l.quick.Y + 18.0f, 10.0f, C_GRAY, false, Gdiplus::StringAlignmentFar);
     }
 }
@@ -521,8 +526,8 @@ void drawPadPage(Graphics& g, const Layout& l) {
     const float leftW = l.body.Width * 0.64f;
     RectF gridCard(l.body.X, bodyY, leftW - 9.0f, bodyH);
     RectF infoCard(l.body.X + leftW + 9.0f, bodyY, l.body.Width - leftW - 9.0f, bodyH);
-    drawCard(g, gridCard, L"DRUM PADS", L"16 pads · matriz 4 × 4 · toque para disparar");
-    drawCard(g, infoCard, L"CONFIGURAÇÃO DOS PADS", L"Kit, roteamento e diagnóstico da entrada física");
+    drawCard(g, gridCard, L"PADS DE BATERIA", L"16 pads · matriz 4 × 4 · toque para disparar");
+    drawCard(g, infoCard, L"ROTEAMENTO E ESTADO", L"Kit atual, mapeamento MIDI e entrada do controlador");
 
     const float gridX = gridCard.X + 22.0f;
     const float gridY = gridCard.Y + 86.0f;
@@ -580,10 +585,9 @@ void drawPadPage(Graphics& g, const Layout& l) {
     const auto count = gMidi ? gMidi->messagesReceived() : 0;
     drawText(g, L"Mensagens recebidas: " + std::to_wstring(count),
              rx + 14.0f, statusY + 58.0f, 10.0f, C_GRAY);
-    drawButton(g, BtnLoadSf2, RectF(rx, infoCard.Y + bodyH - 56.0f, rw * 0.48f, 38.0f),
-               L"CARREGAR SF2", false, false, 10.0f);
-    drawButton(g, BtnTestAudio, RectF(rx + rw * 0.52f, infoCard.Y + bodyH - 56.0f, rw * 0.48f, 38.0f),
-               L"TESTAR ÁUDIO", false, true, 10.0f);
+    drawTextBox(g, L"Use os controles do cabeçalho para testar a saída de áudio.",
+                RectF(rx, infoCard.Y + bodyH - 52.0f, rw, 34.0f),
+                10.0f, C_GRAY, false, Gdiplus::StringAlignmentNear);
 }
 
 void drawMixerPage(Graphics& g, const Layout& l) {
@@ -594,10 +598,10 @@ void drawMixerPage(Graphics& g, const Layout& l) {
     const float gap = 12.0f;
     const float cardW = (l.body.Width - gap * 3.0f) / 4.0f;
     const float cardH = l.body.Height - 112.0f;
-    const std::array<std::wstring, 4> names{L"PIANO PRINCIPAL", L"PAD / AMBIÊNCIA", L"PIANO ELÉTRICO", L"BAIXO / CAMADA"};
+    const std::array<std::wstring, 4> names{L"PIANO PRINCIPAL", L"PAD / AMBIÊNCIA", L"PIANO ELÉTRICO", L"BAIXO"};
     for (int i = 0; i < 4; ++i) {
         RectF card(l.body.X + i * (cardW + gap), top, cardW, cardH);
-        drawCard(g, card, L"LAYER 0" + std::to_wstring(i + 1), names[i]);
+        drawCard(g, card, L"CAMADA 0" + std::to_wstring(i + 1), names[i]);
         drawText(g, L"INSTRUMENTO", card.X + 18.0f, card.Y + 88.0f, 10.0f, C_GRAY, true);
         std::wstring program = i == 0 && gLayerPrograms[i] < 0 ? L"Preset principal do SF2" :
             L"GM " + std::to_wstring(std::max(0, gLayerPrograms[i]));
@@ -651,7 +655,7 @@ void drawTimbresPage(Graphics& g, const Layout& l) {
              C_CARD_ALT, C_CYAN);
     drawButton(g, BtnMasterOctPlus, RectF(soundCard.X + 168.0f, soundCard.Y + 337.0f, 42.0f, 32.0f), L"+");
 
-    const std::array<std::wstring, 4> names{L"MAIN PIANO", L"PAD / AMBIÊNCIA", L"EP / RHODES", L"BASS / LAYER"};
+    const std::array<std::wstring, 4> names{L"PIANO PRINCIPAL", L"PAD / AMBIÊNCIA", L"PIANO ELÉTRICO", L"BAIXO / CAMADA"};
     const float rowY = layerCard.Y + 88.0f;
     const float rowStep = std::min(76.0f, (cardH - 112.0f) / 4.0f);
     for (int i = 0; i < 4; ++i) {
