@@ -37,5 +37,5 @@ target_compile_definitions(SMK37Pro PRIVATE UNICODE _UNICODE NOMINMAX)
 target_link_libraries(SMK37Pro PRIVATE winmm ole32 uuid avrt user32 gdi32 gdiplus comctl32 comdlg32)
 
 if(MSVC)
-  target_compile_options(SMK37Pro PRIVATE /W4 /permissive- /EHsc)
+  target_compile_options(SMK37Pro PRIVATE /W4 /permissive- /EHsc /utf-8)
 endif()
