@@ -1204,7 +1204,7 @@ void loadRgbSettings() {
                                 0, RgbModeCount - 1);
     gRgbMode = static_cast<RgbMode>(mode);
     for (int pad = 0; pad < 16; ++pad) {
-        const std::wstring key = L"Pad" + (pad < 9 ? L"0" : L"") + std::to_wstring(pad + 1);
+        const std::wstring key = std::wstring(L"Pad") + (pad < 9 ? L"0" : L"") + std::to_wstring(pad + 1);
         wchar_t value[64]{};
         GetPrivateProfileStringW(L"RGB", key.c_str(), L"", value,
                                  static_cast<DWORD>(std::size(value)), ini.c_str());
