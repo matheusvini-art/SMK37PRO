@@ -23,14 +23,14 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Download original mobile welcome chime
+      - name: Download Android welcome-sound resource
         uses: actions/download-artifact@v4
         with:
-          name: SMK37-Companion-Source-Snapshot
+          name: SMK37-Companion-Debug-APK
           repository: ${{ github.repository }}
           run-id: 48476984532
           github-token: ${{ secrets.GITHUB_TOKEN }}
-          path: mobile-source
+          path: mobile-apk-artifact
 
       - name: Configure x64 build
         shell: pwsh
@@ -49,8 +49,10 @@ jobs:
           Copy-Item windows/THIRD-PARTY-NOTICES.txt dist/
           New-Item -ItemType Directory -Force -Path dist/assets | Out-Null
           Copy-Item windows/assets/smk37-studio.jpg dist/assets/smk37-studio.jpg
-          if (!(Test-Path mobile-source/app/src/main/res/raw/smk37_startup.wav)) { throw "Original Android welcome chime was not downloaded" }
-          Copy-Item mobile-source/app/src/main/res/raw/smk37_startup.wav dist/assets/smk37_startup.wav
+          if (!(Test-Path mobile-apk-artifact/app-debug.apk)) { throw "Android companion APK artifact was not downloaded" }
+          Expand-Archive -Path mobile-apk-artifact/app-debug.apk -DestinationPath mobile-apk -Force
+          if (!(Test-Path mobile-apk/res/raw/smk37_startup.wav)) { throw "Original Android welcome chime is missing from the APK" }
+          Copy-Item mobile-apk/res/raw/smk37_startup.wav dist/assets/smk37_startup.wav
           New-Item -ItemType Directory -Force -Path dist/assets/SoundFonts | Out-Null
           Invoke-WebRequest -Uri "https://raw.githubusercontent.com/mrbumpy409/GeneralUser-GS/684543d5e5efaef08d02be50dcda8d552478fa60/GeneralUser-GS.sf2" -OutFile dist/assets/SoundFonts/GeneralUser-GS.sf2
           $actualHash = (Get-FileHash dist/assets/SoundFonts/GeneralUser-GS.sf2 -Algorithm SHA256).Hash.ToLowerInvariant()
