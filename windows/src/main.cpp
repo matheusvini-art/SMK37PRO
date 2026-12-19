@@ -260,19 +260,21 @@ float gChorusRate = 0.65f;
 float gDrive = 0.0f;
 float gStereoWidth = 1.0f;
 
-const Color C_BG(255, 8, 11, 16);
-const Color C_HEADER(255, 14, 19, 27);
-const Color C_SURFACE(255, 17, 23, 32);
-const Color C_CARD(255, 25, 35, 46);
-const Color C_CARD_ALT(255, 30, 42, 54);
-const Color C_BORDER(255, 43, 57, 72);
-const Color C_WHITE(255, 244, 247, 250);
-const Color C_GRAY(255, 154, 168, 181);
-const Color C_PURPLE(255, 167, 139, 250);
-const Color C_PURPLE_DARK(255, 36, 27, 57);
-const Color C_CYAN(255, 103, 215, 255);
-const Color C_CORAL(255, 255, 113, 139);
-const Color C_GREEN(255, 82, 214, 160);
+// SMK37 Studio design tokens — warm studio amber, sea-glass teal and deep carbon.
+const Color C_BG(255, 11, 16, 22);
+const Color C_HEADER(255, 17, 25, 34);
+const Color C_SURFACE(255, 18, 26, 35);
+const Color C_CARD(255, 25, 37, 48);
+const Color C_CARD_ALT(255, 34, 49, 61);
+const Color C_BORDER(255, 43, 59, 71);
+const Color C_WHITE(255, 244, 246, 247);
+const Color C_GRAY(255, 166, 180, 190);
+const Color C_AMBER(255, 242, 185, 104);
+const Color C_AMBER_DARK(255, 57, 42, 24);
+const Color C_CYAN(255, 121, 185, 242);
+const Color C_CORAL(255, 255, 129, 120);
+const Color C_GREEN(255, 85, 214, 166);
+const Color C_TEAL(255, 89, 215, 194);
 
 std::wstring appDirectory() {
     wchar_t path[MAX_PATH]{};
@@ -353,11 +355,11 @@ void drawTextBox(Graphics& g, const std::wstring& text, const RectF& bounds,
 
 void drawButton(Graphics& g, int id, const RectF& r, const std::wstring& label,
                 bool selected = false, bool accent = false, float fontSize = 13.0f) {
-    const Color fill = selected ? C_PURPLE : (accent ? C_PURPLE_DARK : C_CARD_ALT);
-    const Color border = selected ? C_PURPLE : (accent ? C_PURPLE : C_BORDER);
+    const Color fill = selected ? C_AMBER : (accent ? C_AMBER_DARK : C_CARD_ALT);
+    const Color border = selected ? C_AMBER : (accent ? C_AMBER : C_BORDER);
     fillRound(g, r, fill, border, 10.0f, 1.0f);
     drawTextBox(g, label, RectF(r.X + 5.0f, r.Y + 2.0f, r.Width - 10.0f, r.Height - 4.0f),
-                fontSize, selected ? C_PURPLE_DARK : (accent ? C_PURPLE : C_WHITE), true);
+                fontSize, selected ? C_AMBER_DARK : (accent ? C_AMBER : C_WHITE), true);
     addButton(id, r);
 }
 
@@ -391,7 +393,7 @@ void drawSlider(Graphics& g, int id, float x, float y, float width,
     fillRound(g, track, C_BORDER, C_BORDER, 3.0f, 0.0f);
     const float normalized = std::clamp((value - minValue) / (maxValue - minValue), 0.0f, 1.0f);
     RectF filled(x, y + 26.0f, std::max(3.0f, width * normalized), 6.0f);
-    fillRound(g, filled, C_PURPLE, C_PURPLE, 3.0f, 0.0f);
+    fillRound(g, filled, C_AMBER, C_AMBER, 3.0f, 0.0f);
     const float knobX = x + width * normalized;
     SolidBrush glow(Color(70, 167, 139, 250));
     SolidBrush knob(C_WHITE);
@@ -402,7 +404,7 @@ void drawSlider(Graphics& g, int id, float x, float y, float width,
 
 void drawLogo(Graphics& g) {
     RectF mark(24.0f, 15.0f, 46.0f, 46.0f);
-    fillRound(g, mark, C_PURPLE, C_PURPLE, 11.0f, 0.0f);
+    fillRound(g, mark, C_AMBER, C_AMBER, 11.0f, 0.0f);
     Pen dark(Color(255, 22, 13, 43), 2.0f);
     g.DrawLine(&dark, 33.0f, 26.0f, 33.0f, 49.0f);
     g.DrawLine(&dark, 41.0f, 26.0f, 41.0f, 49.0f);
@@ -441,7 +443,7 @@ void drawHero(Graphics& g, const Layout& l) {
     }
 
     drawPill(g, RectF(l.hero.X + 22.0f, l.hero.Y + 15.0f, 142.0f, 22.0f),
-             L"PALCO · AO VIVO", C_PURPLE_DARK, C_PURPLE);
+             L"PALCO · AO VIVO", C_AMBER_DARK, C_AMBER);
     drawText(g, L"SMK37 COMPANION PRO", l.hero.X + 22.0f, l.hero.Y + 46.0f,
              24.0f, C_WHITE, true);
     drawText(g, L"Seu módulo de som, mixer e pads em um só lugar.",
@@ -459,46 +461,57 @@ void drawHero(Graphics& g, const Layout& l) {
 
 void drawHeader(Graphics& g, const Layout& l) {
     SolidBrush bg(C_HEADER);
-    g.FillRectangle(&bg, 0, 0, l.width, 80);
+    g.FillRectangle(&bg, 0, 0, l.width, 74);
     drawLogo(g);
-    drawText(g, L"SMK37", 82.0f, 17.0f, 20.0f, C_WHITE, true);
-    drawText(g, L"COMPANION PRO", 83.0f, 43.0f, 10.0f, C_GRAY, true);
+    drawText(g, L"SMK37 STUDIO", 82.0f, 17.0f, 18.0f, C_WHITE, true);
+    drawText(g, L"LIVE PERFORMANCE SYSTEM", 83.0f, 42.0f, 9.0f, C_GRAY, true);
 
     drawButton(g, BtnMidi, l.midiButton,
-        gMidi && gMidi->connected() ? L"USB MIDI · CONECTADO" : L"USB MIDI · CONECTAR",
+        gMidi && gMidi->connected() ? L"MIDI · CONECTADO" : L"CONECTAR MIDI",
         false, gMidi && gMidi->connected(), 10.0f);
-    drawButton(g, BtnAudio, l.audioButton, L"SAÍDA DE ÁUDIO USB", false, false, 10.0f);
-
-    std::wstring preset = L"PRESET · " + gActivePresetName;
-    drawButton(g, BtnPreset, l.presetButton, preset, false, false, 10.0f);
+    drawButton(g, BtnAudio, l.audioButton, L"SAÍDA DE ÁUDIO", false, false, 10.0f);
+    drawButton(g, BtnPreset, l.presetButton, L"PRESET · " + gActivePresetName, false, false, 10.0f);
     drawButton(g, BtnFavorite, l.favoriteButton, gFavorite ? L"★" : L"☆",
         gFavorite, false, 18.0f);
-    drawText(g, L"PALCO", l.width - 115.0f, 34.0f, 11.0f, C_PURPLE, true);
+    drawButton(g, BtnTestAudio, l.testButton, L"TESTAR ÁUDIO", false, true, 10.0f);
 }
 
-void drawQuickAccess(Graphics& g, const Layout& l) {
-    fillRound(g, l.quick, C_SURFACE, C_BORDER, 13.0f, 1.0f);
-    drawText(g, L"SETLISTS", l.quick.X + 18.0f, l.quick.Y + 15.0f, 11.0f, C_GRAY, true);
-    drawButton(g, BtnStageDefault, RectF(l.quick.X + 106.0f, l.quick.Y + 8.0f, 150.0f, 34.0f),
-        L"STAGE DEFAULT", gActivePresetName == L"Stage Default", false, 10.0f);
-    drawButton(g, BtnLiveBeat, RectF(l.quick.X + 266.0f, l.quick.Y + 8.0f, 175.0f, 34.0f),
-        L"LIVE BEAT & SYNTH", gActivePresetName == L"Live Beat & Synth", false, 10.0f);
-    drawText(g, L"Toque em um preset para carregar sua configuração.",
-             l.quick.X + l.quick.Width - 18.0f, l.quick.Y + 19.0f, 11.0f, C_GRAY,
-             false, Gdiplus::StringAlignmentFar);
-}
-
-void drawTabs(Graphics& g, const Layout& l) {
+void drawSidebar(Graphics& g, const Layout& l) {
+    fillRound(g, l.tabs, C_SURFACE, C_BORDER, 18.0f, 1.0f);
+    drawText(g, L"WORKSPACE", l.tabs.X + 16.0f, l.tabs.Y + 17.0f, 10.0f, C_GRAY, true);
     const std::array<std::wstring, 5> labels{L"MIXER", L"TIMBRES", L"EFEITOS", L"PADS", L"RGB"};
     const std::array<Section, 5> sections{Section::Mixer, Section::Timbres, Section::Effects, Section::Pads, Section::Rgb};
     const std::array<int, 5> ids{BtnTabMixer, BtnTabTimbres, BtnTabEffects, BtnTabPads, BtnTabRgb};
-    const float gap = 8.0f;
-    const float width = (l.tabs.Width - gap * 4.0f) / 5.0f;
     for (int i = 0; i < 5; ++i) {
-        const RectF r(l.tabs.X + i * (width + gap), l.tabs.Y, width, l.tabs.Height);
-        drawButton(g, ids[i], r, labels[i], gSection == sections[i], false, 12.0f);
+        const float y = l.tabs.Y + 42.0f + i * 54.0f;
+        const bool selected = gSection == sections[i];
+        drawButton(g, ids[i], RectF(l.tabs.X + 10.0f, y, l.tabs.Width - 20.0f, 44.0f),
+                   labels[i], selected, false, 11.0f);
     }
+    const float statusY = l.tabs.Y + l.tabs.Height - 116.0f;
+    fillRound(g, RectF(l.tabs.X + 10.0f, statusY, l.tabs.Width - 20.0f, 100.0f),
+              C_CARD, C_BORDER, 12.0f, 1.0f);
+    drawText(g, L"ESTADO DO SISTEMA", l.tabs.X + 22.0f, statusY + 13.0f, 9.0f, C_GRAY, true);
+    drawPill(g, RectF(l.tabs.X + 20.0f, statusY + 34.0f, l.tabs.Width - 40.0f, 22.0f),
+             gMidi && gMidi->connected() ? L"MIDI ONLINE" : L"MIDI OFFLINE",
+             gMidi && gMidi->connected() ? Color(255, 18, 55, 43) : Color(255, 59, 37, 35),
+             gMidi && gMidi->connected() ? C_GREEN : C_CORAL);
+    drawTextBox(g, gAudio ? gAudio->status() : L"Áudio indisponível",
+                RectF(l.tabs.X + 20.0f, statusY + 61.0f, l.tabs.Width - 40.0f, 24.0f),
+                9.0f, C_GRAY, false, Gdiplus::StringAlignmentCenter);
 }
+
+void drawQuickAccess(Graphics& g, const Layout& l) {
+    fillRound(g, l.quick, C_SURFACE, C_BORDER, 14.0f, 1.0f);
+    drawText(g, L"PRESETS RÁPIDOS", l.quick.X + 16.0f, l.quick.Y + 16.0f, 10.0f, C_GRAY, true);
+    drawButton(g, BtnStageDefault, RectF(l.quick.X + 150.0f, l.quick.Y + 7.0f, 150.0f, 36.0f),
+        L"STAGE DEFAULT", gActivePresetName == L"Stage Default", false, 10.0f);
+    drawButton(g, BtnLiveBeat, RectF(l.quick.X + 310.0f, l.quick.Y + 7.0f, 175.0f, 36.0f),
+        L"LIVE BEAT & SYNTH", gActivePresetName == L"Live Beat & Synth", false, 10.0f);
+    drawText(g, L"Troca rápida de configuração", l.quick.X + l.quick.Width - 16.0f,
+             l.quick.Y + 18.0f, 10.0f, C_GRAY, false, Gdiplus::StringAlignmentFar);
+}
+
 
 void drawPadPage(Graphics& g, const Layout& l) {
     const float bodyY = l.body.Y;
@@ -527,16 +540,16 @@ void drawPadPage(Graphics& g, const Layout& l) {
         const int col = i % 4;
         RectF pad(gridX + col * (padW + gapX), gridY + row * (padH + gapY), padW, padH);
         const bool selected = (i == gSelectedPad);
-        fillRound(g, pad, selected ? C_PURPLE_DARK : palette[i % palette.size()],
-                  selected ? C_PURPLE : C_BORDER, 12.0f, selected ? 2.0f : 1.0f);
+        fillRound(g, pad, selected ? C_AMBER_DARK : palette[i % palette.size()],
+                  selected ? C_AMBER : C_BORDER, 12.0f, selected ? 2.0f : 1.0f);
         drawText(g, std::to_wstring(i + 1).insert(0, i < 9 ? L"0" : L""),
                  pad.X + 12.0f, pad.Y + 10.0f, 11.0f,
-                 selected ? C_PURPLE : C_GRAY, true);
+                 selected ? C_AMBER : C_GRAY, true);
         drawText(g, L"PAD " + std::to_wstring(i + 1), pad.X + pad.Width / 2.0f,
                  pad.Y + pad.Height / 2.0f - 3.0f, 15.0f, C_WHITE, true,
                  Gdiplus::StringAlignmentCenter);
         drawText(g, L"GM · MIDI 10", pad.X + pad.Width / 2.0f,
-                 pad.Y + pad.Height - 23.0f, 10.0f, selected ? C_PURPLE : C_GRAY,
+                 pad.Y + pad.Height - 23.0f, 10.0f, selected ? C_AMBER : C_GRAY,
                  false, Gdiplus::StringAlignmentCenter);
         addButton(BtnPadBase + i, pad);
     }
@@ -548,7 +561,7 @@ void drawPadPage(Graphics& g, const Layout& l) {
     drawText(g, L"GENERAL MIDI · PAD KIT PADRÃO", rx + rw / 2.0f, infoCard.Y + 120.0f,
              11.0f, C_WHITE, true, Gdiplus::StringAlignmentCenter);
     drawText(g, L"ROTEAMENTO MIDI", rx, infoCard.Y + 177.0f, 11.0f, C_GRAY, true);
-    drawPill(g, RectF(rx, infoCard.Y + 199.0f, 108.0f, 27.0f), L"CANAL 10", C_PURPLE_DARK, C_PURPLE);
+    drawPill(g, RectF(rx, infoCard.Y + 199.0f, 108.0f, 27.0f), L"CANAL 10", C_AMBER_DARK, C_AMBER);
     drawPill(g, RectF(rx + 116.0f, infoCard.Y + 199.0f, 125.0f, 27.0f), L"NOTA BASE 36", C_CARD_ALT, C_CYAN);
 
     drawText(g, L"PAD SELECIONADO", rx, infoCard.Y + 257.0f, 11.0f, C_GRAY, true);
@@ -641,7 +654,7 @@ void drawTimbresPage(Graphics& g, const Layout& l) {
         const float y = rowY + i * 82.0f;
         drawText(g, names[i], layerCard.X + 20.0f, y, 11.0f, C_WHITE, true);
         drawText(g, percentText(gLayerVolumes[i]), layerCard.X + layerCard.Width - 20.0f,
-                 y, 11.0f, C_PURPLE, true, Gdiplus::StringAlignmentFar);
+                 y, 11.0f, C_AMBER, true, Gdiplus::StringAlignmentFar);
         drawSlider(g, SliderLayer0 + i, layerCard.X + 20.0f, y + 30.0f,
                    layerCard.Width - 40.0f, 0.0f, 1.0f, gLayerVolumes[i], L"");
     }
@@ -666,7 +679,7 @@ void drawTimbresPage(Graphics& g, const Layout& l) {
             const int note = 48 + octave * 12 + semitones[k];
             const bool pressed = gHeldVirtualNote == note;
             RectF key(center - keyW * 0.26f, y0, keyW * 0.52f, keyboard.Height * 0.57f);
-            fillRound(g, key, pressed ? C_PURPLE : Color(255, 10, 13, 19), C_BORDER, 3.0f, 0.7f);
+            fillRound(g, key, pressed ? C_AMBER : Color(255, 10, 13, 19), C_BORDER, 3.0f, 0.7f);
         }
     }
 }
@@ -695,7 +708,7 @@ void drawRgbPage(Graphics& g, const Layout& l) {
         const auto color = gPadColors[i];
         const bool selected = i == gRgbSelectedPad;
         const Color base(255, color.r, color.g, color.b);
-        fillRound(g, pad, Color(255, 20, 27, 38), selected ? C_PURPLE : C_BORDER,
+        fillRound(g, pad, Color(255, 20, 27, 38), selected ? C_AMBER : C_BORDER,
                   11.0f, selected ? 2.0f : 1.0f);
         SolidBrush glow(Color(70, color.r, color.g, color.b));
         SolidBrush led(base);
@@ -706,7 +719,7 @@ void drawRgbPage(Graphics& g, const Layout& l) {
                       pad.Y + 8.0f + ledSize * 0.275f, ledSize, ledSize);
         drawTextBox(g, L"PAD " + std::to_wstring(i + 1),
                     RectF(pad.X + 3.0f, pad.Y + padH - 26.0f, pad.Width - 6.0f, 20.0f),
-                    10.0f, selected ? C_PURPLE : C_WHITE, true);
+                    10.0f, selected ? C_AMBER : C_WHITE, true);
         addButton(BtnRgbPadBase + i, pad);
     }
 
@@ -804,18 +817,17 @@ Layout makeLayout(HWND window) {
     RECT client{};
     GetClientRect(window, &client);
     Layout l;
-    l.width = std::max(1200L, client.right - client.left);
-    l.height = std::max(760L, client.bottom - client.top);
-    l.header = RectF(0.0f, 0.0f, static_cast<float>(l.width), 80.0f);
-    l.hero = RectF(22.0f, 96.0f, static_cast<float>(l.width - 44), 116.0f);
-    l.quick = RectF(22.0f, 222.0f, static_cast<float>(l.width - 44), 54.0f);
-    l.tabs = RectF(22.0f, 286.0f, static_cast<float>(l.width - 44), 46.0f);
-    l.body = RectF(22.0f, 344.0f, static_cast<float>(l.width - 44), static_cast<float>(l.height - 366));
-    l.midiButton = RectF(280.0f, 20.0f, 198.0f, 40.0f);
-    l.audioButton = RectF(488.0f, 20.0f, 190.0f, 40.0f);
-    l.presetButton = RectF(static_cast<float>(l.width - 470), 20.0f, 235.0f, 40.0f);
-    l.favoriteButton = RectF(static_cast<float>(l.width - 222), 20.0f, 42.0f, 40.0f);
-    l.testButton = RectF(static_cast<float>(l.width - 190), 0.0f, 150.0f, 32.0f);
+    l.width = std::max(1100L, client.right - client.left);
+    l.height = std::max(720L, client.bottom - client.top);
+    l.header = RectF(0.0f, 0.0f, static_cast<float>(l.width), 74.0f);
+    l.tabs = RectF(14.0f, 88.0f, 204.0f, static_cast<float>(l.height - 112));
+    l.quick = RectF(236.0f, 86.0f, static_cast<float>(l.width - 252), 50.0f);
+    l.body = RectF(236.0f, 148.0f, static_cast<float>(l.width - 252), static_cast<float>(l.height - 178));
+    l.midiButton = RectF(270.0f, 17.0f, 148.0f, 40.0f);
+    l.audioButton = RectF(428.0f, 17.0f, 158.0f, 40.0f);
+    l.presetButton = RectF(static_cast<float>(l.width - 455), 17.0f, 222.0f, 40.0f);
+    l.favoriteButton = RectF(static_cast<float>(l.width - 220), 17.0f, 40.0f, 40.0f);
+    l.testButton = RectF(static_cast<float>(l.width - 168), 17.0f, 148.0f, 40.0f);
     return l;
 }
 
@@ -830,9 +842,8 @@ void drawApp(HWND hwnd, HDC hdc) {
     SolidBrush background(C_BG);
     g.FillRectangle(&background, 0, 0, gLayout.width, gLayout.height);
     drawHeader(g, gLayout);
-    drawHero(g, gLayout);
+    drawSidebar(g, gLayout);
     drawQuickAccess(g, gLayout);
-    drawTabs(g, gLayout);
 
     switch (gSection) {
     case Section::Mixer: drawMixerPage(g, gLayout); break;
@@ -842,13 +853,15 @@ void drawApp(HWND hwnd, HDC hdc) {
     case Section::Rgb: drawRgbPage(g, gLayout); break;
     }
 
+    SolidBrush statusBg(C_HEADER);
+    g.FillRectangle(&statusBg, 0, gLayout.height - 24, gLayout.width, 24);
     const std::wstring midiStats = gMidi
-        ? L"MIDI: " + std::to_wstring(gMidi->messagesReceived()) + L" mensagens"
-        : L"MIDI: aguardando";
-    drawText(g, midiStats, 28.0f, static_cast<float>(gLayout.height - 20), 10.0f, C_GRAY);
-    drawText(g, gAudio ? gAudio->diagnostics() : L"Áudio: indisponível",
-             static_cast<float>(gLayout.width - 28), static_cast<float>(gLayout.height - 20),
-             10.0f, C_GRAY, false, Gdiplus::StringAlignmentFar);
+        ? L"MIDI · " + std::to_wstring(gMidi->messagesReceived()) + L" mensagens"
+        : L"MIDI · aguardando";
+    drawText(g, midiStats, 20.0f, static_cast<float>(gLayout.height - 19), 9.0f, C_GRAY);
+    drawText(g, gAudio ? gAudio->diagnostics() : L"Áudio indisponível",
+             static_cast<float>(gLayout.width - 20), static_cast<float>(gLayout.height - 19),
+             9.0f, C_GRAY, false, Gdiplus::StringAlignmentFar);
 }
 
 void saveRgbSettings();
@@ -2093,7 +2106,7 @@ int APIENTRY wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand) {
     RegisterClassExW(&wc);
 
     HWND hwnd = CreateWindowExW(0, WindowClass, L"SMK37 Companion Pro",
-        WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, 1460, 1020,
+        WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, 1500, 980,
         nullptr, nullptr, instance, nullptr);
     if (!hwnd) {
         if (gGdiPlusToken) Gdiplus::GdiplusShutdown(gGdiPlusToken);
