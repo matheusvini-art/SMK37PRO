@@ -91,6 +91,7 @@ void CALLBACK MidiInput::midiCallback(
             self->messagesReceived_.fetch_add(1, std::memory_order_relaxed);
             self->lastMessage_.store(packed, std::memory_order_relaxed);
             self->audio_.sendMidi(packed);
+            if (self->messageHandler_) self->messageHandler_(packed);
         }
     } else if (message == MIM_ERROR || message == MIM_MOREDATA) {
         self->lastMessage_.store(static_cast<uint32_t>(param1), std::memory_order_relaxed);
