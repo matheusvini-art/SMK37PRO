@@ -1,4 +1,3 @@
-Foto de destaque da tela inicial:
-"Headphones rest on a music production keyboard" — Dima Zimakov
-Unsplash: https://unsplash.com/photos/headphones-rest-on-a-music-production-keyboard-wUcXPyX56Ug
-Usada de acordo com a Unsplash License. A imagem é usada apenas como arte de destaque; não representa o hardware SMK-37 Pro.
+Imagem de destaque original criada para o SMK37 Companion Pro.
+Arquivo: assets/smk37-studio.jpg
+Uso: elemento visual da interface do aplicativo.
