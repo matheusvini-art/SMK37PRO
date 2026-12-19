@@ -30,6 +30,7 @@ constexpr int ID_STATUS = 1008;
 constexpr int ID_AUDIO_STATUS = 1009;
 constexpr int ID_SF2_STATUS = 1010;
 constexpr int ID_MIDI_STATUS = 1011;
+constexpr int ID_DIAGNOSTICS = 1012;
 constexpr int ID_PAD_BASE = 1100;
 constexpr int ID_TEST_TONE = 1200;
 constexpr UINT_PTR ID_STATUS_TIMER = 7001;
@@ -315,7 +316,7 @@ void createControls(HWND window) {
         SS_LEFT, 503, 418, 730, 28, ID_SF2_STATUS);
 
     gDiagnostics = makeControl(window, L"STATIC", L"MIDI: 0 eventos / 0 notas  |  Áudio: aguardando...",
-        SS_LEFT, 44, 474, 1190, 28, ID_AUDIO_STATUS + 1);
+        SS_LEFT, 44, 474, 1190, 28, ID_DIAGNOSTICS);
 
     for (int i = 0; i < 16; ++i) {
         wchar_t label[24]{};
