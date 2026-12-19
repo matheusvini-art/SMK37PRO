@@ -873,7 +873,7 @@ void applySlider(int id, float value) {
         case SliderChorusRate: gChorusRate = value; break;
         case SliderDrive: gDrive = value; break;
         case SliderStereoWidth: gStereoWidth = value; break;
-        case SliderRgbBpm: gRgbBpm = std::clamp(static_cast<int>(std::round(value)), 40, 240); break;
+        case SliderRgbBpm: gRgbBpm = std::clamp(static_cast<int>(std::round(value)), 40, 240); saveRgbSettings(); break;
         default: break;
         }
         if (gAudio) {
@@ -1170,6 +1170,46 @@ void applyStagePreset(bool liveBeat) {
         gAudio->setReverbMix(gReverbMix);
     }
     for (int i = 0; i < 4; ++i) gAudio->setLayerVolume(i, gLayerVolumes[i]);
+}
+
+void setRgbMode(HWND hwnd, RgbMode mode);
+
+void saveRgbSettings() {
+    const std::wstring ini = appDirectory() + L"\\SMK37Pro.ini";
+    WritePrivateProfileStringW(L"RGB", L"BPM", std::to_wstring(gRgbBpm).c_str(), ini.c_str());
+    WritePrivateProfileStringW(L"RGB", L"Mode",
+        std::to_wstring(static_cast<int>(gRgbMode)).c_str(), ini.c_str());
+    for (int pad = 0; pad < 16; ++pad) {
+        const auto& color = gPadColors[pad];
+        const std::wstring key = L"Pad" + (pad < 9 ? L"0" : L"") + std::to_wstring(pad + 1);
+        const std::wstring value = std::to_wstring(color.r) + L"," +
+            std::to_wstring(color.g) + L"," + std::to_wstring(color.b);
+        WritePrivateProfileStringW(L"RGB", key.c_str(), value.c_str(), ini.c_str());
+    }
+}
+
+void loadRgbSettings() {
+    const std::wstring ini = appDirectory() + L"\\SMK37Pro.ini";
+    gRgbBpm = std::clamp(GetPrivateProfileIntW(L"RGB", L"BPM", 120, ini.c_str()), 40, 240);
+    const int mode = std::clamp(GetPrivateProfileIntW(L"RGB", L"Mode", 0, ini.c_str()),
+                                0, RgbModeCount - 1);
+    gRgbMode = static_cast<RgbMode>(mode);
+    for (int pad = 0; pad < 16; ++pad) {
+        const std::wstring key = L"Pad" + (pad < 9 ? L"0" : L"") + std::to_wstring(pad + 1);
+        wchar_t value[64]{};
+        GetPrivateProfileStringW(L"RGB", key.c_str(), L"", value,
+                                 static_cast<DWORD>(std::size(value)), ini.c_str());
+        unsigned int red = 0, green = 0, blue = 0;
+        if (swscanf_s(value, L"%u,%u,%u", &red, &green, &blue) == 3) {
+            gPadColors[pad] = {
+                static_cast<uint8_t>(std::min(red, 255u)),
+                static_cast<uint8_t>(std::min(green, 255u)),
+                static_cast<uint8_t>(std::min(blue, 255u))
+            };
+        }
+    }
+    gRgbTouchComponents.fill(-1);
+    gRgbDisplayedColors = gPadColors;
 }
 
 void showMidiOutputMenu(HWND window, int x, int y) {
@@ -1713,18 +1753,11 @@ void applyButton(HWND hwnd, int id, int x, int y) {
     else if (id == BtnTabEffects) gSection = Section::Effects;
     else if (id == BtnTabPads) gSection = Section::Pads;
     else if (id == BtnTabRgb) gSection = Section::Rgb;
-    else if (id >= BtnRgbModeBase && id < BtnRgbModeBase + 5) {
-        gRgbMode = static_cast<RgbMode>(id - BtnRgbModeBase);
-        gRgbFrame = 0;
-        gRgbLastLitPad = -1;
-        gRgbLastComponent = -1;
-        if (gRgbMode == RgbMode::Static || gRgbMode == RgbMode::TouchReactive) {
-            KillTimer(hwnd, RgbAnimationTimer);
-            if (gMidiOut && gRgbMode == RgbMode::Static) gMidiOut->queueAllColors(gPadColors);
-        } else {
-            if (gMidiOut) gMidiOut->queueAllColors(gPadColors);
-            SetTimer(hwnd, RgbAnimationTimer, 180, nullptr);
-        }
+    else if (id == BtnRgbModeSelect) {
+        showRgbModeMenu(hwnd, x, y);
+    } else if (id >= RgbModeCommandBase && id < RgbModeCommandBase + RgbModeCount) {
+        setRgbMode(hwnd, static_cast<RgbMode>(id - RgbModeCommandBase));
+        saveRgbSettings();
     } else if (id >= BtnRgbPadBase && id < BtnRgbPadBase + 16) {
         gRgbSelectedPad = id - BtnRgbPadBase;
         flashRgbPad(hwnd, gRgbSelectedPad);
