@@ -267,8 +267,8 @@ std::wstring drumPadLabel(int kitIndex, int padIndex) {
     static constexpr const wchar_t* worship[16] = {L"KICK WARM",L"KICK DEEP",L"SNARE WIDE",L"CLAP ARENA",L"FLOOR TOM",L"HIGH TOM",L"RIM CLICK",L"CRASH WASH",L"OPEN HAT",L"SHAKER",L"TAMBORIM",L"CHIME",L"IMPACT",L"REVERSE",L"WHOOSH",L"SNARE ROLL"};
     static constexpr const wchar_t* trap[16] = {L"808 SHORT",L"808 LONG",L"KICK PUNCH",L"SNARE TRAP",L"CLAP",L"RIMSHOT",L"CLOSED HAT",L"OPEN HAT",L"PERC CLICK",L"COWBELL",L"SHAKER",L"HAT ROLL",L"SUB DROP",L"CRASH",L"LASER FX",L"PERC FILL"};
     static constexpr const wchar_t* stage[16] = {L"KICK 1",L"KICK DEEP",L"SNARE DRY",L"SNARE ROOM",L"CLAP",L"RIMSHOT",L"CLOSED HAT",L"OPEN HAT",L"LOW TOM",L"HIGH TOM",L"CRASH",L"RIDE",L"SUB HIT",L"TOM FILL",L"REV CRASH",L"SNARE ROLL"};
-    static constexpr const wchar_t* booms[16] = {L"CINEMA BOOM",L"SUB BOOM",L"ARENA HIT",L"CLAP HALL",L"THUNDER",L"RISER",L"REVERSE",L"AIR SWELL",L"TAIKO",L"SHIMMER",L"EAGLE FX",L"WIDE CRASH",L"DEEP IMPACT",L"BUILD ROLL",L"WHOOSH",L"SNARE FILL"};
-    static constexpr const wchar_t* atmos[16] = {L"CINEMA BOOM",L"DEEP BOOM",L"ARENA HIT",L"SNARE HALL",L"CLAP HALL",L"THUNDER",L"RISER UP",L"REVERSE HIT",L"AIR SWELL",L"SHIMMER",L"EAGLE CALL",L"EAGLE ECHO",L"TAIKO HIT",L"SUB IMPACT",L"WIDE CRASH",L"BUILD ROLL"};
+    static constexpr const wchar_t* booms[16] = {L"CINEMA BOOM",L"SUB DROP",L"ARENA IMPACT",L"HALL CLAP",L"THUNDER",L"LONG RISER",L"REVERSE HIT",L"AIR SWELL",L"LOW IMPACT",L"SHIMMER",L"EAGLE CALL",L"WIDE CRASH",L"DEEP IMPACT",L"BUILD ROLL",L"WHOOSH",L"IMPACT TAIL"};
+    static constexpr const wchar_t* atmos[16] = {L"CINEMA BOOM",L"DEEP BOOM",L"ARENA IMPACT",L"WIDE IMPACT",L"HALL CLAP",L"THUNDER",L"RISER UP",L"REVERSE HIT",L"AIR SWELL",L"SHIMMER",L"EAGLE CALL",L"EAGLE ECHO",L"LOW IMPACT",L"SUB IMPACT",L"WIDE CRASH",L"BUILD ROLL"};
     static constexpr const wchar_t* urban[16] = {L"808 SUB",L"808 DEEP",L"KICK PUNCH",L"KICK TIGHT",L"SNARE BODY",L"SNAP",L"CLAP DRY",L"CLAP WIDE",L"CLOSED HAT",L"HAT CRUNCH",L"OPEN HAT",L"OPEN HAT 2",L"BLIP",L"SHAKER",L"CRASH",L"SUB FX"};
     static constexpr const wchar_t* house[16] = {L"KICK PUNCH",L"KICK DEEP",L"KICK SUB",L"KICK TIGHT",L"SNARE BODY",L"CLAP 1",L"CLAP 2",L"CLOSED HAT",L"OPEN HAT",L"CRASH",L"RIDE",L"SHAKER",L"BLIP",L"TICK",L"TOM LOW",L"TOM HIGH"};
     static constexpr const wchar_t* chromatic[16] = {L"C",L"C#",L"D",L"D#",L"E",L"F",L"F#",L"G",L"G#",L"A",L"A#",L"B",L"C +1",L"C# +1",L"D +1",L"D# +1"};
@@ -277,7 +277,7 @@ std::wstring drumPadLabel(int kitIndex, int padIndex) {
     switch (kitIndex) {
     case 1: label = worship[padIndex]; break; case 2: label = trap[padIndex]; break;
     case 3: label = stage[padIndex]; break; case 4: label = chromatic[padIndex]; break;
-    case 5: case 21: label = booms[padIndex]; break; case 6: label = atmos[padIndex]; break;
+    case 5: label = booms[padIndex]; break; case 6: label = atmos[padIndex]; break;
     case 18: case 7: case 8: case 9: case 10: case 11: case 12: case 13: case 14: case 15: case 16: case 17: label = gm[padIndex]; break;
     case 19: label = urban[padIndex]; break; case 20: label = house[padIndex]; break;
     default: label = gm[padIndex]; break;
@@ -932,9 +932,9 @@ Layout makeLayout(HWND window) {
     l.width = std::max(1L, client.right - client.left);
     l.height = std::max(1L, client.bottom - client.top);
     l.header = RectF(0.0f, 0.0f, static_cast<float>(l.width), 72.0f);
-    l.tabs = RectF(12.0f, 84.0f, 190.0f, static_cast<float>(std::max(420L, l.height - 108)));
-    l.quick = RectF(220.0f, 84.0f, static_cast<float>(std::max(600L, l.width - 238)), 52.0f);
-    l.body = RectF(220.0f, 148.0f, static_cast<float>(std::max(600L, l.width - 238)), static_cast<float>(std::max(420L, l.height - 176)));
+    l.tabs = RectF(12.0f, 84.0f, 190.0f, static_cast<float>(std::max(420, l.height - 108)));
+    l.quick = RectF(220.0f, 84.0f, static_cast<float>(std::max(600, l.width - 238)), 52.0f);
+    l.body = RectF(220.0f, 148.0f, static_cast<float>(std::max(600, l.width - 238)), static_cast<float>(std::max(420, l.height - 176)));
     l.midiButton = RectF(258.0f, 16.0f, 132.0f, 40.0f);
     l.audioButton = RectF(398.0f, 16.0f, 146.0f, 40.0f);
     l.presetButton = RectF(static_cast<float>(l.width - 454), 16.0f, 216.0f, 40.0f);
