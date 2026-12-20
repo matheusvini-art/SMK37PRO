@@ -42,6 +42,137 @@ int drumProgramForNativeKit(int kitId) {
     }
 }
 
+
+struct AtmosPadParams { double duration, startHz, endHz, decay, bodyHz, snap; int kind; };
+
+std::vector<float> synthesizeAtmosPadStereo(int kitId, int padIndex, int sampleRate) {
+    static constexpr AtmosPadParams worship[16] = {
+        {5.0,92,28,1.55,0,.50,18}, {5.6,72,22,2.05,0,.38,18},
+        {4.7,128,31,1.35,0,.72,25}, {4.2,0,0,0,178,.82,19},
+        {3.8,0,0,0,0,1.2,20}, {6.2,0,0,0,54,0,21},
+        {5.0,0,0,0,440,0,22}, {4.6,180,38,1.25,0,0,23},
+        {5.8,0,0,0,261.63,0,24}, {6.4,0,0,0,880,0,26},
+        {3.9,0,0,0,710,0,27}, {5.8,0,0,0,710,0,27},
+        {4.0,164,43,1.20,0,.65,25}, {5.5,78,24,1.85,0,.42,18},
+        {6.3,0,0,0,6200,0,28}, {4.8,0,0,0,145,0,29}
+    };
+    static constexpr AtmosPadParams booms[16] = {
+        {5.4,78,24,1.90,0,.50,18}, {4.8,62,20,2.10,0,.38,18},
+        {3.8,0,0,0,185,0,19}, {4.2,0,0,0,0,0,20},
+        {5.0,0,0,0,48,0,21}, {4.8,0,0,0,392,0,22},
+        {4.4,170,34,1.10,0,0,23}, {5.2,0,0,0,330,0,24},
+        {3.5,150,38,1.00,0,0,25}, {5.7,0,0,0,1046,0,26},
+        {4.1,0,0,0,710,0,27}, {5.0,0,0,0,5200,0,28},
+        {4.4,68,22,1.70,0,0,18}, {4.6,0,0,0,145,0,29},
+        {3.2,0,0,0,220,0,11}, {2.8,0,0,0,220,0,19}
+    };
+    if ((kitId != 3 && kitId != 6) || padIndex < 0 || padIndex >= 16 || sampleRate <= 0) return {};
+    const AtmosPadParams p = kitId == 3 ? worship[padIndex] : booms[padIndex];
+    const size_t frames = std::max<size_t>(2, static_cast<size_t>(p.duration * sampleRate));
+    std::vector<float> mono(frames, 0.0f);
+    uint32_t rng = 0x37A5B19Du ^ (static_cast<uint32_t>(kitId) * 7919u) ^
+        (static_cast<uint32_t>(padIndex) * 104729u);
+    float previousNoise = 0.0f, lowNoise = 0.0f;
+    constexpr double pi = 3.14159265358979323846;
+    for (size_t i = 0; i < frames; ++i) {
+        const double t = static_cast<double>(i) / sampleRate, progress = t / p.duration;
+        rng = rng * 1664525u + 1013904223u;
+        const float white = (static_cast<float>((rng >> 8) & 0x00ffffffu) / 8388607.5f) - 1.0f;
+        const float highNoise = white - previousNoise * .84f;
+        previousNoise = white; lowNoise += .25f * (highNoise - lowNoise);
+        double value = 0.0;
+        switch (p.kind) {
+        case 11: {
+            const double rise=std::pow(std::clamp(progress,0.0,1.0),1.45);
+            value=highNoise*rise*(.55+.45*std::sin(2*pi*(80+120*t)*t))*.72; break;
+        }
+        case 18: {
+            const double phase=2*pi*(p.endHz*t+(p.startHz-p.endHz)*.19*(1.0-std::exp(-t/.19)));
+            const double env=std::exp(-t/p.decay);
+            value=(std::sin(phase)+.28*std::sin(phase*1.51)+.10*std::sin(phase*2.04))*env;
+            value+=white*std::exp(-t/.014)*p.snap; break;
+        }
+        case 19: {
+            const double tail=std::exp(-t/1.18);
+            value=highNoise*std::exp(-t/.014)*.94+lowNoise*tail*.52;
+            value+=std::sin(2*pi*p.bodyHz*t)*std::exp(-t/.48)*.28;
+            value+=std::sin(2*pi*(p.bodyHz*1.73)*t+.3)*std::exp(-t/.31)*.12; break;
+        }
+        case 20: {
+            const double starts[6]={0,.035,.082,.155,.255,.42}, decays[6]={.020,.042,.075,.16,.28,.62};
+            const double gains[6]={1.0,.72,.52,.38,.24,.12}; double env=0;
+            for(int layer=0;layer<6;++layer) if(t>=starts[layer]) env+=gains[layer]*std::exp(-(t-starts[layer])/decays[layer]);
+            value=highNoise*env*.68+lowNoise*std::exp(-t/.9)*.15; break;
+        }
+        case 21: {
+            const double rumble=std::sin(2*pi*(34.0+11.0*std::sin(2*pi*.19*t))*t);
+            value=lowNoise*std::exp(-t/2.75)*.72+rumble*std::exp(-t/2.15)*.28;
+            value+=std::sin(2*pi*48.0*t+.7*std::sin(2*pi*.31*t))*std::exp(-t/3.4)*.18; break;
+        }
+        case 22: {
+            const double rise=std::pow(std::clamp(progress,0.0,1.0),1.7), sweepHz=110.0+1250.0*progress*progress;
+            value=highNoise*rise*.47+std::sin(2*pi*sweepHz*t)*rise*.20;
+            value+=std::sin(2*pi*(p.bodyHz*.5)*t)*rise*.10; break;
+        }
+        case 23: {
+            const double rise=std::pow(std::clamp(progress,0.0,1.0),2.5);
+            const double phase=2*pi*(p.endHz*t+(p.startHz-p.endHz)*.11*(1.0-std::exp(-t/.11)));
+            value=(highNoise*.52+std::sin(phase)*.42)*rise+std::sin(2*pi*p.bodyHz*t)*rise*.12; break;
+        }
+        case 24: {
+            const double swell=std::pow(std::clamp(progress,0.0,1.0),1.35)*(1.0-.18*progress);
+            const double chord=std::sin(2*pi*261.63*t)+.78*std::sin(2*pi*329.63*t+.2)+
+                .62*std::sin(2*pi*392.0*t+.5)+.34*std::sin(2*pi*523.25*t+.8);
+            value=chord*.16*swell+lowNoise*.20*swell; break;
+        }
+        case 25: {
+            const double phase=2*pi*(p.endHz*t+(p.startHz-p.endHz)*.14*(1.0-std::exp(-t/.14)));
+            value=std::sin(phase)*std::exp(-t/p.decay)*.72;
+            value+=std::sin(2*pi*(p.bodyHz>200.0?118.0:76.0)*t)*std::exp(-t/.72)*.24;
+            value+=white*std::exp(-t/.008)*p.snap; break;
+        }
+        case 26: {
+            const double partials=.38*std::sin(2*pi*p.bodyHz*t)+.24*std::sin(2*pi*p.bodyHz*2.71*t+.3)+
+                .15*std::sin(2*pi*p.bodyHz*4.13*t+.7)+.09*std::sin(2*pi*p.bodyHz*5.82*t+1.1)+
+                .05*std::sin(2*pi*p.bodyHz*8.17*t+.4);
+            value=partials*std::exp(-t/2.45)+white*std::exp(-t/.003)*.045; break;
+        }
+        case 27: {
+            const double sweep=920.0-370.0*std::sin(2*pi*.43*t)-190.0*progress;
+            const double vibrato=1.0+.035*std::sin(2*pi*7.2*t);
+            const double envelope=std::pow(std::max(0.0,std::sin(pi*progress)),.72);
+            value=(std::sin(2*pi*sweep*vibrato*t)+.30*std::sin(2*pi*sweep*2.03*t+.4)+
+                .12*std::sin(2*pi*sweep*3.07*t+.8))*envelope*.48+highNoise*envelope*.08; break;
+        }
+        case 28: { // Full cymbal crash with a long tail, made for song openings.
+            const double env=std::exp(-t/2.05);
+            const double metallic=std::sin(2*pi*5100*t)+.72*std::sin(2*pi*7300*t+.2)+
+                .51*std::sin(2*pi*9100*t+.7)+.28*std::sin(2*pi*11700*t);
+            value=(highNoise*.72+metallic*.24)*env+white*std::exp(-t/.002)*.16; break;
+        }
+        case 29: {
+            const double rate=3.0+13.0*progress, pulse=std::pow(std::max(0.0,std::sin(2*pi*rate*t)),5.0);
+            value=(highNoise*.65+std::sin(2*pi*(150.0-72.0*progress)*t)*.34)*pulse*(.15+.85*progress); break;
+        }
+        default: break;
+        }
+        mono[i]=static_cast<float>(value);
+    }
+    if (kitId == 3) {
+        const double delays[]={.037,.061,.089,.131,.173,.241,.317,.421,.557,.739};
+        const float gains[]={.25f,.22f,.19f,.16f,.135f,.115f,.095f,.078f,.060f,.045f};
+        for(int tap=0;tap<10;++tap) {
+            const size_t offset=std::max<size_t>(1,static_cast<size_t>(sampleRate*delays[tap]));
+            for(size_t i=offset;i<frames;++i) mono[i]+=mono[i-offset]*gains[tap];
+        }
+    }
+    float peak=0.0f; for(float v:mono) peak=std::max(peak,std::abs(v));
+    if(peak>.0001f) { const float gain=.86f/peak; for(float& v:mono) v*=gain; }
+    std::vector<float> stereo(frames*2u);
+    for(size_t i=0;i<frames;++i) { stereo[i*2u]=mono[i]*.985f; stereo[i*2u+1u]=mono[i]*.965f; }
+    return stereo;
+}
+
 bool decodePcm16Wav(const std::wstring& path, int targetRate, std::vector<float>& stereo, std::wstring& error) {
     std::ifstream file(path, std::ios::binary);
     if (!file) { error = L"Arquivo WAV não encontrado: " + path; return false; }
@@ -415,7 +546,7 @@ void AudioEngine::applyMidi(uint32_t message) {
             }
             const int drumNote = padIndex >= 0 ? 36 + padIndex : data1;
             const int sampleBank = activeDrumSampleBank_.load(std::memory_order_relaxed);
-            if (padIndex >= 0 && sampleBank >= 0 && sampleBank < 4 &&
+            if (padIndex >= 0 && sampleBank >= 0 && sampleBank < static_cast<int>(padSampleBanks_.size()) &&
                 padSampleBanks_[static_cast<size_t>(sampleBank)][static_cast<size_t>(padIndex)].size() >= 4) {
                 startPadSampleVoice(sampleBank, padIndex, data2);
                 return;
@@ -490,7 +621,7 @@ void AudioEngine::applyMidi(uint32_t message) {
             }
             const int drumNote = padIndex >= 0 ? 36 + padIndex : data1;
             const int sampleBank = activeDrumSampleBank_.load(std::memory_order_relaxed);
-            if (padIndex >= 0 && sampleBank >= 0 && sampleBank < 4 &&
+            if (padIndex >= 0 && sampleBank >= 0 && sampleBank < static_cast<int>(padSampleBanks_.size()) &&
                 padSampleBanks_[static_cast<size_t>(sampleBank)][static_cast<size_t>(padIndex)].size() >= 4) return;
             if (synth) tsf_channel_note_off(synth, padMidiChannel_, drumNote);
             else {
@@ -621,20 +752,34 @@ bool AudioEngine::loadDrumSamplePack(int sampleBank, const std::wstring& directo
     return true;
 }
 
+bool AudioEngine::loadFactoryPadKit(int sampleBank, int nativeKitId, std::wstring& error) {
+    if (!((sampleBank == 3 && nativeKitId == 3) || (sampleBank == 4 && nativeKitId == 6))) {
+        error = L"Banco de efeitos Worship inválido."; return false;
+    }
+    std::array<std::vector<float>, 16> decoded{};
+    for (int pad = 0; pad < 16; ++pad) {
+        decoded[pad] = synthesizeAtmosPadStereo(nativeKitId, pad, sampleRate_);
+        if (decoded[pad].size() < 4) { error = L"Falha ao gerar efeito do pad " + std::to_wstring(pad+1); return false; }
+    }
+    padSampleBanks_[static_cast<size_t>(sampleBank)] = std::move(decoded);
+    error.clear(); return true;
+}
+
 bool AudioEngine::loadWorshipAtmosSamples(const std::wstring& eaglePath, const std::wstring& echoPath, std::wstring& error) {
     std::vector<float> eagle, echo;
     if (!decodePcm16Wav(eaglePath, sampleRate_, eagle, error)) return false;
     if (!decodePcm16Wav(echoPath, sampleRate_, echo, error)) return false;
-    padSampleBanks_[3][10] = std::move(eagle);
-    padSampleBanks_[3][11] = std::move(echo);
-    error.clear();
-    return true;
+    padSampleBanks_[3][10] = eagle;
+    padSampleBanks_[3][11] = echo;
+    // The live eagle call is also available on Booms & Transitions pad 11.
+    padSampleBanks_[4][10] = std::move(eagle);
+    error.clear(); return true;
 }
 
 void AudioEngine::setDrumKit(int catalogIndex, int nativeKitId, int sampleBank) {
     activeDrumKit_.store(std::clamp(catalogIndex, 0, 22), std::memory_order_relaxed);
     activeDrumNativeKit_.store(std::clamp(nativeKitId, 0, 17), std::memory_order_relaxed);
-    activeDrumSampleBank_.store(sampleBank >= 0 && sampleBank <= 3 ? sampleBank : -1, std::memory_order_relaxed);
+    activeDrumSampleBank_.store(sampleBank >= 0 && sampleBank <= 4 ? sampleBank : -1, std::memory_order_relaxed);
     const uint32_t message = 0xFF040000u | (static_cast<uint32_t>(nativeKitId & 0xFF) << 8);
     sendMidi(message);
 }
