@@ -20,6 +20,82 @@ std::wstring lowerCopy(std::wstring value) {
         [](wchar_t c) { return static_cast<wchar_t>(towlower(c)); });
     return value;
 }
+
+int drumProgramForNativeKit(int kitId) {
+    switch (kitId) {
+    case 2: return 25;  // 808 / 909-style fallback
+    case 3: return 56;  // SFX / cinematic fallback
+    case 4: return 16;  // Power / rock fallback
+    case 6: return 56;  // Booms and transitions fallback
+    case 7: return 32;  // Jazz
+    case 8: return 40;  // Brush
+    case 9: return 8;   // Room
+    case 10: return 16; // Power rock
+    case 11: return 24; // Electronic
+    case 12: return 25; // 808 / 909
+    case 13: return 26; // Dance
+    case 14: return 48; // Orchestral
+    case 15: return 56; // SFX
+    case 16: return 0;  // Latin percussion notes
+    case 17: return 1;  // Standard variation
+    default: return 0;
+    }
+}
+
+bool decodePcm16Wav(const std::wstring& path, int targetRate, std::vector<float>& stereo, std::wstring& error) {
+    std::ifstream file(path, std::ios::binary);
+    if (!file) { error = L"Arquivo WAV não encontrado: " + path; return false; }
+    std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+    if (bytes.size() < 44 || std::string(reinterpret_cast<const char*>(bytes.data()), 4) != "RIFF" ||
+        std::string(reinterpret_cast<const char*>(bytes.data() + 8), 4) != "WAVE") {
+        error = L"Arquivo WAV inválido: " + path; return false;
+    }
+    const auto read16 = [&bytes](size_t p) -> uint16_t {
+        return static_cast<uint16_t>(bytes[p] | (static_cast<uint16_t>(bytes[p + 1]) << 8));
+    };
+    const auto read32 = [&bytes](size_t p) -> uint32_t {
+        return static_cast<uint32_t>(bytes[p]) | (static_cast<uint32_t>(bytes[p + 1]) << 8) |
+            (static_cast<uint32_t>(bytes[p + 2]) << 16) | (static_cast<uint32_t>(bytes[p + 3]) << 24);
+    };
+    uint16_t format = 0, channels = 0, bits = 0;
+    uint32_t sourceRate = 0, dataOffset = 0, dataSize = 0;
+    for (size_t offset = 12; offset + 8 <= bytes.size();) {
+        const uint32_t chunkSize = read32(offset + 4);
+        const size_t start = offset + 8;
+        if (start + chunkSize > bytes.size()) break;
+        const std::string id(reinterpret_cast<const char*>(bytes.data() + offset), 4);
+        if (id == "fmt " && chunkSize >= 16) {
+            format = read16(start); channels = read16(start + 2); sourceRate = read32(start + 4); bits = read16(start + 14);
+        } else if (id == "data") { dataOffset = static_cast<uint32_t>(start); dataSize = chunkSize; }
+        offset = start + chunkSize + (chunkSize & 1u);
+    }
+    if (format != 1 || (channels != 1 && channels != 2) || bits != 16 || sourceRate == 0 ||
+        dataOffset == 0 || dataSize < static_cast<uint32_t>(channels * 2)) {
+        error = L"Formato WAV incompatível: esperado PCM 16-bit mono/estéreo."; return false;
+    }
+    const size_t sourceFrames = dataSize / (static_cast<size_t>(channels) * 2u);
+    if (sourceFrames < 2) { error = L"WAV sem amostras suficientes."; return false; }
+    const size_t outputFrames = std::max<size_t>(2, static_cast<size_t>(std::llround(
+        static_cast<double>(sourceFrames) * targetRate / sourceRate)));
+    stereo.assign(outputFrames * 2u, 0.0f);
+    const auto readSample = [&](size_t frame, int channel) {
+        frame = std::min(frame, sourceFrames - 1);
+        const int sourceChannel = channels == 1 ? 0 : channel;
+        const size_t pos = dataOffset + (frame * channels + static_cast<size_t>(sourceChannel)) * 2u;
+        return static_cast<float>(static_cast<int16_t>(read16(pos))) / 32768.0f;
+    };
+    for (size_t frame = 0; frame < outputFrames; ++frame) {
+        const double pos = static_cast<double>(frame) * sourceRate / targetRate;
+        const size_t a = std::min(static_cast<size_t>(pos), sourceFrames - 1);
+        const size_t b = std::min(a + 1, sourceFrames - 1);
+        const float f = static_cast<float>(pos - static_cast<double>(a));
+        for (int channel = 0; channel < 2; ++channel)
+            stereo[frame * 2u + static_cast<size_t>(channel)] =
+                (readSample(a, channel) + (readSample(b, channel) - readSample(a, channel)) * f) * 0.82f;
+    }
+    error.clear();
+    return true;
+}
 }
 
 AudioEngine::AudioEngine() {
@@ -312,6 +388,9 @@ void AudioEngine::applyMidi(uint32_t message) {
                 layerPrograms_[target].store(value, std::memory_order_relaxed);
                 tsf_channel_set_presetnumber(synth, target, value, 0);
             }
+        } else if (command == 4) {
+            if (synth) tsf_channel_set_presetnumber(synth, padMidiChannel_,
+                drumProgramForNativeKit(target), 1);
         }
         return;
     }
@@ -335,8 +414,15 @@ void AudioEngine::applyMidi(uint32_t message) {
                 if (padOffsets[i] == offset) { padIndex = i; break; }
             }
             const int drumNote = padIndex >= 0 ? 36 + padIndex : data1;
+            const int sampleBank = activeDrumSampleBank_.load(std::memory_order_relaxed);
+            if (padIndex >= 0 && sampleBank >= 0 && sampleBank < 4 &&
+                padSampleBanks_[static_cast<size_t>(sampleBank)][static_cast<size_t>(padIndex)].size() >= 4) {
+                startPadSampleVoice(sampleBank, padIndex, data2);
+                return;
+            }
             if (synth) {
-                tsf_channel_set_presetnumber(synth, padMidiChannel_, 0, 1);
+                tsf_channel_set_presetnumber(synth, padMidiChannel_,
+                    drumProgramForNativeKit(activeDrumNativeKit_.load(std::memory_order_relaxed)), 1);
                 tsf_channel_note_on(synth, padMidiChannel_, drumNote,
                     static_cast<float>(data2) / 127.0f);
             } else {
@@ -403,6 +489,9 @@ void AudioEngine::applyMidi(uint32_t message) {
                 if (padOffsets[i] == offset) { padIndex = i; break; }
             }
             const int drumNote = padIndex >= 0 ? 36 + padIndex : data1;
+            const int sampleBank = activeDrumSampleBank_.load(std::memory_order_relaxed);
+            if (padIndex >= 0 && sampleBank >= 0 && sampleBank < 4 &&
+                padSampleBanks_[static_cast<size_t>(sampleBank)][static_cast<size_t>(padIndex)].size() >= 4) return;
             if (synth) tsf_channel_note_off(synth, padMidiChannel_, drumNote);
             else {
                 for (auto& voice : voices_) {
@@ -517,6 +606,37 @@ void AudioEngine::setMasterVolume(float volume) {
 void AudioEngine::setLayerVolume(int layer, float volume) {
     if (layer < 0 || layer >= 4) return;
     layerVolumes_[layer].store(std::clamp(volume, 0.0f, 1.0f), std::memory_order_relaxed);
+}
+
+bool AudioEngine::loadDrumSamplePack(int sampleBank, const std::wstring& directory, std::wstring& error) {
+    if (sampleBank < 0 || sampleBank >= 3) { error = L"Banco de samples inválido."; return false; }
+    std::array<std::vector<float>, 16> decoded{};
+    for (int pad = 0; pad < 16; ++pad) {
+        const std::wstring number = (pad + 1 < 10 ? L"0" : L"") + std::to_wstring(pad + 1);
+        const std::wstring path = directory + L"\\pad" + number + L".wav";
+        if (!decodePcm16Wav(path, sampleRate_, decoded[pad], error)) return false;
+    }
+    padSampleBanks_[sampleBank] = std::move(decoded);
+    error.clear();
+    return true;
+}
+
+bool AudioEngine::loadWorshipAtmosSamples(const std::wstring& eaglePath, const std::wstring& echoPath, std::wstring& error) {
+    std::vector<float> eagle, echo;
+    if (!decodePcm16Wav(eaglePath, sampleRate_, eagle, error)) return false;
+    if (!decodePcm16Wav(echoPath, sampleRate_, echo, error)) return false;
+    padSampleBanks_[3][10] = std::move(eagle);
+    padSampleBanks_[3][11] = std::move(echo);
+    error.clear();
+    return true;
+}
+
+void AudioEngine::setDrumKit(int catalogIndex, int nativeKitId, int sampleBank) {
+    activeDrumKit_.store(std::clamp(catalogIndex, 0, 22), std::memory_order_relaxed);
+    activeDrumNativeKit_.store(std::clamp(nativeKitId, 0, 17), std::memory_order_relaxed);
+    activeDrumSampleBank_.store(sampleBank >= 0 && sampleBank <= 3 ? sampleBank : -1, std::memory_order_relaxed);
+    const uint32_t message = 0xFF040000u | (static_cast<uint32_t>(nativeKitId & 0xFF) << 8);
+    sendMidi(message);
 }
 
 void AudioEngine::setLayerProgram(int layer, int program) {
@@ -785,6 +905,36 @@ std::wstring AudioEngine::diagnostics() const {
         std::to_wstring(level) + L"%";
 }
 
+void AudioEngine::startPadSampleVoice(int bank, int pad, int velocity) {
+    if (bank < 0 || bank >= static_cast<int>(padSampleBanks_.size()) || pad < 0 || pad >= 16) return;
+    const auto& sample = padSampleBanks_[static_cast<size_t>(bank)][static_cast<size_t>(pad)];
+    if (sample.size() < 4) return;
+    PadSampleVoice* slot = nullptr;
+    for (auto& voice : padSampleVoices_) if (!voice.active) { slot = &voice; break; }
+    if (!slot) slot = &padSampleVoices_[0];
+    slot->active = true;
+    slot->bank = bank;
+    slot->pad = pad;
+    slot->cursor = 0;
+    slot->gain = std::clamp(static_cast<float>(velocity) / 127.0f, 0.05f, 1.0f) * 0.86f;
+}
+
+void AudioEngine::renderPadSampleVoices(float* output, ma_uint32 frameCount) {
+    for (auto& voice : padSampleVoices_) {
+        if (!voice.active || voice.bank < 0 || voice.bank >= static_cast<int>(padSampleBanks_.size()) || voice.pad < 0 || voice.pad >= 16) continue;
+        const auto& sample = padSampleBanks_[static_cast<size_t>(voice.bank)][static_cast<size_t>(voice.pad)];
+        const size_t totalFrames = sample.size() / 2u;
+        for (ma_uint32 frame = 0; frame < frameCount; ++frame) {
+            if (voice.cursor >= totalFrames) { voice.active = false; break; }
+            const size_t source = voice.cursor * 2u;
+            const size_t target = static_cast<size_t>(frame) * 2u;
+            output[target] += sample[source] * voice.gain;
+            output[target + 1u] += sample[source + 1u] * voice.gain;
+            ++voice.cursor;
+        }
+    }
+}
+
 void AudioEngine::render(float* output, ma_uint32 frameCount) {
     drainEvents();
     tsf* synth = activeSynth_.load(std::memory_order_acquire);
@@ -829,6 +979,8 @@ void AudioEngine::render(float* output, ma_uint32 frameCount) {
             output[frame * 2 + 1] = mixed;
         }
     }
+
+    renderPadSampleVoices(output, frameCount);
 
     if (startupChimeRestart_.exchange(false, std::memory_order_acq_rel))
         startupChimeReadFrame_ = 0;
