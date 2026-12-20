@@ -41,6 +41,7 @@ public:
     void setLayerVolume(int layer, float volume);
     void setLayerProgram(int layer, int program);
     bool loadDrumSamplePack(int sampleBank, const std::wstring& directory, std::wstring& error);
+    bool loadFactoryPadKit(int sampleBank, int nativeKitId, std::wstring& error);
     bool loadWorshipAtmosSamples(const std::wstring& eaglePath, const std::wstring& echoPath, std::wstring& error);
     void setDrumKit(int catalogIndex, int nativeKitId, int sampleBank);
     void setLayerOctaveShift(int layer, int octaves);
@@ -156,7 +157,7 @@ private:
     std::vector<tsf*> retainedSynths_;
     std::array<Voice, 96> voices_{};
     // Immutable sample banks are loaded before the audio device starts; the callback reads them without locks.
-    std::array<std::array<std::vector<float>, 16>, 4> padSampleBanks_{};
+    std::array<std::array<std::vector<float>, 16>, 5> padSampleBanks_{};
     std::array<PadSampleVoice, 32> padSampleVoices_{};
     std::atomic<int> activeDrumKit_{0};
     std::atomic<int> activeDrumNativeKit_{0};
