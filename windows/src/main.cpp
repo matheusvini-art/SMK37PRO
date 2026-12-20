@@ -252,7 +252,7 @@ int gSelectedDrumKit = 0;
 struct DrumKitInfo { const wchar_t* name; int nativeKitId; int sampleBank; };
 const std::array<DrumKitInfo, 23> DrumKitCatalog{{
     {L"SoundFont GM", 0, -1}, {L"Worship FX", 1, -1}, {L"Trap 808", 2, -1},
-    {L"Stage Drums Pro", 4, -1}, {L"Chromatic Pads", 5, -1}, {L"Booms & Transitions Pro", 6, -1},
+    {L"Stage Drums Pro", 4, -1}, {L"Chromatic Pads", 5, -1}, {L"Booms & Transitions Pro", 6, 4},
     {L"Worship Atmos", 3, 3}, {L"Jazz Session", 7, -1}, {L"Brush Kit", 8, -1},
     {L"Room Studio", 9, -1}, {L"Power Rock", 10, -1}, {L"Electronic Kit", 11, -1},
     {L"808 / 909", 12, -1}, {L"Dance Floor", 13, -1}, {L"Orchestral Percussion", 14, -1},
@@ -2140,6 +2140,8 @@ LRESULT CALLBACK windowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPara
         gAudio->loadDrumSamplePack(0, assets + L"jazz_live", drumError);
         gAudio->loadDrumSamplePack(1, assets + L"urban_808", drumError);
         gAudio->loadDrumSamplePack(2, assets + L"house_core", drumError);
+        gAudio->loadFactoryPadKit(3, 3, drumError); // Worship Atmos: long impacts, transitions and cymbal wash.
+        gAudio->loadFactoryPadKit(4, 6, drumError); // Booms & Transitions: stage effects and crash.
         gAudio->loadWorshipAtmosSamples(appDirectory() + L"\\assets\\drumkits\\eagle_call.wav",
             appDirectory() + L"\\assets\\drumkits\\eagle_call_reverb.wav", drumError);
         gAudio->initialize();
