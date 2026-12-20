@@ -248,7 +248,7 @@ std::wstring gActivePresetName = L"Stage Default";
 std::wstring gSoundFontName = L"GeneralUser GS";
 std::array<int, 4> gLayerMidiCc{-1, -1, -1, -1};
 int gMidiLearnLayer = -1;
-int gSelectedDrumKit = 0;
+int gSelectedDrumKit = 6;
 struct DrumKitInfo { const wchar_t* name; int nativeKitId; int sampleBank; };
 const std::array<DrumKitInfo, 23> DrumKitCatalog{{
     {L"SoundFont GM", 0, -1}, {L"Worship FX", 1, -1}, {L"Trap 808", 2, -1},
@@ -322,21 +322,21 @@ float gChorusRate = 0.65f;
 float gDrive = 0.0f;
 float gStereoWidth = 1.0f;
 
-// SMK37 Studio design tokens — warm studio amber, sea-glass teal and deep carbon.
-const Color C_BG(255, 12, 16, 24);
-const Color C_HEADER(255, 17, 23, 34);
-const Color C_SURFACE(255, 20, 28, 41);
-const Color C_CARD(255, 26, 36, 52);
-const Color C_CARD_ALT(255, 34, 47, 67);
-const Color C_BORDER(255, 55, 70, 91);
-const Color C_WHITE(255, 240, 245, 252);
-const Color C_GRAY(255, 157, 173, 194);
-const Color C_AMBER(255, 72, 211, 199);
-const Color C_AMBER_DARK(255, 22, 54, 63);
-const Color C_CYAN(255, 139, 151, 255);
-const Color C_CORAL(255, 255, 126, 143);
-const Color C_GREEN(255, 91, 221, 171);
-const Color C_TEAL(255, 79, 195, 222);
+// SMK37 Studio — carbon surfaces, warm amber actions and sea-glass signal accents.
+const Color C_BG(255, 10, 14, 19);
+const Color C_HEADER(255, 14, 20, 27);
+const Color C_SURFACE(255, 18, 26, 34);
+const Color C_CARD(255, 23, 33, 43);
+const Color C_CARD_ALT(255, 31, 44, 55);
+const Color C_BORDER(255, 48, 63, 74);
+const Color C_WHITE(255, 244, 246, 247);
+const Color C_GRAY(255, 164, 177, 186);
+const Color C_AMBER(255, 242, 185, 104);
+const Color C_AMBER_DARK(255, 57, 43, 27);
+const Color C_CYAN(255, 121, 185, 242);
+const Color C_CORAL(255, 255, 129, 120);
+const Color C_GREEN(255, 85, 214, 166);
+const Color C_TEAL(255, 89, 215, 194);
 
 std::wstring appDirectory() {
     wchar_t path[MAX_PATH]{};
@@ -419,9 +419,9 @@ void drawButton(Graphics& g, int id, const RectF& r, const std::wstring& label,
                 bool selected = false, bool accent = false, float fontSize = 13.0f) {
     const Color fill = selected ? C_AMBER : (accent ? C_AMBER_DARK : C_CARD_ALT);
     const Color border = selected ? C_AMBER : (accent ? C_AMBER : C_BORDER);
-    fillRound(g, r, fill, border, 10.0f, 1.0f);
-    drawTextBox(g, label, RectF(r.X + 5.0f, r.Y + 2.0f, r.Width - 10.0f, r.Height - 4.0f),
-                fontSize, selected ? C_AMBER_DARK : (accent ? C_AMBER : C_WHITE), true);
+    fillRound(g, r, fill, border, 8.0f, selected ? 1.4f : 0.8f);
+    drawTextBox(g, label, RectF(r.X + 7.0f, r.Y + 2.0f, r.Width - 14.0f, r.Height - 4.0f),
+                fontSize, selected ? C_BG : (accent ? C_AMBER : C_WHITE), true);
     addButton(id, r);
 }
 
@@ -434,9 +434,9 @@ void drawPill(Graphics& g, const RectF& r, const std::wstring& label,
 
 void drawCard(Graphics& g, const RectF& r, const std::wstring& title,
               const std::wstring& subtitle = L"") {
-    fillRound(g, r, C_SURFACE, C_BORDER, 15.0f, 1.0f);
-    if (!title.empty()) drawText(g, title, r.X + 20.0f, r.Y + 18.0f, 15.0f, C_WHITE, true);
-    if (!subtitle.empty()) drawText(g, subtitle, r.X + 20.0f, r.Y + 43.0f, 11.0f, C_GRAY);
+    fillRound(g, r, C_SURFACE, C_BORDER, 13.0f, 0.8f);
+    if (!title.empty()) drawText(g, title, r.X + 18.0f, r.Y + 17.0f, 13.0f, C_WHITE, true);
+    if (!subtitle.empty()) drawText(g, subtitle, r.X + 18.0f, r.Y + 39.0f, 10.5f, C_GRAY);
 }
 
 std::wstring percentText(float value) {
@@ -540,129 +540,160 @@ void drawHeader(Graphics& g, const Layout& l) {
 }
 
 void drawSidebar(Graphics& g, const Layout& l) {
-    fillRound(g, l.tabs, C_SURFACE, C_BORDER, 18.0f, 1.0f);
-    drawText(g, L"SEÇÕES", l.tabs.X + 16.0f, l.tabs.Y + 17.0f, 10.0f, C_GRAY, true);
-    const std::array<std::wstring, 5> labels{L"MIXER", L"TIMBRES", L"EFEITOS", L"PADS", L"RGB"};
+    SolidBrush rail(C_HEADER);
+    g.FillRectangle(&rail, 0.0f, 72.0f, 206.0f, static_cast<float>(l.height - 96));
+    Pen separator(C_BORDER, 1.0f);
+    g.DrawLine(&separator, 205.0f, 72.0f, 205.0f, static_cast<float>(l.height - 24));
+
+    drawText(g, L"WORKSPACE", l.tabs.X + 12.0f, l.tabs.Y + 14.0f, 9.5f, C_GRAY, true);
+    const std::array<std::wstring, 5> labels{L"Mixer", L"Timbres", L"Efeitos", L"Worship FX", L"Iluminação RGB"};
+    const std::array<std::wstring, 5> details{
+        L"Camadas e níveis", L"Biblioteca e teclado", L"Processamento sonoro",
+        L"Aberturas e atmosferas", L"LEDs do controlador"
+    };
     const std::array<Section, 5> sections{Section::Mixer, Section::Timbres, Section::Effects, Section::Pads, Section::Rgb};
     const std::array<int, 5> ids{BtnTabMixer, BtnTabTimbres, BtnTabEffects, BtnTabPads, BtnTabRgb};
     for (int i = 0; i < 5; ++i) {
-        const float y = l.tabs.Y + 42.0f + i * 54.0f;
+        const float y = l.tabs.Y + 34.0f + i * 62.0f;
         const bool selected = gSection == sections[i];
-        drawButton(g, ids[i], RectF(l.tabs.X + 10.0f, y, l.tabs.Width - 20.0f, 44.0f),
-                   labels[i], selected, false, 11.0f);
+        RectF item(l.tabs.X + 4.0f, y, l.tabs.Width - 8.0f, 54.0f);
+        if (selected) {
+            fillRound(g, item, C_CARD_ALT, C_BORDER, 9.0f, 0.7f);
+            fillRound(g, RectF(item.X + 1.0f, item.Y + 9.0f, 3.0f, item.Height - 18.0f),
+                      C_AMBER, C_AMBER, 1.5f, 0.0f);
+        }
+        drawText(g, L"0" + std::to_wstring(i + 1), item.X + 13.0f, item.Y + 10.0f,
+                 9.0f, selected ? C_AMBER : C_GRAY, true);
+        drawText(g, labels[i], item.X + 40.0f, item.Y + 8.0f,
+                 12.0f, selected ? C_WHITE : C_GRAY, true);
+        drawText(g, details[i], item.X + 40.0f, item.Y + 30.0f,
+                 9.0f, C_GRAY, false);
+        addButton(ids[i], item);
     }
-    // Keep connection details in the global status areas; use this space for a contextual hint.
-    const float hintY = l.tabs.Y + l.tabs.Height - 112.0f;
-    fillRound(g, RectF(l.tabs.X + 10.0f, hintY, l.tabs.Width - 20.0f, 96.0f),
-              C_CARD, C_BORDER, 12.0f, 1.0f);
-    drawText(g, L"DICA DE USO", l.tabs.X + 22.0f, hintY + 13.0f, 10.0f, C_AMBER, true);
-    std::wstring hint = L"Selecione uma seção para começar.";
+
+    const float hintY = l.tabs.Y + l.tabs.Height - 91.0f;
+    Pen divider(C_BORDER, 1.0f);
+    g.DrawLine(&divider, l.tabs.X + 8.0f, hintY - 14.0f, l.tabs.X + l.tabs.Width - 8.0f, hintY - 14.0f);
+    drawText(g, L"FLUXO DE TRABALHO", l.tabs.X + 12.0f, hintY + 1.0f, 9.0f, C_AMBER, true);
+    std::wstring hint = L"Selecione uma área para começar.";
     switch (gSection) {
-    case Section::Mixer: hint = L"Ajuste o volume e a oitava de cada camada."; break;
-    case Section::Timbres: hint = L"Escolha um timbre e experimente no teclado virtual."; break;
-    case Section::Effects: hint = L"Faça ajustes sutis e compare o resultado no áudio."; break;
-    case Section::Pads: hint = L"Toque em um pad para disparar o som correspondente."; break;
-    case Section::Rgb: hint = L"Selecione um LED e personalize a iluminação."; break;
+    case Section::Mixer: hint = L"Ajuste cada camada sem perder o controle da mixagem."; break;
+    case Section::Timbres: hint = L"Explore sons e toque diretamente pelo teclado virtual."; break;
+    case Section::Effects: hint = L"Crie profundidade e movimento com os processadores."; break;
+    case Section::Pads: hint = L"Dispare efeitos de abertura, transição e ambiência."; break;
+    case Section::Rgb: hint = L"Personalize a resposta visual do controlador."; break;
     }
-    drawTextBox(g, hint, RectF(l.tabs.X + 20.0f, hintY + 34.0f, l.tabs.Width - 40.0f, 48.0f),
-                11.0f, C_GRAY, false, Gdiplus::StringAlignmentNear);
+    drawTextBox(g, hint, RectF(l.tabs.X + 12.0f, hintY + 20.0f, l.tabs.Width - 24.0f, 54.0f),
+                10.0f, C_GRAY, false, Gdiplus::StringAlignmentNear);
 }
 
 void drawQuickAccess(Graphics& g, const Layout& l) {
-    fillRound(g, l.quick, C_SURFACE, C_BORDER, 14.0f, 1.0f);
-    drawText(g, L"CENAS DE PALCO", l.quick.X + 16.0f, l.quick.Y + 16.0f, 10.0f, C_GRAY, true);
-    drawButton(g, BtnStageDefault, RectF(l.quick.X + 150.0f, l.quick.Y + 7.0f, 150.0f, 36.0f),
-        L"PADRÃO DE PALCO", gActivePresetName == L"Stage Default", false, 10.0f);
-    drawButton(g, BtnLiveBeat, RectF(l.quick.X + 310.0f, l.quick.Y + 7.0f, 175.0f, 36.0f),
-        L"PIANO + SYNTH", gActivePresetName == L"Live Beat & Synth", false, 10.0f);
-    if (l.quick.Width > 900.0f) {
-        drawText(g, L"Alterna a configuração de performance", l.quick.X + l.quick.Width - 16.0f,
-                 l.quick.Y + 18.0f, 10.0f, C_GRAY, false, Gdiplus::StringAlignmentFar);
+    std::wstring title = L"Mixer";
+    std::wstring subtitle = L"Controle as quatro camadas da sua performance.";
+    switch (gSection) {
+    case Section::Mixer: break;
+    case Section::Timbres:
+        title = L"Timbres";
+        subtitle = L"Escolha instrumentos, combine camadas e toque no teclado virtual.";
+        break;
+    case Section::Effects:
+        title = L"Efeitos";
+        subtitle = L"Processamento em tempo real para dar forma ao seu som.";
+        break;
+    case Section::Pads:
+        title = L"Worship FX";
+        subtitle = L"Efeitos de abertura, transição e atmosfera acionados pelos 16 pads.";
+        break;
+    case Section::Rgb:
+        title = L"Iluminação RGB";
+        subtitle = L"Configure os 16 LEDs físicos do SMK-37.";
+        break;
+    }
+    drawText(g, title, l.quick.X + 2.0f, l.quick.Y + 2.0f, 19.0f, C_WHITE, true);
+    drawText(g, subtitle, l.quick.X + 3.0f, l.quick.Y + 29.0f, 10.5f, C_GRAY, false);
+
+    // Scene shortcuts live only in the Mixer workspace; no repeated scene bar on every page.
+    if (gSection == Section::Mixer) {
+        const float right = l.quick.X + l.quick.Width;
+        drawButton(g, BtnStageDefault, RectF(right - 318.0f, l.quick.Y + 5.0f, 150.0f, 38.0f),
+                   L"PADRÃO DE PALCO", gActivePresetName == L"Stage Default", false, 9.5f);
+        drawButton(g, BtnLiveBeat, RectF(right - 158.0f, l.quick.Y + 5.0f, 154.0f, 38.0f),
+                   L"PIANO + SYNTH", gActivePresetName == L"Live Beat & Synth", false, 9.5f);
     }
 }
 
-
 void drawPadPage(Graphics& g, const Layout& l) {
-    const float bodyY = l.body.Y;
     const float bodyH = l.body.Height;
     const float leftW = l.body.Width * 0.64f;
-    RectF gridCard(l.body.X, bodyY, leftW - 9.0f, bodyH);
-    RectF infoCard(l.body.X + leftW + 9.0f, bodyY, l.body.Width - leftW - 9.0f, bodyH);
-    drawCard(g, gridCard, L"PADS DE BATERIA", L"16 pads · matriz 4 × 4 · toque para disparar");
-    drawCard(g, infoCard, L"ROTEAMENTO E ESTADO", L"Kit atual, mapeamento MIDI e entrada do controlador");
+    RectF gridCard(l.body.X, l.body.Y, leftW - 9.0f, bodyH);
+    RectF infoCard(l.body.X + leftW + 9.0f, l.body.Y, l.body.Width - leftW - 9.0f, bodyH);
+    drawCard(g, gridCard, L"PAINEL DE DISPARO", L"16 efeitos · matriz 4 × 4 · acionamento instantâneo");
+    drawCard(g, infoCard, L"COLEÇÃO DE WORSHIP FX", L"Aberturas, transições e texturas de palco");
 
-    const float gridX = gridCard.X + 22.0f;
-    const float gridY = gridCard.Y + 86.0f;
-    const float gapX = 12.0f;
-    const float gapY = 12.0f;
-    const float padW = (gridCard.Width - 58.0f - gapX * 3.0f) / 4.0f;
-    const float padH = std::min(92.0f, (gridCard.Height - 125.0f - gapY * 3.0f) / 4.0f);
-    const std::array<Color, 8> palette{
-        Color(255, 29, 53, 72), Color(255, 29, 66, 77),
-        Color(255, 42, 47, 78), Color(255, 36, 61, 78),
-        Color(255, 47, 49, 82), Color(255, 25, 71, 68),
-        Color(255, 50, 56, 75), Color(255, 29, 65, 81)
-    };
+    const float gridX = gridCard.X + 20.0f;
+    const float gridY = gridCard.Y + 72.0f;
+    const float gapX = 10.0f;
+    const float gapY = 10.0f;
+    const float padW = (gridCard.Width - 52.0f - gapX * 3.0f) / 4.0f;
+    const float padH = std::min(94.0f, (gridCard.Height - 108.0f - gapY * 3.0f) / 4.0f);
 
     for (int i = 0; i < 16; ++i) {
         const int row = i / 4;
         const int col = i % 4;
         RectF pad(gridX + col * (padW + gapX), gridY + row * (padH + gapY), padW, padH);
         const bool selected = (i == gSelectedPad);
-        fillRound(g, pad, selected ? C_AMBER_DARK : palette[i % palette.size()],
-                  selected ? C_AMBER : C_BORDER, 12.0f, selected ? 2.0f : 1.0f);
-        drawText(g, std::to_wstring(i + 1).insert(0, i < 9 ? L"0" : L""),
-                 pad.X + 12.0f, pad.Y + 10.0f, 11.0f,
-                 selected ? C_AMBER : C_GRAY, true);
+        fillRound(g, pad, selected ? Color(255, 48, 39, 28) : C_CARD,
+                  selected ? C_AMBER : C_BORDER, 10.0f, selected ? 1.6f : 0.8f);
+        fillRound(g, RectF(pad.X + 1.0f, pad.Y + 10.0f, 3.0f, pad.Height - 20.0f),
+                  selected ? C_AMBER : C_TEAL, selected ? C_AMBER : C_TEAL, 1.5f, 0.0f);
+        drawText(g, L"0" + std::to_wstring(i + 1), pad.X + 13.0f, pad.Y + 9.0f,
+                 9.5f, selected ? C_AMBER : C_GRAY, true);
         drawTextBox(g, drumPadLabel(gSelectedDrumKit, i),
-                    RectF(pad.X + 8.0f, pad.Y + pad.Height / 2.0f - 16.0f,
-                          pad.Width - 16.0f, 28.0f), 11.0f, C_WHITE, true);
-        drawText(g, L"MIDI 10 · PAD " + std::to_wstring(i + 1), pad.X + pad.Width / 2.0f,
-                 pad.Y + pad.Height - 23.0f, 9.0f, selected ? C_AMBER : C_GRAY,
-                 false, Gdiplus::StringAlignmentCenter);
+                    RectF(pad.X + 10.0f, pad.Y + pad.Height / 2.0f - 14.0f,
+                          pad.Width - 20.0f, 26.0f), 11.0f, C_WHITE, true);
+        drawText(g, L"MIDI " + std::to_wstring(36 + i) + L" · CH 10",
+                 pad.X + pad.Width / 2.0f, pad.Y + pad.Height - 19.0f, 8.5f,
+                 selected ? C_AMBER : C_GRAY, false, Gdiplus::StringAlignmentCenter);
         addButton(BtnPadBase + i, pad);
     }
 
-    const float rx = infoCard.X + 22.0f;
-    const float rw = infoCard.Width - 44.0f;
-    drawText(g, L"BIBLIOTECA DE DRUM KITS", rx, infoCard.Y + 85.0f, 11.0f, C_GRAY, true);
+    const float rx = infoCard.X + 20.0f;
+    const float rw = infoCard.Width - 40.0f;
     const std::wstring activeKit = gSelectedDrumKit >= 0 && gSelectedDrumKit < static_cast<int>(DrumKitCatalog.size())
-        ? DrumKitCatalog[static_cast<size_t>(gSelectedDrumKit)].name : L"SoundFont GM";
+        ? DrumKitCatalog[static_cast<size_t>(gSelectedDrumKit)].name : L"Worship Atmos";
+    drawText(g, L"BANCO ATIVO", rx, infoCard.Y + 76.0f, 9.5f, C_GRAY, true);
     drawButton(g, BtnDrumKitSelect,
-        RectF(rx, infoCard.Y + 108.0f, rw, 44.0f), activeKit + L"  ▾", true, false, 11.0f);
-    drawTextBox(g, L"23 opções · selecione um kit para alterar os 16 pads",
-        RectF(rx, infoCard.Y + 153.0f, rw, 18.0f), 9.0f, C_GRAY, false, Gdiplus::StringAlignmentNear);
-    drawText(g, L"ROTEAMENTO MIDI", rx, infoCard.Y + 177.0f, 11.0f, C_GRAY, true);
-    drawPill(g, RectF(rx, infoCard.Y + 199.0f, 108.0f, 27.0f), L"CANAL 10", C_AMBER_DARK, C_AMBER);
-    drawPill(g, RectF(rx + 116.0f, infoCard.Y + 199.0f, 125.0f, 27.0f), L"NOTA BASE 36", C_CARD_ALT, C_CYAN);
+        RectF(rx, infoCard.Y + 96.0f, rw, 42.0f), activeKit + L"  ▾", true, false, 10.5f);
+    drawTextBox(g, L"2 coleções dedicadas a efeitos de worship",
+        RectF(rx, infoCard.Y + 142.0f, rw, 22.0f), 9.5f, C_GRAY, false, Gdiplus::StringAlignmentNear);
 
-    drawText(g, L"PAD SELECIONADO", rx, infoCard.Y + 257.0f, 11.0f, C_GRAY, true);
-    drawText(g, L"PAD " + std::to_wstring(gSelectedPad + 1).insert(0, gSelectedPad < 9 ? L"0" : L""),
-             rx, infoCard.Y + 282.0f, 19.0f, C_WHITE, true);
-    drawText(g, L"Os pads do controlador e a matriz virtual usam o mesmo mapeamento.",
-             rx, infoCard.Y + 315.0f, 11.0f, C_GRAY);
+    drawText(g, L"EFEITO SELECIONADO", rx, infoCard.Y + 190.0f, 9.5f, C_GRAY, true);
+    drawText(g, L"0" + std::to_wstring(gSelectedPad + 1), rx, infoCard.Y + 218.0f,
+             11.0f, C_AMBER, true);
+    drawTextBox(g, drumPadLabel(gSelectedDrumKit, gSelectedPad),
+                RectF(rx, infoCard.Y + 240.0f, rw, 38.0f), 17.0f, C_WHITE, true,
+                Gdiplus::StringAlignmentNear);
+    drawTextBox(g, L"Toque no pad para disparar o efeito. O pad físico e a matriz virtual usam o mesmo mapeamento MIDI.",
+                RectF(rx, infoCard.Y + 286.0f, rw, 62.0f), 10.0f, C_GRAY, false,
+                Gdiplus::StringAlignmentNear);
 
-    const float statusY = infoCard.Y + bodyH * 0.61f;
-    fillRound(g, RectF(rx, statusY, rw, 92.0f), C_CARD, C_BORDER, 11.0f, 1.0f);
-    drawText(g, L"ENTRADA MIDI", rx + 14.0f, statusY + 12.0f, 10.0f, C_GRAY, true);
-    drawText(g, gMidi && gMidi->connected() ? gMidi->connectedName() : L"Aguardando SMK-37",
-             rx + 14.0f, statusY + 33.0f, 12.0f, gMidi && gMidi->connected() ? C_GREEN : C_CORAL, true);
+    const float statusY = infoCard.Y + bodyH - 94.0f;
+    fillRound(g, RectF(rx, statusY, rw, 74.0f), C_CARD, C_BORDER, 9.0f, 0.8f);
+    drawText(g, L"CONTROLADOR", rx + 12.0f, statusY + 12.0f, 9.0f, C_GRAY, true);
+    drawTextBox(g, gMidi && gMidi->connected() ? gMidi->connectedName() : L"Aguardando SMK-37",
+                RectF(rx + 12.0f, statusY + 27.0f, rw - 24.0f, 18.0f), 10.5f,
+                gMidi && gMidi->connected() ? C_GREEN : C_CORAL, true,
+                Gdiplus::StringAlignmentNear);
     const auto count = gMidi ? gMidi->messagesReceived() : 0;
-    drawText(g, L"Mensagens recebidas: " + std::to_wstring(count),
-             rx + 14.0f, statusY + 58.0f, 10.0f, C_GRAY);
-    drawTextBox(g, L"Use os controles do cabeçalho para testar a saída de áudio.",
-                RectF(rx, infoCard.Y + bodyH - 52.0f, rw, 34.0f),
-                10.0f, C_GRAY, false, Gdiplus::StringAlignmentNear);
+    drawText(g, L"Mensagens MIDI: " + std::to_wstring(count),
+             rx + 12.0f, statusY + 51.0f, 9.0f, C_GRAY);
 }
 
 void drawMixerPage(Graphics& g, const Layout& l) {
-    drawText(g, L"MIXER DE PERFORMANCE", l.body.X + 4.0f, l.body.Y + 2.0f, 16.0f, C_WHITE, true);
-    drawText(g, L"Controle as quatro camadas que recebem as notas do teclado.",
-             l.body.X + 4.0f, l.body.Y + 28.0f, 11.0f, C_GRAY);
-    const float top = l.body.Y + 62.0f;
+    const float top = l.body.Y + 2.0f;
     const float gap = 12.0f;
     const float cardW = (l.body.Width - gap * 3.0f) / 4.0f;
-    const float cardH = l.body.Height - 112.0f;
+    const float cardH = l.body.Height - 58.0f;
     const std::array<std::wstring, 4> names{L"PIANO PRINCIPAL", L"PAD / AMBIÊNCIA", L"PIANO ELÉTRICO", L"BAIXO"};
     for (int i = 0; i < 4; ++i) {
         RectF card(l.body.X + i * (cardW + gap), top, cardW, cardH);
@@ -898,17 +929,17 @@ Layout makeLayout(HWND window) {
     RECT client{};
     GetClientRect(window, &client);
     Layout l;
-    l.width = std::max(1100L, client.right - client.left);
-    l.height = std::max(720L, client.bottom - client.top);
-    l.header = RectF(0.0f, 0.0f, static_cast<float>(l.width), 74.0f);
-    l.tabs = RectF(14.0f, 88.0f, 204.0f, static_cast<float>(l.height - 112));
-    l.quick = RectF(236.0f, 86.0f, static_cast<float>(l.width - 252), 50.0f);
-    l.body = RectF(236.0f, 148.0f, static_cast<float>(l.width - 252), static_cast<float>(l.height - 178));
-    l.midiButton = RectF(270.0f, 17.0f, 148.0f, 40.0f);
-    l.audioButton = RectF(428.0f, 17.0f, 158.0f, 40.0f);
-    l.presetButton = RectF(static_cast<float>(l.width - 455), 17.0f, 222.0f, 40.0f);
-    l.favoriteButton = RectF(static_cast<float>(l.width - 220), 17.0f, 40.0f, 40.0f);
-    l.testButton = RectF(static_cast<float>(l.width - 168), 17.0f, 148.0f, 40.0f);
+    l.width = std::max(1L, client.right - client.left);
+    l.height = std::max(1L, client.bottom - client.top);
+    l.header = RectF(0.0f, 0.0f, static_cast<float>(l.width), 72.0f);
+    l.tabs = RectF(12.0f, 84.0f, 190.0f, static_cast<float>(std::max(420L, l.height - 108)));
+    l.quick = RectF(220.0f, 84.0f, static_cast<float>(std::max(600L, l.width - 238)), 52.0f);
+    l.body = RectF(220.0f, 148.0f, static_cast<float>(std::max(600L, l.width - 238)), static_cast<float>(std::max(420L, l.height - 176)));
+    l.midiButton = RectF(258.0f, 16.0f, 132.0f, 40.0f);
+    l.audioButton = RectF(398.0f, 16.0f, 146.0f, 40.0f);
+    l.presetButton = RectF(static_cast<float>(l.width - 454), 16.0f, 216.0f, 40.0f);
+    l.favoriteButton = RectF(static_cast<float>(l.width - 226), 16.0f, 38.0f, 40.0f);
+    l.testButton = RectF(static_cast<float>(l.width - 178), 16.0f, 158.0f, 40.0f);
     return l;
 }
 
@@ -1872,14 +1903,16 @@ void flashRgbPad(HWND hwnd, int pad) {
 
 void showDrumKitMenu(HWND window, int x, int y) {
     HMENU menu = CreatePopupMenu();
-    for (size_t i = 0; i < DrumKitCatalog.size(); ++i) {
-        const UINT id = 12000u + static_cast<UINT>(i);
-        AppendMenuW(menu, MF_STRING | (gSelectedDrumKit == static_cast<int>(i) ? MF_CHECKED : 0),
-                    id, DrumKitCatalog[i].name);
+    // Keep this screen focused on effect collections; acoustic and electronic drum kits are not offered here.
+    const std::array<int, 2> worshipCollections{5, 6};
+    for (const int index : worshipCollections) {
+        const UINT id = 12000u + static_cast<UINT>(index);
+        AppendMenuW(menu, MF_STRING | (gSelectedDrumKit == index ? MF_CHECKED : 0),
+                    id, DrumKitCatalog[static_cast<size_t>(index)].name);
     }
     const UINT selected = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, x, y, 0, window, nullptr);
     DestroyMenu(menu);
-    if (selected >= 12000u && selected < 12000u + DrumKitCatalog.size()) {
+    if (selected == 12000u + 5u || selected == 12000u + 6u) {
         gSelectedDrumKit = static_cast<int>(selected - 12000u);
         const auto& kit = DrumKitCatalog[static_cast<size_t>(gSelectedDrumKit)];
         if (gAudio) gAudio->setDrumKit(gSelectedDrumKit, kit.nativeKitId, kit.sampleBank);
@@ -2126,7 +2159,9 @@ LRESULT CALLBACK windowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPara
         gMidiOut->connectBestMatch();
         loadRgbSettings();
         const std::wstring ini = appDirectory() + L"\\SMK37Pro.ini";
-        gSelectedDrumKit = std::clamp(static_cast<int>(GetPrivateProfileIntW(L"DrumPads", L"SelectedKit", 0, ini.c_str())), 0, 22);
+        const int savedKit = std::clamp(static_cast<int>(GetPrivateProfileIntW(L"DrumPads", L"SelectedKit", 6, ini.c_str())), 0, 22);
+        // This performance workspace is intentionally dedicated to worship FX, not conventional drum kits.
+        gSelectedDrumKit = (savedKit == 5 || savedKit == 6) ? savedKit : 6;
         for (int i = 0; i < 4; ++i) {
             const std::wstring key = L"Layer" + std::to_wstring(i + 1) + L"CC";
             gLayerMidiCc[i] = GetPrivateProfileIntW(L"Controller", key.c_str(), -1, ini.c_str());
