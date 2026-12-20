@@ -14,6 +14,27 @@ A interface usa a nova organização SMK37 Studio, com navegação lateral, barr
 
 A barra superior concentra conexão, saída de áudio, preset ativo e teste de áudio. A faixa de presets rápidos oferece **Stage Default** e **Live Beat & Synth**. A navegação lateral mantém Mixer, Timbres, Efeitos, Pads e RGB acessíveis sem duplicar abas.
 
+## Drum Pads — biblioteca de kits
+
+A tela **PADS** agora oferece os 23 nomes de kits do catálogo Android, com seleção persistente no arquivo SMK37Pro.ini, rótulos específicos nos 16 pads e a mesma entrada MIDI do canal 10. A seleção também altera o banco/programa de percussão do SoundFont.
+
+Os seguintes bancos WAV acompanham o pacote Windows e são tocados como samples estéreo pelo motor de áudio: **Virtuosity Jazz — Live**, **Urban 808 — CC0** e **House Core — CC0**. **Worship Atmos** inclui os dois samples licenciados Eagle Call / Eagle Echo nos pads 11 e 12; os demais pads desse kit usam o banco de percussão do SoundFont.
+
+Os kits **Worship FX**, **Trap 808**, **Stage Drums Pro**, **Chromatic Pads** e **Booms & Transitions Pro** aparecem no catálogo e usam o fallback de percussão SoundFont no Windows nesta versão. Os sons sintetizados internamente pelo motor Android ainda não foram portados integralmente para o Windows. **Worship · Morada WAV Pack** e **Estações · Dunamis WAVs** aparecem como slots de catálogo; os WAVs personalizados desses packs precisam ser adicionados pelo usuário e ainda não existe importador de pastas dedicado na versão Windows.
+
+## Layers e MIDI Learn físico
+
+As quatro camadas são independentes: **Piano Principal**, **Pad / Ambiência**, **Piano Elétrico** e **Baixo / Camada**. Na tela **TIMBRES** ou **MIXER**, selecione o botão de instrumento de cada layer para escolher seu preset. O áudio das teclas físicas é enviado às quatro camadas, com volumes, oitavas e timbres independentes.
+
+Para vincular um fader físico do SMK-37 a um layer:
+
+1. Abra **MIXER** e localize a camada desejada, por exemplo **Piano Principal**.
+2. Clique em **APRENDER FADER FÍSICO** nessa camada.
+3. Mova o fader físico do SMK-37. O programa captura o MIDI CC recebido.
+4. O vínculo fica salvo no arquivo SMK37Pro.ini. Ao mover esse controle novamente, o volume do layer escolhido acompanha o valor MIDI recebido.
+
+Um mesmo CC não fica atribuído a dois layers simultaneamente. A captura usa CCs de 0 a 119, exceto CC64 (sustain), para evitar conflito com a função de pedal.
+
 ## Áudio e MIDI
 
 - Entrada MIDI USB por WinMM.
