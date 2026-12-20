@@ -32,7 +32,7 @@ jobs:
         with:
           name: SMK37-Companion-Debug-APK
           repository: ${{ github.repository }}
-          run-id: 48476984532
+          run-id: 50515974344
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: mobile-apk-artifact
 
@@ -57,6 +57,16 @@ jobs:
           Expand-Archive -Path mobile-apk-artifact/app-debug.apk -DestinationPath mobile-apk -Force
           if (!(Test-Path mobile-apk/res/raw/smk37_startup.wav)) { throw "Original Android welcome chime is missing from the APK" }
           Copy-Item mobile-apk/res/raw/smk37_startup.wav dist/assets/smk37_startup.wav
+          New-Item -ItemType Directory -Force -Path dist/assets/drumkits/genres | Out-Null
+          if (!(Test-Path mobile-apk/assets/drumkits/genres/jazz_live/pad01.wav)) { throw "Jazz Live drum samples missing from the Android artifact" }
+          if (!(Test-Path mobile-apk/assets/drumkits/genres/urban_808/pad01.wav)) { throw "Urban 808 drum samples missing from the Android artifact" }
+          if (!(Test-Path mobile-apk/assets/drumkits/genres/house_core/pad01.wav)) { throw "House Core drum samples missing from the Android artifact" }
+          Copy-Item mobile-apk/assets/drumkits/genres/jazz_live dist/assets/drumkits/genres/jazz_live -Recurse -Force
+          Copy-Item mobile-apk/assets/drumkits/genres/urban_808 dist/assets/drumkits/genres/urban_808 -Recurse -Force
+          Copy-Item mobile-apk/assets/drumkits/genres/house_core dist/assets/drumkits/genres/house_core -Recurse -Force
+          Copy-Item mobile-apk/assets/drumkits/eagle_call.wav dist/assets/drumkits/eagle_call.wav
+          Copy-Item mobile-apk/assets/drumkits/eagle_call_reverb.wav dist/assets/drumkits/eagle_call_reverb.wav
+          Copy-Item mobile-apk/assets/drumkits/SOURCES.txt dist/assets/drumkits/SOURCES.txt
           New-Item -ItemType Directory -Force -Path dist/assets/SoundFonts | Out-Null
           Invoke-WebRequest -Uri "https://raw.githubusercontent.com/mrbumpy409/GeneralUser-GS/684543d5e5efaef08d02be50dcda8d552478fa60/GeneralUser-GS.sf2" -OutFile dist/assets/SoundFonts/GeneralUser-GS.sf2
           $actualHash = (Get-FileHash dist/assets/SoundFonts/GeneralUser-GS.sf2 -Algorithm SHA256).Hash.ToLowerInvariant()
