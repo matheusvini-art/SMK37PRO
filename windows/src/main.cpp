@@ -68,6 +68,8 @@ constexpr int BtnLayerProgramBase = 200;
 constexpr int BtnLayerOctMinusBase = 220;
 constexpr int BtnLayerOctPlusBase = 230;
 constexpr int BtnMasterOctMinus = 240;
+constexpr int BtnLayerMidiLearnBase = 260;
+constexpr int BtnDrumKitSelect = 470;
 constexpr int BtnMasterOctPlus = 241;
 
 enum class Section { Mixer, Timbres, Effects, Pads, Rgb };
@@ -244,6 +246,66 @@ std::array<int, 16> gRgbTouchOriginals{};
 bool gStartupSoundEnabled = true;
 std::wstring gActivePresetName = L"Stage Default";
 std::wstring gSoundFontName = L"GeneralUser GS";
+std::array<int, 4> gLayerMidiCc{-1, -1, -1, -1};
+int gMidiLearnLayer = -1;
+int gSelectedDrumKit = 0;
+struct DrumKitInfo { const wchar_t* name; int nativeKitId; int sampleBank; };
+const std::array<DrumKitInfo, 23> DrumKitCatalog{{
+    {L"SoundFont GM", 0, -1}, {L"Worship FX", 1, -1}, {L"Trap 808", 2, -1},
+    {L"Stage Drums Pro", 4, -1}, {L"Chromatic Pads", 5, -1}, {L"Booms & Transitions Pro", 6, -1},
+    {L"Worship Atmos", 3, 3}, {L"Jazz Session", 7, -1}, {L"Brush Kit", 8, -1},
+    {L"Room Studio", 9, -1}, {L"Power Rock", 10, -1}, {L"Electronic Kit", 11, -1},
+    {L"808 / 909", 12, -1}, {L"Dance Floor", 13, -1}, {L"Orchestral Percussion", 14, -1},
+    {L"SFX Percussion", 15, -1}, {L"Latin Percussion", 16, -1}, {L"Standard Studio 2", 17, -1},
+    {L"Virtuosity Jazz — Live", 7, 0}, {L"Urban 808 — CC0", 12, 1},
+    {L"House Core — CC0", 13, 2}, {L"Worship · Morada WAV Pack", 6, -1},
+    {L"Estações · Dunamis WAVs", 3, -1}
+}};
+
+std::wstring drumPadLabel(int kitIndex, int padIndex) {
+    static constexpr const wchar_t* gm[16] = {L"KICK",L"RIM",L"SNARE",L"CLAP",L"SNARE 2",L"LOW TOM",L"CLOSED HAT",L"FLOOR TOM",L"PEDAL HAT",L"TOM 2",L"OPEN HAT",L"MID TOM",L"MID TOM 2",L"CRASH",L"HIGH TOM",L"RIDE"};
+    static constexpr const wchar_t* worship[16] = {L"KICK WARM",L"KICK DEEP",L"SNARE WIDE",L"CLAP ARENA",L"FLOOR TOM",L"HIGH TOM",L"RIM CLICK",L"CRASH WASH",L"OPEN HAT",L"SHAKER",L"TAMBORIM",L"CHIME",L"IMPACT",L"REVERSE",L"WHOOSH",L"SNARE ROLL"};
+    static constexpr const wchar_t* trap[16] = {L"808 SHORT",L"808 LONG",L"KICK PUNCH",L"SNARE TRAP",L"CLAP",L"RIMSHOT",L"CLOSED HAT",L"OPEN HAT",L"PERC CLICK",L"COWBELL",L"SHAKER",L"HAT ROLL",L"SUB DROP",L"CRASH",L"LASER FX",L"PERC FILL"};
+    static constexpr const wchar_t* stage[16] = {L"KICK 1",L"KICK DEEP",L"SNARE DRY",L"SNARE ROOM",L"CLAP",L"RIMSHOT",L"CLOSED HAT",L"OPEN HAT",L"LOW TOM",L"HIGH TOM",L"CRASH",L"RIDE",L"SUB HIT",L"TOM FILL",L"REV CRASH",L"SNARE ROLL"};
+    static constexpr const wchar_t* booms[16] = {L"CINEMA BOOM",L"SUB BOOM",L"ARENA HIT",L"CLAP HALL",L"THUNDER",L"RISER",L"REVERSE",L"AIR SWELL",L"TAIKO",L"SHIMMER",L"EAGLE FX",L"WIDE CRASH",L"DEEP IMPACT",L"BUILD ROLL",L"WHOOSH",L"SNARE FILL"};
+    static constexpr const wchar_t* atmos[16] = {L"CINEMA BOOM",L"DEEP BOOM",L"ARENA HIT",L"SNARE HALL",L"CLAP HALL",L"THUNDER",L"RISER UP",L"REVERSE HIT",L"AIR SWELL",L"SHIMMER",L"EAGLE CALL",L"EAGLE ECHO",L"TAIKO HIT",L"SUB IMPACT",L"WIDE CRASH",L"BUILD ROLL"};
+    static constexpr const wchar_t* urban[16] = {L"808 SUB",L"808 DEEP",L"KICK PUNCH",L"KICK TIGHT",L"SNARE BODY",L"SNAP",L"CLAP DRY",L"CLAP WIDE",L"CLOSED HAT",L"HAT CRUNCH",L"OPEN HAT",L"OPEN HAT 2",L"BLIP",L"SHAKER",L"CRASH",L"SUB FX"};
+    static constexpr const wchar_t* house[16] = {L"KICK PUNCH",L"KICK DEEP",L"KICK SUB",L"KICK TIGHT",L"SNARE BODY",L"CLAP 1",L"CLAP 2",L"CLOSED HAT",L"OPEN HAT",L"CRASH",L"RIDE",L"SHAKER",L"BLIP",L"TICK",L"TOM LOW",L"TOM HIGH"};
+    static constexpr const wchar_t* chromatic[16] = {L"C",L"C#",L"D",L"D#",L"E",L"F",L"F#",L"G",L"G#",L"A",L"A#",L"B",L"C +1",L"C# +1",L"D +1",L"D# +1"};
+    if (padIndex < 0 || padIndex >= 16) return L"PAD";
+    const wchar_t* label = gm[padIndex];
+    switch (kitIndex) {
+    case 1: label = worship[padIndex]; break; case 2: label = trap[padIndex]; break;
+    case 3: label = stage[padIndex]; break; case 4: label = chromatic[padIndex]; break;
+    case 5: case 21: label = booms[padIndex]; break; case 6: label = atmos[padIndex]; break;
+    case 18: case 7: case 8: case 9: case 10: case 11: case 12: case 13: case 14: case 15: case 16: case 17: label = gm[padIndex]; break;
+    case 19: label = urban[padIndex]; break; case 20: label = house[padIndex]; break;
+    default: label = gm[padIndex]; break;
+    }
+    return label;
+}
+
+std::wstring layerProgramName(int layer) {
+    if (layer < 0 || layer >= 4) return L"Instrumento";
+    const int p = gLayerPrograms[layer];
+    if (layer == 0 && p < 0) return L"Preset principal · SoundFont";
+    switch (p) {
+    case 0: return L"Piano acústico · Grand"; case 1: return L"Piano acústico · Bright";
+    case 2: return L"Piano elétrico · Grand"; case 3: return L"Piano Honky-Tonk";
+    case 4: return L"Piano elétrico · Rhodes"; case 5: return L"Piano elétrico · DX";
+    case 6: return L"Cravo"; case 7: return L"Clavinet";
+    case 32: return L"Baixo acústico"; case 33: return L"Baixo elétrico";
+    case 34: return L"Baixo palhetado"; case 35: return L"Baixo fretless";
+    case 36: return L"Baixo slap 1"; case 37: return L"Baixo slap 2";
+    case 38: return L"Synth bass 1"; case 39: return L"Synth bass 2";
+    case 80: return L"Lead square"; case 81: return L"Lead saw"; case 83: return L"Lead chiff";
+    case 88: return L"Pad New Age"; case 89: return L"Pad Warm"; case 90: return L"Pad Polysynth";
+    case 91: return L"Pad Choir"; case 92: return L"Pad Bowed"; case 93: return L"Pad Metallic";
+    case 94: return L"Pad Halo"; case 95: return L"Pad Sweep";
+    default: return L"GM · Programa " + std::to_wstring(std::max(0, p));
+    }
+}
+
 std::wstring gStatusMessage = L"Inicializando áudio e MIDI...";
 
 float gEqLow = 0.0f;
@@ -261,20 +323,20 @@ float gDrive = 0.0f;
 float gStereoWidth = 1.0f;
 
 // SMK37 Studio design tokens — warm studio amber, sea-glass teal and deep carbon.
-const Color C_BG(255, 11, 16, 22);
-const Color C_HEADER(255, 17, 25, 34);
-const Color C_SURFACE(255, 18, 26, 35);
-const Color C_CARD(255, 25, 37, 48);
-const Color C_CARD_ALT(255, 34, 49, 61);
-const Color C_BORDER(255, 43, 59, 71);
-const Color C_WHITE(255, 244, 246, 247);
-const Color C_GRAY(255, 166, 180, 190);
-const Color C_AMBER(255, 242, 185, 104);
-const Color C_AMBER_DARK(255, 57, 42, 24);
-const Color C_CYAN(255, 121, 185, 242);
-const Color C_CORAL(255, 255, 129, 120);
-const Color C_GREEN(255, 85, 214, 166);
-const Color C_TEAL(255, 89, 215, 194);
+const Color C_BG(255, 12, 16, 24);
+const Color C_HEADER(255, 17, 23, 34);
+const Color C_SURFACE(255, 20, 28, 41);
+const Color C_CARD(255, 26, 36, 52);
+const Color C_CARD_ALT(255, 34, 47, 67);
+const Color C_BORDER(255, 55, 70, 91);
+const Color C_WHITE(255, 240, 245, 252);
+const Color C_GRAY(255, 157, 173, 194);
+const Color C_AMBER(255, 72, 211, 199);
+const Color C_AMBER_DARK(255, 22, 54, 63);
+const Color C_CYAN(255, 139, 151, 255);
+const Color C_CORAL(255, 255, 126, 143);
+const Color C_GREEN(255, 91, 221, 171);
+const Color C_TEAL(255, 79, 195, 222);
 
 std::wstring appDirectory() {
     wchar_t path[MAX_PATH]{};
@@ -536,10 +598,10 @@ void drawPadPage(Graphics& g, const Layout& l) {
     const float padW = (gridCard.Width - 58.0f - gapX * 3.0f) / 4.0f;
     const float padH = std::min(92.0f, (gridCard.Height - 125.0f - gapY * 3.0f) / 4.0f);
     const std::array<Color, 8> palette{
-        Color(255, 44, 54, 66), Color(255, 29, 54, 66),
-        Color(255, 58, 42, 56), Color(255, 61, 52, 34),
-        Color(255, 48, 39, 64), Color(255, 24, 59, 52),
-        Color(255, 62, 44, 36), Color(255, 27, 53, 67)
+        Color(255, 29, 53, 72), Color(255, 29, 66, 77),
+        Color(255, 42, 47, 78), Color(255, 36, 61, 78),
+        Color(255, 47, 49, 82), Color(255, 25, 71, 68),
+        Color(255, 50, 56, 75), Color(255, 29, 65, 81)
     };
 
     for (int i = 0; i < 16; ++i) {
@@ -552,21 +614,24 @@ void drawPadPage(Graphics& g, const Layout& l) {
         drawText(g, std::to_wstring(i + 1).insert(0, i < 9 ? L"0" : L""),
                  pad.X + 12.0f, pad.Y + 10.0f, 11.0f,
                  selected ? C_AMBER : C_GRAY, true);
-        drawText(g, L"PAD " + std::to_wstring(i + 1), pad.X + pad.Width / 2.0f,
-                 pad.Y + pad.Height / 2.0f - 3.0f, 15.0f, C_WHITE, true,
-                 Gdiplus::StringAlignmentCenter);
-        drawText(g, L"GM · MIDI 10", pad.X + pad.Width / 2.0f,
-                 pad.Y + pad.Height - 23.0f, 10.0f, selected ? C_AMBER : C_GRAY,
+        drawTextBox(g, drumPadLabel(gSelectedDrumKit, i),
+                    RectF(pad.X + 8.0f, pad.Y + pad.Height / 2.0f - 16.0f,
+                          pad.Width - 16.0f, 28.0f), 11.0f, C_WHITE, true);
+        drawText(g, L"MIDI 10 · PAD " + std::to_wstring(i + 1), pad.X + pad.Width / 2.0f,
+                 pad.Y + pad.Height - 23.0f, 9.0f, selected ? C_AMBER : C_GRAY,
                  false, Gdiplus::StringAlignmentCenter);
         addButton(BtnPadBase + i, pad);
     }
 
     const float rx = infoCard.X + 22.0f;
     const float rw = infoCard.Width - 44.0f;
-    drawText(g, L"PACOTE DE SONS", rx, infoCard.Y + 85.0f, 11.0f, C_GRAY, true);
-    fillRound(g, RectF(rx, infoCard.Y + 108.0f, rw, 40.0f), C_CARD_ALT, C_BORDER, 10.0f, 1.0f);
-    drawText(g, L"GENERAL MIDI · PAD KIT PADRÃO", rx + rw / 2.0f, infoCard.Y + 120.0f,
-             11.0f, C_WHITE, true, Gdiplus::StringAlignmentCenter);
+    drawText(g, L"BIBLIOTECA DE DRUM KITS", rx, infoCard.Y + 85.0f, 11.0f, C_GRAY, true);
+    const std::wstring activeKit = gSelectedDrumKit >= 0 && gSelectedDrumKit < static_cast<int>(DrumKitCatalog.size())
+        ? DrumKitCatalog[static_cast<size_t>(gSelectedDrumKit)].name : L"SoundFont GM";
+    drawButton(g, BtnDrumKitSelect,
+        RectF(rx, infoCard.Y + 108.0f, rw, 44.0f), activeKit + L"  ▾", true, false, 11.0f);
+    drawTextBox(g, L"23 opções · selecione um kit para alterar os 16 pads",
+        RectF(rx, infoCard.Y + 153.0f, rw, 18.0f), 9.0f, C_GRAY, false, Gdiplus::StringAlignmentNear);
     drawText(g, L"ROTEAMENTO MIDI", rx, infoCard.Y + 177.0f, 11.0f, C_GRAY, true);
     drawPill(g, RectF(rx, infoCard.Y + 199.0f, 108.0f, 27.0f), L"CANAL 10", C_AMBER_DARK, C_AMBER);
     drawPill(g, RectF(rx + 116.0f, infoCard.Y + 199.0f, 125.0f, 27.0f), L"NOTA BASE 36", C_CARD_ALT, C_CYAN);
@@ -603,11 +668,9 @@ void drawMixerPage(Graphics& g, const Layout& l) {
         RectF card(l.body.X + i * (cardW + gap), top, cardW, cardH);
         drawCard(g, card, L"CAMADA 0" + std::to_wstring(i + 1), names[i]);
         drawText(g, L"INSTRUMENTO", card.X + 18.0f, card.Y + 88.0f, 10.0f, C_GRAY, true);
-        std::wstring program = i == 0 && gLayerPrograms[i] < 0 ? L"Preset principal do SF2" :
-            L"GM " + std::to_wstring(std::max(0, gLayerPrograms[i]));
         drawButton(g, BtnLayerProgramBase + i,
             RectF(card.X + 16.0f, card.Y + 112.0f, card.Width - 32.0f, 38.0f),
-            program, false, false, 10.0f);
+            layerProgramName(i), false, false, 10.0f);
         drawSlider(g, SliderLayer0 + i, card.X + 18.0f, card.Y + 187.0f,
                    card.Width - 36.0f, 0.0f, 1.0f, gLayerVolumes[i],
                    L"VOLUME", percentText(gLayerVolumes[i]));
@@ -617,6 +680,11 @@ void drawMixerPage(Graphics& g, const Layout& l) {
                  (gLayerOctaves[i] > 0 ? L"+" : L"") + std::to_wstring(gLayerOctaves[i]),
                  C_CARD_ALT, C_CYAN);
         drawButton(g, BtnLayerOctPlusBase + i, RectF(card.X + 160.0f, card.Y + 282.0f, 42.0f, 34.0f), L"+");
+        const std::wstring learnLabel = (gMidiLearnLayer == i) ? L"MOVA O FADER FÍSICO AGORA" :
+            (gLayerMidiCc[i] >= 0 ? L"CC " + std::to_wstring(gLayerMidiCc[i]) + L" · REAPRENDER" : L"APRENDER FADER FÍSICO");
+        drawButton(g, BtnLayerMidiLearnBase + i,
+            RectF(card.X + 16.0f, card.Y + 326.0f, card.Width - 32.0f, 36.0f),
+            learnLabel, gMidiLearnLayer == i, gLayerMidiCc[i] >= 0, 9.5f);
     }
 
     const float footerY = top + cardH + 10.0f;
@@ -663,7 +731,10 @@ void drawTimbresPage(Graphics& g, const Layout& l) {
         drawText(g, names[i], layerCard.X + 20.0f, y, 11.0f, C_WHITE, true);
         drawText(g, percentText(gLayerVolumes[i]), layerCard.X + layerCard.Width - 20.0f,
                  y, 11.0f, C_AMBER, true, Gdiplus::StringAlignmentFar);
-        drawSlider(g, SliderLayer0 + i, layerCard.X + 20.0f, y + 27.0f,
+        drawButton(g, BtnLayerProgramBase + i,
+            RectF(layerCard.X + 20.0f, y + 15.0f, std::min(340.0f, layerCard.Width - 40.0f), 22.0f),
+            layerProgramName(i), false, false, 9.0f);
+        drawSlider(g, SliderLayer0 + i, layerCard.X + 20.0f, y + 43.0f,
                    layerCard.Width - 40.0f, 0.0f, 1.0f, gLayerVolumes[i], L"");
     }
 
@@ -1084,9 +1155,9 @@ void showLayerProgramMenu(HWND window, int x, int y, int layer) {
     HMENU menu = CreatePopupMenu();
     struct Tone { int program; const wchar_t* label; };
     static constexpr Tone layer0[] = {
-        {-1, L"Preset principal do SF2"}, {0, L"Acoustic Grand Piano"},
-        {1, L"Bright Acoustic Piano"}, {2, L"Electric Grand Piano"},
-        {3, L"Honky-Tonk Piano"}
+        {-1, L"Preset principal do SoundFont"}, {0, L"Piano acústico · Grand"},
+        {1, L"Piano acústico · Bright"}, {2, L"Piano elétrico · Grand"},
+        {3, L"Piano Honky-Tonk"}
     };
     static constexpr Tone layer1[] = {
         {88, L"Pad New Age"}, {89, L"Pad Warm"}, {90, L"Pad Polysynth"},
@@ -1095,14 +1166,14 @@ void showLayerProgramMenu(HWND window, int x, int y, int layer) {
         {81, L"Lead Sawtooth"}, {83, L"Lead Chiff"}
     };
     static constexpr Tone layer2[] = {
-        {4, L"Electric Piano 1 · Rhodes"}, {5, L"Electric Piano 2 · DX"},
-        {6, L"Harpsichord"}, {7, L"Clavinet"}, {88, L"Pad New Age"},
+        {4, L"Piano elétrico 1 · Rhodes"}, {5, L"Piano elétrico 2 · DX"},
+        {6, L"Cravo"}, {7, L"Clavinet"}, {88, L"Pad New Age"},
         {89, L"Pad Warm"}
     };
     static constexpr Tone layer3[] = {
-        {32, L"Acoustic Bass"}, {33, L"Fingered Electric Bass"},
-        {34, L"Picked Bass"}, {35, L"Fretless Bass"},
-        {36, L"Slap Bass 1"}, {37, L"Slap Bass 2"},
+        {32, L"Baixo acústico"}, {33, L"Baixo elétrico"},
+        {34, L"Baixo palhetado"}, {35, L"Baixo fretless"},
+        {36, L"Baixo slap 1"}, {37, L"Baixo slap 2"},
         {38, L"Synth Bass 1"}, {39, L"Synth Bass 2"}
     };
 
@@ -1799,8 +1870,43 @@ void flashRgbPad(HWND hwnd, int pad) {
     SetTimer(hwnd, RgbTouchTimerBase + pad, 420, nullptr);
 }
 
+void showDrumKitMenu(HWND window, int x, int y) {
+    HMENU menu = CreatePopupMenu();
+    for (size_t i = 0; i < DrumKitCatalog.size(); ++i) {
+        const UINT id = 12000u + static_cast<UINT>(i);
+        AppendMenuW(menu, MF_STRING | (gSelectedDrumKit == static_cast<int>(i) ? MF_CHECKED : 0),
+                    id, DrumKitCatalog[i].name);
+    }
+    const UINT selected = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, x, y, 0, window, nullptr);
+    DestroyMenu(menu);
+    if (selected >= 12000u && selected < 12000u + DrumKitCatalog.size()) {
+        gSelectedDrumKit = static_cast<int>(selected - 12000u);
+        const auto& kit = DrumKitCatalog[static_cast<size_t>(gSelectedDrumKit)];
+        if (gAudio) gAudio->setDrumKit(gSelectedDrumKit, kit.nativeKitId, kit.sampleBank);
+        const std::wstring ini = appDirectory() + L"\\SMK37Pro.ini";
+        const std::wstring kitValue = std::to_wstring(gSelectedDrumKit);
+        WritePrivateProfileStringW(L"DrumPads", L"SelectedKit", kitValue.c_str(), ini.c_str());
+        gStatusMessage = L"Kit carregado: " + std::wstring(kit.name);
+    }
+    InvalidateRect(window, nullptr, FALSE);
+}
+
+void saveLayerMidiMappings() {
+    const std::wstring ini = appDirectory() + L"\\SMK37Pro.ini";
+    for (int layer = 0; layer < 4; ++layer) {
+        const std::wstring key = L"Layer" + std::to_wstring(layer + 1) + L"CC";
+        const std::wstring value = std::to_wstring(gLayerMidiCc[layer]);
+        WritePrivateProfileStringW(L"Controller", key.c_str(), value.c_str(), ini.c_str());
+    }
+}
+
 void applyButton(HWND hwnd, int id, int x, int y) {
-    if (id == BtnMidi) showMidiMenu(hwnd, x, y);
+    if (id == BtnDrumKitSelect) showDrumKitMenu(hwnd, x, y);
+    else if (id >= BtnLayerMidiLearnBase && id < BtnLayerMidiLearnBase + 4) {
+        gMidiLearnLayer = id - BtnLayerMidiLearnBase;
+        gStatusMessage = L"Aprendendo Fader " + std::to_wstring(gMidiLearnLayer + 1) + L" · mova o controle físico do SMK-37.";
+    }
+    else if (id == BtnMidi) showMidiMenu(hwnd, x, y);
     else if (id == BtnAudio) showAudioMenu(hwnd, x, y);
     else if (id == BtnPreset) showPresetMenu(hwnd, x, y);
     else if (id == BtnFavorite) { gFavorite = !gFavorite; InvalidateRect(hwnd, nullptr, FALSE); }
@@ -1821,8 +1927,8 @@ void applyButton(HWND hwnd, int id, int x, int y) {
         flashRgbPad(hwnd, gRgbSelectedPad);
     } else if (id >= BtnRgbPaletteBase && id < BtnRgbPaletteBase + 8) {
         static constexpr RgbColor palette[8] = {
-            {183,239,0}, {0,229,255}, {255,61,113}, {255,184,0},
-            {157,78,221}, {0,245,155}, {255,107,53}, {255,255,255}
+            {72,211,199}, {94,151,255}, {163,132,255}, {255,126,143},
+            {64,185,255}, {91,221,171}, {255,167,89}, {255,255,255}
         };
         gPadColors[gRgbSelectedPad] = palette[id - BtnRgbPaletteBase];
         if (gRgbMode == RgbMode::Static) {
@@ -1967,12 +2073,40 @@ LRESULT CALLBACK windowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPara
     case MidiUiEventMessage: {
         const uint32_t packed = static_cast<uint32_t>(wParam);
         const uint8_t status = static_cast<uint8_t>(packed & 0xFFu);
-        const int note = static_cast<int>((packed >> 8u) & 0x7Fu);
-        const int velocity = static_cast<int>((packed >> 16u) & 0x7Fu);
-        const bool noteOn = (status & 0xF0u) == 0x90u && velocity > 0;
+        const int data1 = static_cast<int>((packed >> 8u) & 0x7Fu);
+        const int data2 = static_cast<int>((packed >> 16u) & 0x7Fu);
+        const bool noteOn = (status & 0xF0u) == 0x90u && data2 > 0;
+        const bool controlChange = (status & 0xF0u) == 0xB0u;
         const int channel = status & 0x0Fu;
+        if (controlChange) {
+            const int cc = data1;
+            if (gMidiLearnLayer >= 0 && gMidiLearnLayer < 4) {
+                const int target = gMidiLearnLayer;
+                if (cc <= 119 && cc != 64) {
+                    for (int i = 0; i < 4; ++i) if (i != target && gLayerMidiCc[i] == cc) gLayerMidiCc[i] = -1;
+                    gLayerMidiCc[target] = cc;
+                    gMidiLearnLayer = -1;
+                    gLayerVolumes[target] = static_cast<float>(data2) / 127.0f;
+                    if (gAudio) gAudio->setLayerVolume(target, gLayerVolumes[target]);
+                    saveLayerMidiMappings();
+                    gStatusMessage = L"Fader vinculado · CC " + std::to_wstring(cc) + L" → Camada " + std::to_wstring(target + 1);
+                } else {
+                    gStatusMessage = L"CC não permitido para fader. Mova um controle configurado como CC de 0 a 119 (exceto sustain).";
+                }
+            } else {
+                for (int i = 0; i < 4; ++i) {
+                    if (gLayerMidiCc[i] == cc) {
+                        gLayerVolumes[i] = static_cast<float>(data2) / 127.0f;
+                        if (gAudio) gAudio->setLayerVolume(i, gLayerVolumes[i]);
+                        gStatusMessage = L"Camada " + std::to_wstring(i + 1) + L" · CC " + std::to_wstring(cc) + L" · " + std::to_wstring(data2) + L"/127";
+                    }
+                }
+            }
+            InvalidateRect(hwnd, nullptr, FALSE);
+            return 0;
+        }
         if (noteOn && channel == 9) {
-            const int pad = padIndexForRawMidiNote(note);
+            const int pad = padIndexForRawMidiNote(data1);
             if (pad >= 0) {
                 gSelectedPad = pad;
                 flashRgbPad(hwnd, pad);
@@ -1992,14 +2126,28 @@ LRESULT CALLBACK windowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPara
         gMidiOut->connectBestMatch();
         loadRgbSettings();
         const std::wstring ini = appDirectory() + L"\\SMK37Pro.ini";
+        gSelectedDrumKit = std::clamp(GetPrivateProfileIntW(L"DrumPads", L"SelectedKit", 0, ini.c_str()), 0, 22);
+        for (int i = 0; i < 4; ++i) {
+            const std::wstring key = L"Layer" + std::to_wstring(i + 1) + L"CC";
+            gLayerMidiCc[i] = GetPrivateProfileIntW(L"Controller", key.c_str(), -1, ini.c_str());
+        }
         gStartupSoundEnabled = GetPrivateProfileIntW(L"General", L"StartupSoundEnabled", 1, ini.c_str()) != 0;
         std::wstring chimeError;
         gAudio->loadStartupChime(appDirectory() + L"\\assets\\smk37_startup.wav", chimeError);
         gAudio->setStartupChimeEnabled(gStartupSoundEnabled);
+        const std::wstring assets = appDirectory() + L"\\assets\\drumkits\\genres\\";
+        std::wstring drumError;
+        gAudio->loadDrumSamplePack(0, assets + L"jazz_live", drumError);
+        gAudio->loadDrumSamplePack(1, assets + L"urban_808", drumError);
+        gAudio->loadDrumSamplePack(2, assets + L"house_core", drumError);
+        gAudio->loadWorshipAtmosSamples(appDirectory() + L"\\assets\\drumkits\\eagle_call.wav",
+            appDirectory() + L"\\assets\\drumkits\\eagle_call_reverb.wav", drumError);
         gAudio->initialize();
         gMidi->refresh();
         connectBestMidiDevice();
         loadBundledSoundFont();
+        const auto& selectedKit = DrumKitCatalog[static_cast<size_t>(gSelectedDrumKit)];
+        gAudio->setDrumKit(gSelectedDrumKit, selectedKit.nativeKitId, selectedKit.sampleBank);
         setRgbMode(hwnd, gRgbMode);
         gAudio->setMasterVolume(gMasterVolume);
         if (gStartupSoundEnabled) gAudio->triggerStartupChime();
