@@ -40,6 +40,9 @@ public:
     void setMasterVolume(float volume);
     void setLayerVolume(int layer, float volume);
     void setLayerProgram(int layer, int program);
+    bool loadDrumSamplePack(int sampleBank, const std::wstring& directory, std::wstring& error);
+    bool loadWorshipAtmosSamples(const std::wstring& eaglePath, const std::wstring& echoPath, std::wstring& error);
+    void setDrumKit(int catalogIndex, int nativeKitId, int sampleBank);
     void setLayerOctaveShift(int layer, int octaves);
     void setOctaveShift(int octaves);
     void setDelayMix(float value);
@@ -65,6 +68,7 @@ public:
 
 private:
     struct QueuedEvent { uint32_t message = 0; };
+    struct PadSampleVoice { bool active = false; int bank = -1; int pad = -1; size_t cursor = 0; float gain = 0.0f; };
     struct Voice {
         bool active = false;
         bool keyDown = false;
@@ -81,6 +85,8 @@ private:
     void applyEffects(float* output, ma_uint32 frameCount);
     void drainEvents();
     void applyMidi(uint32_t message);
+    void startPadSampleVoice(int bank, int pad, int velocity);
+    void renderPadSampleVoices(float* output, ma_uint32 frameCount);
     void stopDevice();
     bool startDevice(size_t index);
     static std::wstring utf8ToWide(const char* text);
@@ -149,6 +155,12 @@ private:
     float testTonePhase_ = 0.0f;
     std::vector<tsf*> retainedSynths_;
     std::array<Voice, 96> voices_{};
+    // Immutable sample banks are loaded before the audio device starts; the callback reads them without locks.
+    std::array<std::array<std::vector<float>, 16>, 4> padSampleBanks_{};
+    std::array<PadSampleVoice, 32> padSampleVoices_{};
+    std::atomic<int> activeDrumKit_{0};
+    std::atomic<int> activeDrumNativeKit_{0};
+    std::atomic<int> activeDrumSampleBank_{-1};
     std::array<bool, 16> sustain_{};
     std::array<float, 16> channelVolume_{};
     std::array<float, 16> pitchBend_{};
