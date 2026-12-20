@@ -2126,7 +2126,7 @@ LRESULT CALLBACK windowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPara
         gMidiOut->connectBestMatch();
         loadRgbSettings();
         const std::wstring ini = appDirectory() + L"\\SMK37Pro.ini";
-        gSelectedDrumKit = std::clamp(GetPrivateProfileIntW(L"DrumPads", L"SelectedKit", 0, ini.c_str()), 0, 22);
+        gSelectedDrumKit = std::clamp(static_cast<int>(GetPrivateProfileIntW(L"DrumPads", L"SelectedKit", 0, ini.c_str())), 0, 22);
         for (int i = 0; i < 4; ++i) {
             const std::wstring key = L"Layer" + std::to_wstring(i + 1) + L"CC";
             gLayerMidiCc[i] = GetPrivateProfileIntW(L"Controller", key.c_str(), -1, ini.c_str());
