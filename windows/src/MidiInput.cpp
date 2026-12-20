@@ -91,8 +91,10 @@ void CALLBACK MidiInput::midiCallback(
             self->messagesReceived_.fetch_add(1, std::memory_order_relaxed);
             self->lastMessage_.store(packed, std::memory_order_relaxed);
             self->audio_.sendMidi(packed);
-            if (self->messageHandler_ && (status & 0xF0u) == 0x90u &&
-                (status & 0x0Fu) == 9u && ((packed >> 16u) & 0x7Fu) > 0u)
+            const bool isPadNoteOn = (status & 0xF0u) == 0x90u &&
+                (status & 0x0Fu) == 9u && ((packed >> 16u) & 0x7Fu) > 0u;
+            const bool isControlChange = (status & 0xF0u) == 0xB0u;
+            if (self->messageHandler_ && (isPadNoteOn || isControlChange))
                 self->messageHandler_(packed);
         }
     } else if (message == MIM_ERROR || message == MIM_MOREDATA) {
