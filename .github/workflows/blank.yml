@@ -488,10 +488,36 @@ jobs:
           from pathlib import Path
           import sys
 
+          # v51: full workspace information-architecture redesign.
+          cat .smk37-ui-v51/part-*.b64 > "$RUNNER_TEMP/smk37-ui-v51.patch.b64"
+          echo "c38f2e18e9b221959987f797280680356e325778509c3c88539110d4551651c0  $RUNNER_TEMP/smk37-ui-v51.patch.b64" | sha256sum --check
+          base64 --decode "$RUNNER_TEMP/smk37-ui-v51.patch.b64" > "$RUNNER_TEMP/smk37-ui-v51.patch.gz"
+          gzip --test "$RUNNER_TEMP/smk37-ui-v51.patch.gz"
+          gzip --decompress --stdout "$RUNNER_TEMP/smk37-ui-v51.patch.gz" > "$RUNNER_TEMP/smk37-ui-v51.patch"
+          echo "7bbf233721a165024a42ddcdf1f3a606162c093869d9184ba0ce0e3a9e81712e  $RUNNER_TEMP/smk37-ui-v51.patch" | sha256sum --check
+          (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-ui-v51.patch")
+          python3 - "$PROJECT_DIR/app/build.gradle.kts" <<'PY'
+          from pathlib import Path
+          import sys
+
+          path = Path(sys.argv[1])
+          source = path.read_text()
+          replacements = {
+              "versionCode = 33": "versionCode = 34",
+              'versionName = "3.2.0"': 'versionName = "3.3.0"',
+          }
+          for before, after in replacements.items():
+              if source.count(before) != 1:
+                  raise SystemExit(f"Expected exactly one version marker: {before}")
+              source = source.replace(before, after, 1)
+          path.write_text(source)
+          PY
+          grep -q 'versionCode = 34' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'versionName = "3.3.0"' "$PROJECT_DIR/app/build.gradle.kts"
           root = Path(sys.argv[1])
           checks = [
-              ("versionCode 33", "app/build.gradle.kts", "versionCode = 33"),
-              ("versionName 3.2.0", "app/build.gradle.kts", 'versionName = "3.2.0"'),
+              ("versionCode 34", "app/build.gradle.kts", "versionCode = 34"),
+              ("versionName 3.3.0", "app/build.gradle.kts", 'versionName = "3.3.0"'),
               ("compileSdk 36", "app/build.gradle.kts", "compileSdk = 36"),
               ("targetSdk 36", "app/build.gradle.kts", "targetSdk = 36"),
               ("NDK r28c", "app/build.gradle.kts", 'ndkVersion = "28.2.13676358"'),
@@ -508,6 +534,10 @@ jobs:
               ("performance packs label", "app/src/main/java/com/smk37/companion/ui/components/SynthSection.kt", "PACOTES DE PERFORMANCE"),
               ("FX filter groups", "app/src/main/java/com/smk37/companion/ui/components/EffectsSection.kt", "selectedProcessorGroup"),
               ("physical RGB matrix preview", "app/src/main/java/com/smk37/companion/ui/RgbControlScreen.kt", "MATRIZ REAL DO SMK-37"),
+              ("independent workspace navigation", "app/src/main/java/com/smk37/companion/ui/WorkspaceNavigation.kt", "enum class WorkspaceSection"),
+              ("tablet navigation rail", "app/src/main/java/com/smk37/companion/ui/WorkspaceNavigation.kt", "fun WorkspaceNavigationRail("),
+              ("performance dashboard", "app/src/main/java/com/smk37/companion/ui/StageScreen.kt", "private fun PerformanceHome("),
+              ("section navigation shell", "app/src/main/java/com/smk37/companion/MainActivity.kt", "WorkspaceNavigationRail("),
               ("Drum Pads preserved", "app/src/main/java/com/smk37/companion/ui/StageScreen.kt", "DrumPadGrid("),
           ]
           failures = []
