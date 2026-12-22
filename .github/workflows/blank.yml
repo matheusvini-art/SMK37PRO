@@ -521,19 +521,19 @@ jobs:
                   raise SystemExit("Could not locate StageScreen Material imports")
               source = source.replace(anchor, anchor + icon_import + "\n", 1)
 
-          # Keep connection and active scene in the global header only. The Palco page focuses on the currently selected timbre.
+                    # Keep connection and active scene in the global header only. Accept an already-refined source.
           midi_import = "import com.smk37.companion.ui.theme.MidiOnline\\n"
           if source.count(midi_import) == 1:
               source = source.replace(midi_import, "", 1)
+
           connection_block = """    val connectionLabel = when {
               uiState.isMidiConnected -> uiState.connectedDeviceName ?: "SMK-37 conectado"
               uiState.usbMidiEnabled -> "Procurando teclado MIDI"
               else -> "Teclado MIDI desconectado"
           }
           """
-          if source.count(connection_block) != 1:
-              raise SystemExit("Could not locate duplicated Palco connection state")
-          source = source.replace(connection_block, "", 1)
+          if source.count(connection_block) == 1:
+              source = source.replace(connection_block, "", 1)
 
           old_hero = """                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                       Box(Modifier.size(9.dp).background(if (uiState.isMidiConnected) MidiOnline else SoftGray, RoundedCornerShape(50)))
@@ -570,9 +570,10 @@ jobs:
                       Text("Banco principal  ·  ${preset.soundFontLabel}", color = LimeAccent, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                   }
           """
-          if source.count(old_hero) != 1:
-              raise SystemExit("Could not locate duplicated Palco scene/timbre content")
-          source = source.replace(old_hero, new_hero, 1)
+          if source.count(old_hero) == 1:
+              source = source.replace(old_hero, new_hero, 1)
+          elif "TIMBRE SELECIONADO" not in source or "PAINEL DE PERFORMANCE" not in source:
+              raise SystemExit("Palco content is neither the legacy hero nor the refined performance panel")
           path.write_text(source)
           PY
           grep -q 'versionCode = 34' "$PROJECT_DIR/app/build.gradle.kts"
