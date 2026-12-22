@@ -454,17 +454,35 @@ jobs:
           grep -q 'fun panicStop()' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
           # v50: professional UX/UI information architecture and responsive performance workspace.
           base64 --decode .smk37-update-v50/patch.b64 > "$RUNNER_TEMP/smk37-update-v50.patch.gz"
-          echo "79adbf8234de2108d9eb9cf88bd59537f03e649ee2bb020cc10df48ea5dc54b7  .smk37-update-v50.patch.b64" | sha256sum --check
-          echo "693c5639b190898ed805fc9a7005ecbf9f01b43a63044510e81520e59d7ee965  $RUNNER_TEMP/smk37-update-v50.patch.gz" | sha256sum --check
+          echo "5784feaa730e5ff31df02fbe0f03d4688ed18883828698a86370cc4b52e81069  .smk37-update-v50/patch.b64" | sha256sum --check
+          echo "70162ff19aab42c0ea66799baa75bf99b53994f3514d5b04e701eaa975cfe868  $RUNNER_TEMP/smk37-update-v50.patch.gz" | sha256sum --check
           gzip --test "$RUNNER_TEMP/smk37-update-v50.patch.gz"
           gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v50.patch.gz" > "$RUNNER_TEMP/smk37-update-v50.patch"
-          echo "97f18c81e0a193cf166f5c5a5dee8318e423148508e89e490dc698fb6dc3038b  $RUNNER_TEMP/smk37-update-v50.patch" | sha256sum --check
+          echo "a3d09544d44676538f443f150f158cf1c3941e6c5b2893bb7bdf8d666b8df9f8  $RUNNER_TEMP/smk37-update-v50.patch" | sha256sum --check
           (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v50.patch")
+          grep -q 'versionCode = 33' "$PROJECT_DIR/app/build.gradle.kts"
           grep -q 'versionName = "3.2.0"' "$PROJECT_DIR/app/build.gradle.kts"
-          grep -q 'Controles MIDI avançados' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/components/FaderLayerMixerSection.kt"
-          grep -q 'Pacotes de performance' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/components/SynthSection.kt"
+          grep -q 'compileSdk = 36' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'targetSdk = 36' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'ndkVersion = "28.2.13676358"' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'max-page-size=16384' "$PROJECT_DIR/app/src/main/cpp/CMakeLists.txt"
+          grep -q 'fun restartAudioEngine()' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
+          grep -q 'audioRestartJob?.isActive' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
+          grep -q 'isMidiConnected = uiState.isMidiConnected' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/StageScreen.kt"
+          grep -q 'fun testFader(index: Int)' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
+          grep -q 'fun learnModulation()' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
+          grep -q 'is MidiEvent.ProgramChange' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
+          grep -q 'rgbPreviewColorFrames' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/RgbControlScreen.kt"
+          grep -q 'Random(mode.ordinal * 1009' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
+          grep -q 'PATCH MIDI' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/components/FaderLayerMixerSection.kt"
+          grep -q 'PACOTES DE PERFORMANCE' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/components/SynthSection.kt"
           grep -q 'selectedProcessorGroup' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/components/EffectsSection.kt"
-          grep -q 'visibleGroupModes' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/RgbControlScreen.kt"
+          grep -q 'MATRIZ REAL DO SMK-37' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/RgbControlScreen.kt"
+          grep -q 'DrumPadGrid(' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/StageScreen.kt"
+          if grep -q 'android.permission.INTERNET' "$PROJECT_DIR/app/src/main/AndroidManifest.xml"; then
+            echo "Unexpected INTERNET permission; review privacy model before release."
+            exit 1
+          fi
           mkdir -p "$PROJECT_DIR/app/src/main/res/raw"
           python3 - "$PROJECT_DIR/app/src/main/res/raw/smk37_startup.wav" <<'PY'
           import math
@@ -683,12 +701,12 @@ jobs:
         shell: bash
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0" "ndk;27.1.12297006" "cmake;3.22.1"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: "8.9"
+          gradle-version: "8.11.1"
 
       - name: Build Debug APK
         shell: bash
@@ -699,6 +717,31 @@ jobs:
             cat "$RUNNER_TEMP/gradle-build.log"
             exit 1
           fi
+          APK_PATH="$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK_PATH"
+          "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 -v 4 "$APK_PATH" > "$RUNNER_TEMP/zipalign-check.log"
+          NATIVE_CHECK_DIR="$RUNNER_TEMP/smk37-native-check"
+          mkdir -p "$NATIVE_CHECK_DIR"
+          unzip -q "$APK_PATH" 'lib/*/*.so' -d "$NATIVE_CHECK_DIR"
+          READELF="$ANDROID_HOME/ndk/28.2.13676358/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+          mapfile -d '' NATIVE_LIBS < <(find "$NATIVE_CHECK_DIR/lib" -type f -name '*.so' -print0)
+          if (( ${#NATIVE_LIBS[@]} == 0 )); then
+            echo "No native libraries found in the APK."
+            exit 1
+          fi
+          for library in "${NATIVE_LIBS[@]}"; do
+            alignments=$("$READELF" -lW "$library" | awk '$1 == "LOAD" { print $NF }')
+            if [[ -z "$alignments" ]]; then
+              echo "No ELF LOAD segments found in $library"
+              exit 1
+            fi
+            while IFS= read -r alignment; do
+              if (( alignment < 0x4000 )); then
+                echo "16 KiB ELF alignment check failed: $library has LOAD alignment $alignment"
+                exit 1
+              fi
+            done <<< "$alignments"
+          done
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
