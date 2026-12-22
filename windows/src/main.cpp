@@ -555,10 +555,10 @@ void drawSidebar(Graphics& g, const Layout& l) {
     g.DrawLine(&separator, 205.0f, 72.0f, 205.0f, static_cast<float>(l.height - 24));
 
     drawText(g, L"WORKSPACE", l.tabs.X + 12.0f, l.tabs.Y + 14.0f, 9.5f, C_GRAY, true);
-    const std::array<std::wstring, 5> labels{L"Mixer", L"Timbres", L"Efeitos", L"Worship FX", L"Iluminação RGB"};
+    const std::array<std::wstring, 5> labels{L"Mixer", L"Timbres", L"Efeitos", L"Pads", L"RGB"};
     const std::array<std::wstring, 5> details{
-        L"Camadas e níveis", L"Biblioteca e teclado", L"Processamento sonoro",
-        L"Aberturas e atmosferas", L"LEDs do controlador"
+        L"Camadas e faders", L"Instrumentos e teclado", L"Delay, reverb e EQ",
+        L"Kits, samples e transições", L"Cores e animações"
     };
     const std::array<Section, 5> sections{Section::Mixer, Section::Timbres, Section::Effects, Section::Pads, Section::Rgb};
     const std::array<int, 5> ids{BtnTabMixer, BtnTabTimbres, BtnTabEffects, BtnTabPads, BtnTabRgb};
@@ -610,11 +610,11 @@ void drawQuickAccess(Graphics& g, const Layout& l) {
         subtitle = L"Processamento em tempo real para dar forma ao seu som.";
         break;
     case Section::Pads:
-        title = L"Worship FX";
-        subtitle = L"Efeitos de abertura, transição e atmosfera acionados pelos 16 pads.";
+        title = L"Pads";
+        subtitle = L"Dispare sons, transições e samples nos 16 pads.";
         break;
     case Section::Rgb:
-        title = L"Iluminação RGB";
+        title = L"RGB";
         subtitle = L"Configure os 16 LEDs físicos do SMK-37.";
         break;
     }
@@ -636,8 +636,8 @@ void drawPadPage(Graphics& g, const Layout& l) {
     const float leftW = l.body.Width * 0.64f;
     RectF gridCard(l.body.X, l.body.Y, leftW - 9.0f, bodyH);
     RectF infoCard(l.body.X + leftW + 9.0f, l.body.Y, l.body.Width - leftW - 9.0f, bodyH);
-    drawCard(g, gridCard, L"PAINEL DE DISPARO", L"16 efeitos · matriz 4 × 4 · acionamento instantâneo");
-    drawCard(g, infoCard, L"COLEÇÃO DE WORSHIP FX", L"Aberturas, transições e texturas de palco");
+    drawCard(g, gridCard, L"PADS DE PERFORMANCE", L"16 disparos · matriz 4 × 4 · resposta imediata");
+    drawCard(g, infoCard, L"BIBLIOTECA DE SONS", L"Kits, samples e efeitos de palco");
 
     const float gridX = gridCard.X + 20.0f;
     const float gridY = gridCard.Y + 72.0f;
