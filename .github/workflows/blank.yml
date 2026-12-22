@@ -443,6 +443,16 @@ jobs:
           (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v48.patch")
           grep -q 'val landscapeLayout = maxWidth > maxHeight' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/StageScreen.kt"
           grep -q 'DrumPadGrid(landscapeLayout = landscapeLayout' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/StageScreen.kt"
+          # v49: add compact performance controls, Tap Tempo and all-notes-off panic for the shared Android APK.
+          base64 --decode .smk37-update-v49/patch.b64 > "$RUNNER_TEMP/smk37-update-v49.patch.gz"
+          echo "96fa542fae53fc6ec0ad719a76873ac43d6ac91da759ecd295415fc5e3152d3a  $RUNNER_TEMP/smk37-update-v49.patch.gz" | sha256sum --check
+          gzip --test "$RUNNER_TEMP/smk37-update-v49.patch.gz"
+          gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v49.patch.gz" > "$RUNNER_TEMP/smk37-update-v49.patch"
+          echo "9288d11bd2416fb28eedfaf6606a915b502679b9659b15083606f4c68878836f  $RUNNER_TEMP/smk37-update-v49.patch" | sha256sum --check
+          (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v49.patch")
+          grep -q 'private fun StageQuickPerformanceBar' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/StageScreen.kt"
+          grep -q 'fun panicStop()' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
+          grep -q 'versionName = "3.1.1"' "$PROJECT_DIR/app/build.gradle.kts"
           mkdir -p "$PROJECT_DIR/app/src/main/res/raw"
           python3 - "$PROJECT_DIR/app/src/main/res/raw/smk37_startup.wav" <<'PY'
           import math
