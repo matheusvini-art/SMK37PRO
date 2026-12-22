@@ -473,7 +473,7 @@ jobs:
           grep -q 'fun learnModulation()' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
           grep -q 'is MidiEvent.ProgramChange' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
           grep -q 'rgbPreviewColorFrames' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/RgbControlScreen.kt"
-          grep -q 'Random(mode.ordinal * 1009' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
+          grep -q 'val random = Random(mode.ordinal * 1009' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
           grep -q 'PATCH MIDI' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/components/FaderLayerMixerSection.kt"
           grep -q 'PACOTES DE PERFORMANCE' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/components/SynthSection.kt"
           grep -q 'selectedProcessorGroup' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/components/EffectsSection.kt"
