@@ -578,13 +578,13 @@ jobs:
           top = root / "app/src/main/java/com/smk37/companion/ui/components/TopConnectionBar.kt"
 
           source = main.read_text()
-          source = source.replace("import androidx.compose.foundation.layout.weight\n", "")
-          fill_import = "import androidx.compose.foundation.layout.fillMaxWidth\n"
+          source = re.sub(r"(?m)^import androidx\\.compose\\.foundation\\.layout\\.weight\\n", "", source)
+          fill_import = "import androidx.compose.foundation.layout.fillMaxWidth"
           if fill_import not in source:
-              anchor = "import androidx.compose.foundation.layout.fillMaxHeight\n"
+              anchor = "import androidx.compose.ui.unit.dp\\n"
               if anchor not in source:
-                  raise SystemExit("MainActivity layout imports changed unexpectedly")
-              source = source.replace(anchor, anchor + fill_import, 1)
+                  raise SystemExit("MainActivity unit import missing")
+              source = source.replace(anchor, fill_import + "\\n" + anchor, 1)
           main.write_text(source)
 
           source = stage.read_text()
