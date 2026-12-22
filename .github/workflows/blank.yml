@@ -452,7 +452,19 @@ jobs:
           (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v49.patch")
           grep -q 'private fun StageQuickPerformanceBar' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/StageScreen.kt"
           grep -q 'fun panicStop()' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
-          grep -q 'versionName = "3.1.1"' "$PROJECT_DIR/app/build.gradle.kts"
+          # v50: professional UX/UI information architecture and responsive performance workspace.
+          base64 --decode .smk37-update-v50/patch.b64 > "$RUNNER_TEMP/smk37-update-v50.patch.gz"
+          echo "79adbf8234de2108d9eb9cf88bd59537f03e649ee2bb020cc10df48ea5dc54b7  .smk37-update-v50.patch.b64" | sha256sum --check
+          echo "693c5639b190898ed805fc9a7005ecbf9f01b43a63044510e81520e59d7ee965  $RUNNER_TEMP/smk37-update-v50.patch.gz" | sha256sum --check
+          gzip --test "$RUNNER_TEMP/smk37-update-v50.patch.gz"
+          gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v50.patch.gz" > "$RUNNER_TEMP/smk37-update-v50.patch"
+          echo "97f18c81e0a193cf166f5c5a5dee8318e423148508e89e490dc698fb6dc3038b  $RUNNER_TEMP/smk37-update-v50.patch" | sha256sum --check
+          (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v50.patch")
+          grep -q 'versionName = "3.2.0"' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'Controles MIDI avançados' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/components/FaderLayerMixerSection.kt"
+          grep -q 'Pacotes de performance' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/components/SynthSection.kt"
+          grep -q 'selectedProcessorGroup' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/components/EffectsSection.kt"
+          grep -q 'visibleGroupModes' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/RgbControlScreen.kt"
           mkdir -p "$PROJECT_DIR/app/src/main/res/raw"
           python3 - "$PROJECT_DIR/app/src/main/res/raw/smk37_startup.wav" <<'PY'
           import math
