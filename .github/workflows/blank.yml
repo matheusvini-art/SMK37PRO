@@ -508,6 +508,20 @@ jobs:
               source = source.replace(before, after, 1)
           path.write_text(source)
           PY
+          python3 - "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/StageScreen.kt" <<'PY'
+          from pathlib import Path
+          import sys
+
+          path = Path(sys.argv[1])
+          source = path.read_text()
+          icon_import = "import androidx.compose.material3.Icon"
+          if icon_import not in source:
+              anchor = "import androidx.compose.material3.Button\n"
+              if source.count(anchor) != 1:
+                  raise SystemExit("Could not locate StageScreen Material imports")
+              source = source.replace(anchor, anchor + icon_import + "\n", 1)
+          path.write_text(source)
+          PY
           grep -q 'versionCode = 34' "$PROJECT_DIR/app/build.gradle.kts"
           grep -q 'versionName = "3.3.0"' "$PROJECT_DIR/app/build.gradle.kts"
           python3 - "$PROJECT_DIR" <<'PY'
