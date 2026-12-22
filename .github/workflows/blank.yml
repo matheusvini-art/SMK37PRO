@@ -460,6 +460,30 @@ jobs:
           gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v50.patch.gz" > "$RUNNER_TEMP/smk37-update-v50.patch"
           echo "a3d09544d44676538f443f150f158cf1c3941e6c5b2893bb7bdf8d666b8df9f8  $RUNNER_TEMP/smk37-update-v50.patch" | sha256sum --check
           (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v50.patch")
+          # Serialize stream recovery so repeated taps cannot race the Oboe start/stop sequence.
+          python3 - "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt" <<'PY'
+          from pathlib import Path
+          import sys
+
+          path = Path(sys.argv[1])
+          source = path.read_text()
+          if "private var audioRestartJob: Job? = null" not in source:
+              marker = "    private var rgbAnimationJob: Job? = null"
+              if source.count(marker) != 1:
+                  raise SystemExit("Could not locate the MainViewModel job declarations")
+              source = source.replace(marker, marker + "\\n    private var audioRestartJob: Job? = null", 1)
+          old = """    fun restartAudioEngine() {
+                  _uiState.update { it.copy(audioEngineRunning = false, statusMessage = "Recuperando a saída de áudio…") }
+                  viewModelScope.launch(Dispatchers.IO) {"""
+          new = """    fun restartAudioEngine() {
+                  if (audioRestartJob?.isActive == true) return
+                  _uiState.update { it.copy(audioEngineRunning = false, statusMessage = "Recuperando a saída de áudio…") }
+                  audioRestartJob = viewModelScope.launch(Dispatchers.IO) {"""
+          if old not in source:
+              raise SystemExit("Audio recovery method did not match the expected v3.2.0 source")
+          source = source.replace(old, new, 1)
+          path.write_text(source)
+          PY
           python3 - "$PROJECT_DIR" <<'PY'
           from pathlib import Path
           import sys
@@ -473,13 +497,13 @@ jobs:
               ("NDK r28c", "app/build.gradle.kts", 'ndkVersion = "28.2.13676358"'),
               ("ELF 16 KiB flags", "app/src/main/cpp/CMakeLists.txt", "max-page-size=16384"),
               ("audio recovery action", "app/src/main/java/com/smk37/companion/ui/MainViewModel.kt", "fun restartAudioEngine()"),
-              ("audio recovery guard", "app/src/main/java/com/smk37/companion/ui/MainViewModel.kt", "audioRestartJob?.isActive"),
+              ("audio recovery job guard", "app/src/main/java/com/smk37/companion/ui/MainViewModel.kt", "if (audioRestartJob?.isActive == true) return"),
               ("MIDI state wired to faders", "app/src/main/java/com/smk37/companion/ui/StageScreen.kt", "isMidiConnected = uiState.isMidiConnected"),
               ("fader test action", "app/src/main/java/com/smk37/companion/ui/MainViewModel.kt", "fun testFader(index: Int)"),
               ("modulation learn action", "app/src/main/java/com/smk37/companion/ui/MainViewModel.kt", "fun learnModulation()"),
               ("Patch Program Change receiver", "app/src/main/java/com/smk37/companion/ui/MainViewModel.kt", "is MidiEvent.ProgramChange"),
               ("RGB frame preview data", "app/src/main/java/com/smk37/companion/ui/RgbControlScreen.kt", "rgbPreviewColorFrames"),
-              ("deterministic RGB preview", "app/src/main/java/com/smk37/companion/ui/MainViewModel.kt", "val random = Random(mode.ordinal * 1009"),
+              ("RGB preview reuses controller color frames", "app/src/main/java/com/smk37/companion/ui/MainViewModel.kt", "val frames = _uiState.value.rgbPreviewColorFrames.ifEmpty { framesForColorMode(mode) }"),
               ("Patch MIDI UI", "app/src/main/java/com/smk37/companion/ui/components/FaderLayerMixerSection.kt", "PATCH MIDI"),
               ("performance packs label", "app/src/main/java/com/smk37/companion/ui/components/SynthSection.kt", "PACOTES DE PERFORMANCE"),
               ("FX filter groups", "app/src/main/java/com/smk37/companion/ui/components/EffectsSection.kt", "selectedProcessorGroup"),
