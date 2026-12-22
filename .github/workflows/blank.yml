@@ -425,6 +425,15 @@ jobs:
           grep -q 'wideWorkspace = maxWidth >= 900.dp' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/StageScreen.kt"
           grep -q 'val landscapeGrid = maxWidth > maxHeight' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/components/DrumPadGrid.kt"
           grep -q 'val PadPalette' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/theme/Color.kt"
+          # v47: pass the actual device/workspace orientation to the shared pad matrix.
+          base64 --decode .smk37-update-v47/patch.b64 > "$RUNNER_TEMP/smk37-update-v47.patch.gz"
+          echo "28685063aff546d646d49ab1c6c2d3b90d22cdc39e98bd33491149b896fbdfdc  $RUNNER_TEMP/smk37-update-v47.patch.gz" | sha256sum --check
+          gzip --test "$RUNNER_TEMP/smk37-update-v47.patch.gz"
+          gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v47.patch.gz" > "$RUNNER_TEMP/smk37-update-v47.patch"
+          echo "1fece061df53494bbd5e70430a2cccf88a4efaa5441c4a4ac3b891918c7ad6c6  $RUNNER_TEMP/smk37-update-v47.patch" | sha256sum --check
+          (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v47.patch")
+          grep -q 'landscapeLayout = maxWidth > maxHeight' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/StageScreen.kt"
+          grep -q 'val landscapeGrid = landscapeLayout' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/components/DrumPadGrid.kt"
           mkdir -p "$PROJECT_DIR/app/src/main/res/raw"
           python3 - "$PROJECT_DIR/app/src/main/res/raw/smk37_startup.wav" <<'PY'
           import math
