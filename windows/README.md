@@ -74,7 +74,8 @@ O controle RGB utiliza os campos SysEx capturados para o SMK-37 Pro v15 e reprod
 
 ## Compatibilidade e observações
 
-- Aplicativo Windows 10/11, arquitetura x64.\n- Layout redesenhado com barra superior, navegação lateral e área de trabalho principal.\n- A interface mantém o motor de áudio/MIDI separado da camada visual.
+- Aplicativo Windows 10/11, arquitetura x64.
+- Layout redesenhado com barra superior, navegação lateral e área de trabalho principal.\n- A interface mantém o motor de áudio/MIDI separado da camada visual.
 - A conexão USB MIDI class-compliant do SMK-37 Pro não exige driver MIDI adicional.
 - O caminho de áudio depende do endpoint de áudio USB do teclado estar enumerado pelo Windows.
 - Não existe promessa de latência zero. O resultado depende do driver, do período de áudio negociado pelo Windows, do dispositivo e do estado do sistema.
