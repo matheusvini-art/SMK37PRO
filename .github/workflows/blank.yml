@@ -540,6 +540,22 @@ jobs:
               print("SMK37 validation failures: " + ", ".join(failures))
               sys.exit(1)
           PY
+          # Keep only 64-bit ABIs so every packaged native dependency meets the 16 KiB ELF page-alignment check.
+          python3 - "$PROJECT_DIR/app/build.gradle.kts" <<'PY'
+          from pathlib import Path
+          import sys
+
+          path = Path(sys.argv[1])
+          source = path.read_text()
+          legacy = 'abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")'
+          current = 'abiFilters += listOf("arm64-v8a", "x86_64")'
+          if legacy in source:
+              source = source.replace(legacy, current, 1)
+          elif current not in source:
+              raise SystemExit("Could not verify the native ABI filter configuration")
+          path.write_text(source)
+          PY
+          grep -q 'abiFilters += listOf("arm64-v8a", "x86_64")' "$PROJECT_DIR/app/build.gradle.kts"
           mkdir -p "$PROJECT_DIR/app/src/main/res/raw"
           python3 - "$PROJECT_DIR/app/src/main/res/raw/smk37_startup.wav" <<'PY'
           import math
