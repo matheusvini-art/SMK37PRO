@@ -328,21 +328,21 @@ float gChorusRate = 0.65f;
 float gDrive = 0.0f;
 float gStereoWidth = 1.0f;
 
-// SMK37 Studio — carbon surfaces, warm amber actions and sea-glass signal accents.
-const Color C_BG(255, 10, 14, 19);
-const Color C_HEADER(255, 14, 20, 27);
-const Color C_SURFACE(255, 18, 26, 34);
-const Color C_CARD(255, 23, 33, 43);
-const Color C_CARD_ALT(255, 31, 44, 55);
-const Color C_BORDER(255, 48, 63, 74);
-const Color C_WHITE(255, 244, 246, 247);
-const Color C_GRAY(255, 164, 177, 186);
-const Color C_AMBER(255, 242, 185, 104);
-const Color C_AMBER_DARK(255, 57, 43, 27);
-const Color C_CYAN(255, 121, 185, 242);
-const Color C_CORAL(255, 255, 129, 120);
-const Color C_GREEN(255, 85, 214, 166);
-const Color C_TEAL(255, 89, 215, 194);
+// SMK37 Studio — exact shared tokens from the Android design system.
+const Color C_BG(255, 11, 16, 22);             // DeepBlack / canvas
+const Color C_HEADER(255, 18, 26, 35);         // GraphiteSurface
+const Color C_SURFACE(255, 18, 26, 35);        // GraphiteSurface
+const Color C_CARD(255, 25, 37, 48);           // GraphiteCard
+const Color C_CARD_ALT(255, 34, 49, 61);       // Interactive surface
+const Color C_BORDER(255, 43, 59, 71);         // GraphiteBorder
+const Color C_WHITE(255, 244, 246, 247);       // PureWhite
+const Color C_GRAY(255, 166, 180, 190);        // SoftGray
+const Color C_AMBER(255, 242, 185, 104);       // LimeAccent / studio amber
+const Color C_AMBER_DARK(255, 36, 25, 13);     // LimeDarkText
+const Color C_CYAN(255, 121, 185, 242);        // ElectricBlue
+const Color C_CORAL(255, 255, 129, 120);       // CoralAlert
+const Color C_GREEN(255, 85, 214, 166);        // MidiOnline
+const Color C_TEAL(255, 89, 215, 194);         // CyanAccent
 
 std::wstring appDirectory() {
     wchar_t path[MAX_PATH]{};
@@ -950,11 +950,11 @@ UINT dpiForSystem() {
 }
 
 void enablePerMonitorDpiAwareness() {
-    using SetDpiAwarenessFn = BOOL(WINAPI*)(DPI_AWARENESS_CONTEXT);
+    using SetDpiAwarenessFn = BOOL(WINAPI*)(HANDLE);
     const auto setAwareness = reinterpret_cast<SetDpiAwarenessFn>(
         GetProcAddress(GetModuleHandleW(L"user32.dll"), "SetProcessDpiAwarenessContext"));
     if (setAwareness) {
-        setAwareness(reinterpret_cast<DPI_AWARENESS_CONTEXT>(static_cast<INT_PTR>(-4)));
+        setAwareness(reinterpret_cast<HANDLE>(static_cast<INT_PTR>(-4)));
     }
 }
 
