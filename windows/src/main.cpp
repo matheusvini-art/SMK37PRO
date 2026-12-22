@@ -47,6 +47,7 @@ constexpr int BtnAudio = 2;
 constexpr int BtnPreset = 3;
 constexpr int BtnFavorite = 4;
 constexpr int BtnTestAudio = 5;
+constexpr int BtnPanicStop = 7;
 constexpr int BtnLoadSf2 = 6;
 constexpr int BtnTabMixer = 10;
 constexpr int BtnTabTimbres = 11;
@@ -204,6 +205,7 @@ struct Layout {
     RectF presetButton;
     RectF favoriteButton;
     RectF testButton;
+    RectF panicButton;
 };
 
 std::unique_ptr<AudioEngine> gAudio;
@@ -542,7 +544,8 @@ void drawHeader(Graphics& g, const Layout& l) {
     drawButton(g, BtnPreset, l.presetButton, L"SOM PRINCIPAL · " + gActivePresetName, false, false, 10.0f);
     drawButton(g, BtnFavorite, l.favoriteButton, gFavorite ? L"★" : L"☆",
         gFavorite, false, 18.0f);
-    drawButton(g, BtnTestAudio, l.testButton, L"TESTAR ÁUDIO", false, true, 10.0f);
+    drawButton(g, BtnTestAudio, l.testButton, L"TESTAR ÁUDIO", false, true, 9.5f);
+    drawButton(g, BtnPanicStop, l.panicButton, L"PARAR TUDO", false, false, 9.5f);
 }
 
 void drawSidebar(Graphics& g, const Layout& l) {
@@ -971,9 +974,10 @@ Layout makeLayout(HWND window) {
     l.body = RectF(220.0f, 148.0f, static_cast<float>(std::max(600, l.width - 238)), static_cast<float>(std::max(420, l.height - 176)));
     l.midiButton = RectF(258.0f, 16.0f, 132.0f, 40.0f);
     l.audioButton = RectF(398.0f, 16.0f, 146.0f, 40.0f);
-    l.presetButton = RectF(static_cast<float>(l.width - 454), 16.0f, 216.0f, 40.0f);
-    l.favoriteButton = RectF(static_cast<float>(l.width - 226), 16.0f, 38.0f, 40.0f);
-    l.testButton = RectF(static_cast<float>(l.width - 178), 16.0f, 158.0f, 40.0f);
+    l.presetButton = RectF(static_cast<float>(l.width - 510), 16.0f, 190.0f, 40.0f);
+    l.favoriteButton = RectF(static_cast<float>(l.width - 312), 16.0f, 38.0f, 40.0f);
+    l.testButton = RectF(static_cast<float>(l.width - 264), 16.0f, 130.0f, 40.0f);
+    l.panicButton = RectF(static_cast<float>(l.width - 124), 16.0f, 110.0f, 40.0f);
     return l;
 }
 
@@ -1981,6 +1985,12 @@ void applyButton(HWND hwnd, int id, int x, int y) {
     else if (id == BtnPreset) showPresetMenu(hwnd, x, y);
     else if (id == BtnFavorite) { gFavorite = !gFavorite; InvalidateRect(hwnd, nullptr, FALSE); }
     else if (id == BtnTestAudio) { if (gAudio) gAudio->triggerTestTone(); }
+    else if (id == BtnPanicStop) {
+        if (gAudio) gAudio->allNotesOff();
+        gHeldVirtualNote = -1;
+        gStatusMessage = L"PÂNICO · todas as notas foram interrompidas";
+        InvalidateRect(hwnd, nullptr, FALSE);
+    }
     else if (id == BtnLoadSf2) openSoundFont(hwnd);
     else if (id == BtnTabMixer) gSection = Section::Mixer;
     else if (id == BtnTabTimbres) gSection = Section::Timbres;
@@ -2260,6 +2270,15 @@ LRESULT CALLBACK windowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPara
     case WM_SIZE:
         InvalidateRect(hwnd, nullptr, TRUE);
         return 0;
+    case WM_KEYDOWN:
+        if (wParam == VK_ESCAPE) {
+            if (gAudio) gAudio->allNotesOff();
+            gHeldVirtualNote = -1;
+            gStatusMessage = L"PÂNICO · todas as notas foram interrompidas";
+            InvalidateRect(hwnd, nullptr, FALSE);
+            return 0;
+        }
+        break;
     case WM_LBUTTONDOWN:
         onMouseDown(hwnd, GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam));
         return 0;
