@@ -448,6 +448,12 @@ void AudioEngine::sendMidi(uint32_t packedMessage) {
     ReleaseSRWLockExclusive(&queueLock_);
 }
 
+void AudioEngine::allNotesOff() {
+    // Channel 0 clears the four layered keys; channel 9 clears the dedicated pad channel.
+    sendMidi(0xB0u | (123u << 8u));
+    sendMidi(0xB0u | 9u | (123u << 8u));
+}
+
 void AudioEngine::noteOn(int note, int velocity, int channel) {
     const uint32_t message = 0x90u | static_cast<uint32_t>(channel & 0x0F) |
         (static_cast<uint32_t>(note & 0x7F) << 8) |
