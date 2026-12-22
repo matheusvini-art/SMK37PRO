@@ -63,6 +63,7 @@ public:
     void setStartupChimeEnabled(bool enabled);
     std::wstring diagnostics() const;
     void sendMidi(uint32_t packedMessage);
+    void allNotesOff();
     void noteOn(int note, int velocity, int channel = 0);
     void noteOff(int note, int channel = 0);
     void programChange(int program, int channel = 0);
