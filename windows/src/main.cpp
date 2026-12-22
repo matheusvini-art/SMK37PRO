@@ -212,6 +212,7 @@ std::unique_ptr<MidiOutput> gMidiOut;
 std::unique_ptr<Gdiplus::Image> gBanner;
 ULONG_PTR gGdiPlusToken = 0;
 HFONT gSmallFont = nullptr;
+float gUiScale = 1.0f;
 Section gSection = Section::Pads;
 Layout gLayout;
 std::vector<ButtonHit> gButtonHits;
@@ -229,7 +230,12 @@ bool gDragging = false;
 int gDraggingSlider = -1;
 int gHeldVirtualNote = -1;
 int gSelectedMidiInput = -1;
-std::array<RgbColor, 16> gPadColors{};
+std::array<RgbColor, 16> gPadColors{{
+    {242,185,104}, {0,229,255}, {255,61,113}, {255,184,0},
+    {157,78,221}, {0,245,155}, {255,107,53}, {76,201,240},
+    {242,185,104}, {0,229,255}, {255,61,113}, {255,184,0},
+    {157,78,221}, {0,245,155}, {255,107,53}, {76,201,240}
+}};
 int gRgbSelectedPad = 0;
 RgbMode gRgbMode = RgbMode::Static;
 int gRgbBpm = 120;
@@ -642,18 +648,22 @@ void drawPadPage(Graphics& g, const Layout& l) {
         const int col = i % 4;
         RectF pad(gridX + col * (padW + gapX), gridY + row * (padH + gapY), padW, padH);
         const bool selected = (i == gSelectedPad);
-        fillRound(g, pad, selected ? Color(255, 48, 39, 28) : C_CARD,
-                  selected ? C_AMBER : C_BORDER, 10.0f, selected ? 1.6f : 0.8f);
-        fillRound(g, RectF(pad.X + 1.0f, pad.Y + 10.0f, 3.0f, pad.Height - 20.0f),
-                  selected ? C_AMBER : C_TEAL, selected ? C_AMBER : C_TEAL, 1.5f, 0.0f);
-        drawText(g, L"0" + std::to_wstring(i + 1), pad.X + 13.0f, pad.Y + 9.0f,
-                 9.5f, selected ? C_AMBER : C_GRAY, true);
+        const auto& padRgb = gPadColors[static_cast<size_t>(i)];
+        const Color padAccent(255, padRgb.r, padRgb.g, padRgb.b);
+        const Color padTint(selected ? 62 : 24, padRgb.r, padRgb.g, padRgb.b);
+        fillRound(g, pad, selected ? padTint : Color(255, 17, 25, 34),
+                  selected ? padAccent : Color(110, padRgb.r, padRgb.g, padRgb.b),
+                  11.0f, selected ? 1.8f : 1.0f);
+        fillRound(g, RectF(pad.X + 1.0f, pad.Y + 9.0f, 4.0f, pad.Height - 18.0f),
+                  padAccent, padAccent, 2.0f, 0.0f);
+        drawText(g, L"0" + std::to_wstring(i + 1), pad.X + 14.0f, pad.Y + 9.0f,
+                 9.5f, padAccent, true);
         drawTextBox(g, drumPadLabel(gSelectedDrumKit, i),
                     RectF(pad.X + 10.0f, pad.Y + pad.Height / 2.0f - 14.0f,
                           pad.Width - 20.0f, 26.0f), 11.0f, C_WHITE, true);
         drawText(g, L"MIDI " + std::to_wstring(36 + i) + L" · CH 10",
                  pad.X + pad.Width / 2.0f, pad.Y + pad.Height - 19.0f, 8.5f,
-                 selected ? C_AMBER : C_GRAY, false, Gdiplus::StringAlignmentCenter);
+                 selected ? padAccent : C_GRAY, false, Gdiplus::StringAlignmentCenter);
         addButton(BtnPadBase + i, pad);
     }
 
@@ -925,12 +935,36 @@ void drawEffectsPage(Graphics& g, const Layout& l) {
     drawSlider(g, SliderStereoWidth, modulation.X + 20.0f, modulation.Y + 203.0f, cardW - 40.0f, 0.0f, 2.0f, gStereoWidth, L"LARGURA ESTÉREO", std::to_wstring(static_cast<int>(gStereoWidth * 100.0f)) + L"%");
 }
 
+UINT dpiForWindow(HWND window) {
+    using GetDpiForWindowFn = UINT(WINAPI*)(HWND);
+    static const auto getDpi = reinterpret_cast<GetDpiForWindowFn>(
+        GetProcAddress(GetModuleHandleW(L"user32.dll"), "GetDpiForWindow"));
+    return getDpi && window ? std::max(96u, getDpi(window)) : 96u;
+}
+
+UINT dpiForSystem() {
+    using GetDpiForSystemFn = UINT(WINAPI*)();
+    static const auto getDpi = reinterpret_cast<GetDpiForSystemFn>(
+        GetProcAddress(GetModuleHandleW(L"user32.dll"), "GetDpiForSystem"));
+    return getDpi ? std::max(96u, getDpi()) : 96u;
+}
+
+void enablePerMonitorDpiAwareness() {
+    using SetDpiAwarenessFn = BOOL(WINAPI*)(DPI_AWARENESS_CONTEXT);
+    const auto setAwareness = reinterpret_cast<SetDpiAwarenessFn>(
+        GetProcAddress(GetModuleHandleW(L"user32.dll"), "SetProcessDpiAwarenessContext"));
+    if (setAwareness) {
+        setAwareness(reinterpret_cast<DPI_AWARENESS_CONTEXT>(static_cast<INT_PTR>(-4)));
+    }
+}
+
 Layout makeLayout(HWND window) {
     RECT client{};
     GetClientRect(window, &client);
+    gUiScale = static_cast<float>(dpiForWindow(window)) / 96.0f;
     Layout l;
-    l.width = std::max(1L, client.right - client.left);
-    l.height = std::max(1L, client.bottom - client.top);
+    l.width = std::max(1, static_cast<int>(std::lround((client.right - client.left) / gUiScale)));
+    l.height = std::max(1, static_cast<int>(std::lround((client.bottom - client.top) / gUiScale)));
     l.header = RectF(0.0f, 0.0f, static_cast<float>(l.width), 72.0f);
     l.tabs = RectF(12.0f, 84.0f, 190.0f, static_cast<float>(std::max(420, l.height - 108)));
     l.quick = RectF(220.0f, 84.0f, static_cast<float>(std::max(600, l.width - 238)), 52.0f);
@@ -949,6 +983,9 @@ void drawApp(HWND hwnd, HDC hdc) {
     Graphics g(hdc);
     g.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
     g.SetTextRenderingHint(Gdiplus::TextRenderingHintClearTypeGridFit);
+    g.SetPageUnit(Gdiplus::UnitPixel);
+    gUiScale = static_cast<float>(dpiForWindow(hwnd)) / 96.0f;
+    g.ScaleTransform(gUiScale, gUiScale);
     gLayout = makeLayout(hwnd);
 
     SolidBrush background(C_BG);
@@ -2035,13 +2072,15 @@ void applyButton(HWND hwnd, int id, int x, int y) {
 }
 
 bool onMouseDown(HWND hwnd, int x, int y) {
+    const float logicalX = static_cast<float>(x) / gUiScale;
+    const float logicalY = static_cast<float>(y) / gUiScale;
     for (auto it = gSliderHits.rbegin(); it != gSliderHits.rend(); ++it) {
-        if (x >= it->track.X && x <= it->track.X + it->track.Width &&
-            y >= it->track.Y && y <= it->track.Y + it->track.Height) {
+        if (logicalX >= it->track.X && logicalX <= it->track.X + it->track.Width &&
+            logicalY >= it->track.Y && logicalY <= it->track.Y + it->track.Height) {
             gDragging = true;
             gDraggingSlider = it->id;
             SetCapture(hwnd);
-            updateSliderFromX(it->id, static_cast<float>(x));
+            updateSliderFromX(it->id, logicalX);
             InvalidateRect(hwnd, nullptr, FALSE);
             return true;
         }
@@ -2049,7 +2088,7 @@ bool onMouseDown(HWND hwnd, int x, int y) {
 
     if (gSection == Section::Timbres) {
         int note = -1;
-        if (hitVirtualKey(static_cast<float>(x), static_cast<float>(y), note)) {
+        if (hitVirtualKey(logicalX, logicalY, note)) {
             gHeldVirtualNote = note;
             if (gAudio) gAudio->noteOn(note, 100, 0);
             SetCapture(hwnd);
@@ -2059,8 +2098,9 @@ bool onMouseDown(HWND hwnd, int x, int y) {
     }
 
     for (const auto& hit : gButtonHits) {
-        if (x >= hit.rect.X && x <= hit.rect.X + hit.rect.Width &&
-            y >= hit.rect.Y && y <= hit.rect.Y + hit.rect.Height) {
+        if (logicalX >= hit.rect.X && logicalX <= hit.rect.X + hit.rect.Width &&
+            logicalY >= hit.rect.Y && logicalY <= hit.rect.Y + hit.rect.Height) {
+            // Keep original pixels for native popup menus.
             applyButton(hwnd, hit.id, x, y);
             return true;
         }
@@ -2069,12 +2109,14 @@ bool onMouseDown(HWND hwnd, int x, int y) {
 }
 
 void onMouseMove(HWND hwnd, int x, int y) {
+    const float logicalX = static_cast<float>(x) / gUiScale;
+    const float logicalY = static_cast<float>(y) / gUiScale;
     if (gDragging && gDraggingSlider >= 0) {
-        updateSliderFromX(gDraggingSlider, static_cast<float>(x));
+        updateSliderFromX(gDraggingSlider, logicalX);
         InvalidateRect(hwnd, nullptr, FALSE);
     } else if (gHeldVirtualNote >= 0 && gSection == Section::Timbres) {
         int note = -1;
-        const bool overKey = hitVirtualKey(static_cast<float>(x), static_cast<float>(y), note);
+        const bool overKey = hitVirtualKey(logicalX, logicalY, note);
         if (overKey && note != gHeldVirtualNote) {
             if (gAudio) {
                 gAudio->noteOff(gHeldVirtualNote, 0);
@@ -2198,8 +2240,21 @@ LRESULT CALLBACK windowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPara
     }
     case WM_GETMINMAXINFO: {
         auto* limits = reinterpret_cast<MINMAXINFO*>(lParam);
-        limits->ptMinTrackSize.x = 1200;
-        limits->ptMinTrackSize.y = 760;
+        const UINT dpi = dpiForWindow(hwnd);
+        limits->ptMinTrackSize.x = MulDiv(1100, static_cast<int>(dpi), 96);
+        limits->ptMinTrackSize.y = MulDiv(680, static_cast<int>(dpi), 96);
+        return 0;
+    }
+    case WM_DPICHANGED: {
+        const UINT newDpi = HIWORD(wParam);
+        gUiScale = static_cast<float>(std::max(96u, newDpi)) / 96.0f;
+        const auto* suggested = reinterpret_cast<const RECT*>(lParam);
+        if (suggested) {
+            SetWindowPos(hwnd, nullptr, suggested->left, suggested->top,
+                suggested->right - suggested->left, suggested->bottom - suggested->top,
+                SWP_NOZORDER | SWP_NOACTIVATE);
+        }
+        InvalidateRect(hwnd, nullptr, TRUE);
         return 0;
     }
     case WM_SIZE:
@@ -2286,6 +2341,8 @@ LRESULT CALLBACK windowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPara
 } // namespace
 
 int APIENTRY wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand) {
+    enablePerMonitorDpiAwareness();
+    gUiScale = static_cast<float>(dpiForSystem()) / 96.0f;
     Gdiplus::GdiplusStartupInput gdiplusStartupInput;
     if (Gdiplus::GdiplusStartup(&gGdiPlusToken, &gdiplusStartupInput, nullptr) == Gdiplus::Ok)
         loadBanner();
@@ -2300,8 +2357,10 @@ int APIENTRY wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand) {
     wc.hIcon = LoadIconW(nullptr, IDI_APPLICATION);
     RegisterClassExW(&wc);
 
+    const int initialWidth = MulDiv(1500, static_cast<int>(dpiForSystem()), 96);
+    const int initialHeight = MulDiv(980, static_cast<int>(dpiForSystem()), 96);
     HWND hwnd = CreateWindowExW(0, WindowClass, L"SMK37 Studio",
-        WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, 1500, 980,
+        WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, initialWidth, initialHeight,
         nullptr, nullptr, instance, nullptr);
     if (!hwnd) {
         if (gGdiPlusToken) Gdiplus::GdiplusShutdown(gGdiPlusToken);
