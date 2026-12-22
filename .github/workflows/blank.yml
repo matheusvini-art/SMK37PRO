@@ -471,7 +471,7 @@ jobs:
               marker = "    private var rgbAnimationJob: Job? = null"
               if source.count(marker) != 1:
                   raise SystemExit("Could not locate the MainViewModel job declarations")
-              source = source.replace(marker, marker + "\\n    private var audioRestartJob: Job? = null", 1)
+              source = source.replace(marker, marker + "\n    private var audioRestartJob: Job? = null", 1)
           old = """    fun restartAudioEngine() {
                   _uiState.update { it.copy(audioEngineRunning = false, statusMessage = "Recuperando a saída de áudio…") }
                   viewModelScope.launch(Dispatchers.IO) {"""
