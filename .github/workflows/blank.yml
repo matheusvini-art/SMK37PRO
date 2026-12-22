@@ -460,29 +460,62 @@ jobs:
           gzip --decompress --stdout "$RUNNER_TEMP/smk37-update-v50.patch.gz" > "$RUNNER_TEMP/smk37-update-v50.patch"
           echo "a3d09544d44676538f443f150f158cf1c3941e6c5b2893bb7bdf8d666b8df9f8  $RUNNER_TEMP/smk37-update-v50.patch" | sha256sum --check
           (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-update-v50.patch")
-          grep -q 'versionCode = 33' "$PROJECT_DIR/app/build.gradle.kts"
-          grep -q 'versionName = "3.2.0"' "$PROJECT_DIR/app/build.gradle.kts"
-          grep -q 'compileSdk = 36' "$PROJECT_DIR/app/build.gradle.kts"
-          grep -q 'targetSdk = 36' "$PROJECT_DIR/app/build.gradle.kts"
-          grep -q 'ndkVersion = "28.2.13676358"' "$PROJECT_DIR/app/build.gradle.kts"
-          grep -q 'max-page-size=16384' "$PROJECT_DIR/app/src/main/cpp/CMakeLists.txt"
-          grep -q 'fun restartAudioEngine()' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
-          grep -q 'audioRestartJob?.isActive' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
-          grep -q 'isMidiConnected = uiState.isMidiConnected' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/StageScreen.kt"
-          grep -q 'fun testFader(index: Int)' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
-          grep -q 'fun learnModulation()' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
-          grep -q 'is MidiEvent.ProgramChange' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
-          grep -q 'rgbPreviewColorFrames' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/RgbControlScreen.kt"
-          grep -q 'val random = Random(mode.ordinal * 1009' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
-          grep -q 'PATCH MIDI' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/components/FaderLayerMixerSection.kt"
-          grep -q 'PACOTES DE PERFORMANCE' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/components/SynthSection.kt"
-          grep -q 'selectedProcessorGroup' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/components/EffectsSection.kt"
-          grep -q 'MATRIZ REAL DO SMK-37' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/RgbControlScreen.kt"
-          grep -q 'DrumPadGrid(' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/StageScreen.kt"
-          if grep -q 'android.permission.INTERNET' "$PROJECT_DIR/app/src/main/AndroidManifest.xml"; then
-            echo "Unexpected INTERNET permission; review privacy model before release."
-            exit 1
-          fi
+          python3 - "$PROJECT_DIR" <<'PY'
+          from pathlib import Path
+          import sys
+
+          root = Path(sys.argv[1])
+          checks = [
+              ("versionCode 33", "app/build.gradle.kts", "versionCode = 33"),
+              ("versionName 3.2.0", "app/build.gradle.kts", 'versionName = "3.2.0"'),
+              ("compileSdk 36", "app/build.gradle.kts", "compileSdk = 36"),
+              ("targetSdk 36", "app/build.gradle.kts", "targetSdk = 36"),
+              ("NDK r28c", "app/build.gradle.kts", 'ndkVersion = "28.2.13676358"'),
+              ("ELF 16 KiB flags", "app/src/main/cpp/CMakeLists.txt", "max-page-size=16384"),
+              ("audio recovery action", "app/src/main/java/com/smk37/companion/ui/MainViewModel.kt", "fun restartAudioEngine()"),
+              ("audio recovery guard", "app/src/main/java/com/smk37/companion/ui/MainViewModel.kt", "audioRestartJob?.isActive"),
+              ("MIDI state wired to faders", "app/src/main/java/com/smk37/companion/ui/StageScreen.kt", "isMidiConnected = uiState.isMidiConnected"),
+              ("fader test action", "app/src/main/java/com/smk37/companion/ui/MainViewModel.kt", "fun testFader(index: Int)"),
+              ("modulation learn action", "app/src/main/java/com/smk37/companion/ui/MainViewModel.kt", "fun learnModulation()"),
+              ("Patch Program Change receiver", "app/src/main/java/com/smk37/companion/ui/MainViewModel.kt", "is MidiEvent.ProgramChange"),
+              ("RGB frame preview data", "app/src/main/java/com/smk37/companion/ui/RgbControlScreen.kt", "rgbPreviewColorFrames"),
+              ("deterministic RGB preview", "app/src/main/java/com/smk37/companion/ui/MainViewModel.kt", "val random = Random(mode.ordinal * 1009"),
+              ("Patch MIDI UI", "app/src/main/java/com/smk37/companion/ui/components/FaderLayerMixerSection.kt", "PATCH MIDI"),
+              ("performance packs label", "app/src/main/java/com/smk37/companion/ui/components/SynthSection.kt", "PACOTES DE PERFORMANCE"),
+              ("FX filter groups", "app/src/main/java/com/smk37/companion/ui/components/EffectsSection.kt", "selectedProcessorGroup"),
+              ("physical RGB matrix preview", "app/src/main/java/com/smk37/companion/ui/RgbControlScreen.kt", "MATRIZ REAL DO SMK-37"),
+              ("Drum Pads preserved", "app/src/main/java/com/smk37/companion/ui/StageScreen.kt", "DrumPadGrid("),
+          ]
+          failures = []
+          for label, relative_path, marker in checks:
+              path = root / relative_path
+              ok = path.is_file() and marker in path.read_text(errors="replace")
+              print(f"{'PASS' if ok else 'FAIL'}: {label}")
+              if not ok:
+                  failures.append(label)
+
+          manifest_path = root / "app/src/main/AndroidManifest.xml"
+          manifest = manifest_path.read_text(errors="replace") if manifest_path.is_file() else ""
+          no_internet_permission = "android.permission.INTERNET" not in manifest
+          print(f"{'PASS' if no_internet_permission else 'FAIL'}: no INTERNET permission in manifest")
+          if not no_internet_permission:
+              failures.append("unexpected INTERNET permission")
+
+          required_files = [
+              "app/src/main/java/com/smk37/companion/audio/StartupChime.kt",
+              "app/src/main/java/com/smk37/companion/ui/StudioRecorderScreen.kt",
+              "app/src/main/java/com/smk37/companion/recording/StudioMediaMuxer.kt",
+          ]
+          for relative_path in required_files:
+              ok = (root / relative_path).is_file()
+              print(f"{'PASS' if ok else 'FAIL'}: file {relative_path}")
+              if not ok:
+                  failures.append(relative_path)
+
+          if failures:
+              print("SMK37 validation failures: " + ", ".join(failures))
+              sys.exit(1)
+          PY
           mkdir -p "$PROJECT_DIR/app/src/main/res/raw"
           python3 - "$PROJECT_DIR/app/src/main/res/raw/smk37_startup.wav" <<'PY'
           import math
