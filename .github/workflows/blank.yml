@@ -578,45 +578,45 @@ jobs:
           top = root / "app/src/main/java/com/smk37/companion/ui/components/TopConnectionBar.kt"
 
           source = main.read_text()
-          source = source.replace("import androidx.compose.foundation.layout.weight\\n", "")
-          fill_import = "import androidx.compose.foundation.layout.fillMaxWidth\\n"
+          source = source.replace("import androidx.compose.foundation.layout.weight\n", "")
+          fill_import = "import androidx.compose.foundation.layout.fillMaxWidth\n"
           if fill_import not in source:
-              anchor = "import androidx.compose.foundation.layout.fillMaxHeight\\n"
+              anchor = "import androidx.compose.foundation.layout.fillMaxHeight\n"
               if anchor not in source:
                   raise SystemExit("MainActivity layout imports changed unexpectedly")
               source = source.replace(anchor, anchor + fill_import, 1)
           main.write_text(source)
 
           source = stage.read_text()
-          icon_import = "import androidx.compose.material3.Icon\\n"
+          icon_import = "import androidx.compose.material3.Icon\n"
           if icon_import not in source:
-              anchor = "import androidx.compose.material3.Button\\n"
+              anchor = "import androidx.compose.material3.Button\n"
               if anchor not in source:
                   raise SystemExit("StageScreen Material imports changed unexpectedly")
               source = source.replace(anchor, anchor + icon_import, 1)
-          sp_import = "import androidx.compose.ui.unit.sp\\n"
+          sp_import = "import androidx.compose.ui.unit.sp\n"
           if "letterSpacing = " in source and sp_import not in source:
-              anchor = "import androidx.compose.ui.unit.dp\\n"
+              anchor = "import androidx.compose.ui.unit.dp\n"
               if anchor not in source:
                   raise SystemExit("StageScreen unit imports changed unexpectedly")
               source = source.replace(anchor, anchor + sp_import, 1)
-          source = re.sub(r"letterSpacing = ([0-9]+(?:\\.[0-9]+)?)f", r"letterSpacing = \\1.sp", source)
-          landscape_marker = "        val phone = maxWidth < 600.dp\\n"
+          source = re.sub(r"letterSpacing = ([0-9]+(?:\.[0-9]+)?)f", r"letterSpacing = \1.sp", source)
+          landscape_marker = "        val phone = maxWidth < 600.dp\n"
           if "val landscapeLayout = maxWidth > maxHeight" not in source:
               if source.count(landscape_marker) != 1:
                   raise SystemExit("Could not capture StageScreen orientation before LazyColumn")
-              source = source.replace(landscape_marker, landscape_marker + "        val landscapeLayout = maxWidth > maxHeight\\n", 1)
+              source = source.replace(landscape_marker, landscape_marker + "        val landscapeLayout = maxWidth > maxHeight\n", 1)
           source = source.replace("landscapeLayout = maxWidth > maxHeight,", "landscapeLayout = landscapeLayout,")
           stage.write_text(source)
 
           for path in (workspace, top):
               source = path.read_text()
               if "letterSpacing = " in source and sp_import not in source:
-                  anchor = "import androidx.compose.ui.unit.dp\\n"
+                  anchor = "import androidx.compose.ui.unit.dp\n"
                   if anchor not in source:
                       raise SystemExit(f"Unit imports changed unexpectedly in {path.name}")
                   source = source.replace(anchor, anchor + sp_import, 1)
-              source = re.sub(r"letterSpacing = ([0-9]+(?:\\.[0-9]+)?)f", r"letterSpacing = \\1.sp", source)
+              source = re.sub(r"letterSpacing = ([0-9]+(?:\.[0-9]+)?)f", r"letterSpacing = \1.sp", source)
               path.write_text(source)
           PY
           grep -q 'versionCode = 34' "$PROJECT_DIR/app/build.gradle.kts"
