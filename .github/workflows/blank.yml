@@ -520,6 +520,59 @@ jobs:
               if source.count(anchor) != 1:
                   raise SystemExit("Could not locate StageScreen Material imports")
               source = source.replace(anchor, anchor + icon_import + "\n", 1)
+
+          # Keep connection and active scene in the global header only. The Palco page focuses on the currently selected timbre.
+          midi_import = "import com.smk37.companion.ui.theme.MidiOnline\\n"
+          if source.count(midi_import) == 1:
+              source = source.replace(midi_import, "", 1)
+          connection_block = """    val connectionLabel = when {
+              uiState.isMidiConnected -> uiState.connectedDeviceName ?: "SMK-37 conectado"
+              uiState.usbMidiEnabled -> "Procurando teclado MIDI"
+              else -> "Teclado MIDI desconectado"
+          }
+          """
+          if source.count(connection_block) != 1:
+              raise SystemExit("Could not locate duplicated Palco connection state")
+          source = source.replace(connection_block, "", 1)
+
+          old_hero = """                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                      Box(Modifier.size(9.dp).background(if (uiState.isMidiConnected) MidiOnline else SoftGray, RoundedCornerShape(50)))
+                      Text(connectionLabel, color = if (uiState.isMidiConnected) MidiOnline else SoftGray, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                      Spacer(Modifier.weight(1f))
+                      Text(if (uiState.audioEngineRunning) "ÁUDIO PRONTO" else "ÁUDIO INICIANDO", color = if (uiState.audioEngineRunning) LimeAccent else SoftGray, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                  }
+                  Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                      Text("CENA ATUAL", color = SoftGray, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 1.2f)
+                      Text(preset.name, color = PureWhite, style = if (phone) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                      Text(selectedTimbre.substringAfter(':', selectedTimbre).trim(), color = LimeAccent, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                      Text("Som principal  ·  ${preset.soundFontLabel}", color = SoftGray, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                  }
+          """
+          new_hero = """                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                      Text("PAINEL DE PERFORMANCE", color = SoftGray, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 1.2f)
+                      Spacer(Modifier.weight(1f))
+                      Surface(
+                          color = if (uiState.audioEngineRunning) LimeAccent.copy(alpha = 0.13f) else GraphiteCard,
+                          shape = RoundedCornerShape(99.dp)
+                      ) {
+                          Text(
+                              if (uiState.audioEngineRunning) "ÁUDIO PRONTO" else "ÁUDIO INICIANDO",
+                              modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                              color = if (uiState.audioEngineRunning) LimeAccent else SoftGray,
+                              style = MaterialTheme.typography.labelSmall,
+                              fontWeight = FontWeight.Bold
+                          )
+                      }
+                  }
+                  Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                      Text("TIMBRE SELECIONADO", color = SoftGray, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 1.2f)
+                      Text(selectedTimbre.substringAfter(':', selectedTimbre).trim(), color = PureWhite, style = if (phone) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                      Text("Banco principal  ·  ${preset.soundFontLabel}", color = LimeAccent, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                  }
+          """
+          if source.count(old_hero) != 1:
+              raise SystemExit("Could not locate duplicated Palco scene/timbre content")
+          source = source.replace(old_hero, new_hero, 1)
           path.write_text(source)
           PY
           grep -q 'versionCode = 34' "$PROJECT_DIR/app/build.gradle.kts"
