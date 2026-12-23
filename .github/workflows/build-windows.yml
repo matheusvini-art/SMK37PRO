@@ -19,6 +19,7 @@ on:
       - "windows/**"
       - "app/src/main/assets/**"
       - "app/src/main/res/raw/**"
+      - "tools/qa_windows_parity.py"
       - ".github/workflows/build-windows.yml"
   workflow_dispatch:
 
