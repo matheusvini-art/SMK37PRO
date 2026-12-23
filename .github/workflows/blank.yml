@@ -944,9 +944,17 @@ jobs:
           (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-v53.patch")
           cat .smk37-update-v55/part-*.py > "$RUNNER_TEMP/smk37-v55.py"
           python3 "$RUNNER_TEMP/smk37-v55.py" "$PROJECT_DIR"
+          # Version 56 separates the fader MIDI channel/CC map from K1-K8,
+          # prevents relative encoder wrap from snapping values to zero, and
+          # restores the per-fader instrument program when a fader is moved.
+          bash .smk37-update-v56/part-01.sh
           grep -q 'versionCode = 36' "$PROJECT_DIR/app/build.gradle.kts"
           grep -q 'versionName = "4.0.0"' "$PROJECT_DIR/app/build.gradle.kts"
-          grep -q 'CC:${event.sourcePortIndex}:${event.channel}:${event.controller}' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
+          grep -q 'val ccBinding = "CC:${event.channel}:${event.controller}"' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
+          grep -q 'faderMidiBindingsFlow' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/PresetDataStore.kt"
+          grep -q 'saveFaderMidiBindings' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/PresetDataStore.kt"
+          grep -q 'resolveGlobalKnobValue' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
+          grep -q 'setFaderLayerVolume' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
           grep -q 'registerAudioDeviceCallback' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/audio/InstrumentAudioFocus.kt"
           grep -q 'setPreferredOutputDeviceId' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.h"
           grep -q 'resolveSmkUsbOutput' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/audio/InstrumentAudioFocus.kt"
