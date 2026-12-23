@@ -67,9 +67,9 @@ fun SynthSection(
 ) {
     var sfMenuExpanded by remember { mutableStateOf(false) }
     var soundWorkspaceTab by rememberSaveable { mutableIntStateOf(0) }
-    var selectedCategory by remember { mutableStateOf("Todos") }
-    var searchQuery by remember { mutableStateOf("") }
-    var favoritesOnly by remember { mutableStateOf(false) }
+    var selectedCategory by rememberSaveable { mutableStateOf("Todos") }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var favoritesOnly by rememberSaveable { mutableStateOf(false) }
     val selectedRhythmPack = preset.rhythmPackId
     val categories = listOf("Todos", "Piano", "Baixo", "Teclados", "Strings", "Synths")
     val filteredPresets = soundFontPresets.mapIndexed { index, name -> index to name }
