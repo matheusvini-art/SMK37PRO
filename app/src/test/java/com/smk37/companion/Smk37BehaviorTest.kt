@@ -76,6 +76,7 @@ class PresetLayerMigrationTest {
     fun expandsOldPresetsWithoutChangingExistingLayerSettings() {
         val old = CompanionPreset(
             id = "legacy",
+            name = "Legacy",
             layerPrograms = listOf(-1, 89, 4, 33),
             layerOctaves = listOf(0, 1, -1, 0),
             layerVolumes = listOf(0.8f, 0.5f, 0.4f, 0.3f),
