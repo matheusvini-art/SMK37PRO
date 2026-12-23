@@ -291,7 +291,7 @@ jobs:
           else
             cp "$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk" "$RUNNER_TEMP/smk37-public-release/SMK37-Companion.apk"
             echo "signed=false" >> "$GITHUB_OUTPUT"
-            cat > "$GITHUB_WORKSPACE/release-notes.md" <<'EOF'
+            cat > "$GITHUB_WORKSPACE/release-notes.md" <<EOF
           ## SMK37 Companion ${APP_VERSION_NAME} — build de teste
 
           Este APK é assinado com a chave de depuração temporária do GitHub Actions. Serve para instalação e avaliação, mas **não é um release de produção nem pode ser publicado na Play Store**. Uma atualização assinada com outra chave pode exigir desinstalar a versão anterior e pode apagar dados locais.
