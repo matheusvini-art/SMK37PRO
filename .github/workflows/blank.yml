@@ -316,8 +316,8 @@ jobs:
         with:
           name: SMK37-Companion-4.0.2-Release-Signed
           path: |
-            ${{ runner.temp }}/smk37-release-output/SMK37-Companion-4.0.0-release.apk
-            ${{ runner.temp }}/smk37-release-output/SMK37-Companion-4.0.0-release.aab
+            ${{ runner.temp }}/smk37-release-output/SMK37-Companion-4.0.2-release.apk
+            ${{ runner.temp }}/smk37-release-output/SMK37-Companion-4.0.2-release.aab
           if-no-files-found: error
 
       - name: Upload unsigned Release validation outputs (not for installation)
@@ -326,8 +326,8 @@ jobs:
         with:
           name: SMK37-Companion-4.0.2-Release-Unsigned-Validation-Only
           path: |
-            ${{ runner.temp }}/smk37-release-output/SMK37-Companion-4.0.0-release.apk
-            ${{ runner.temp }}/smk37-release-output/SMK37-Companion-4.0.0-release.aab
+            ${{ runner.temp }}/smk37-release-output/SMK37-Companion-4.0.2-release.apk
+            ${{ runner.temp }}/smk37-release-output/SMK37-Companion-4.0.2-release.aab
           if-no-files-found: error
 
       - name: Upload APK artifact
