@@ -2,12 +2,15 @@ package com.smk37.companion.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -15,7 +18,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,14 +41,31 @@ private val layerFxLabels = listOf(
     "CORDAS", "CORAL", "ÓRGÃO", "ATMOS."
 )
 
+private enum class LayerFxGroup(val label: String) {
+    DELAY("Delay"),
+    SPACE("Ambiência"),
+    MOTION("Modulação"),
+    TONE("Timbre")
+}
+
 @Composable
 fun LayerEffectsSection(
     effects: List<LayerFxPreset>,
     onChange: (Int, LayerFxPreset) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var selectedLayer by remember { mutableIntStateOf(0) }
+    var selectedLayer by rememberSaveable { mutableIntStateOf(0) }
+    var selectedGroupName by rememberSaveable { mutableStateOf(LayerFxGroup.DELAY.name) }
+    val selectedGroup = LayerFxGroup.values().firstOrNull { it.name == selectedGroupName }
+        ?: LayerFxGroup.DELAY
     val current = effects.getOrNull(selectedLayer) ?: LayerFxPreset()
+    val enabledFxCount = listOf(
+        current.delayMix > 0.001f,
+        current.reverbMix > 0.001f,
+        current.chorusMix > 0.001f,
+        current.drive > 0.001f,
+        current.eqLowDb != 0f || current.eqMidDb != 0f || current.eqHighDb != 0f
+    ).count { it }
 
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -56,38 +77,62 @@ fun LayerEffectsSection(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    "INSERT FX · POR INSTRUMENTO",
-                    color = LimeAccent,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.sp
-                )
-                Text(
-                    "Escolha uma camada. Os ajustes abaixo não alteram os outros instrumentos.",
-                    color = SoftGray,
-                    fontSize = 14.sp
-                )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Text(
+                        "INSERT FX",
+                        color = LimeAccent,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.sp
+                    )
+                    Text(
+                        "Efeitos exclusivos da camada selecionada.",
+                        color = SoftGray,
+                        fontSize = 13.sp
+                    )
+                }
+                Surface(
+                    color = GraphiteSurface,
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.dp, GraphiteBorder)
+                ) {
+                    Text(
+                        "$enabledFxCount grupos ativos",
+                        color = LimeAccent,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                    )
+                }
             }
 
-            repeat(2) { rowIndex ->
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    "INSTRUMENTO",
+                    color = SoftGray,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.7.sp
+                )
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    repeat(4) { columnIndex ->
-                        val layer = rowIndex * 4 + columnIndex
+                    layerFxLabels.forEachIndexed { layer, label ->
                         val active = selectedLayer == layer
                         Surface(
-                            modifier = Modifier.weight(1f).clickable { selectedLayer = layer },
+                            modifier = Modifier.clickable { selectedLayer = layer },
                             color = if (active) LimeAccent else GraphiteSurface,
                             shape = RoundedCornerShape(10.dp),
                             border = if (active) null else BorderStroke(1.dp, GraphiteBorder)
                         ) {
                             Text(
-                                text = layerFxLabels[layer],
-                                modifier = Modifier.padding(horizontal = 3.dp, vertical = 13.dp),
+                                text = label,
+                                modifier = Modifier.padding(horizontal = 13.dp, vertical = 11.dp),
                                 color = if (active) LimeDarkText else PureWhite,
                                 fontSize = 11.sp,
                                 fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
@@ -96,14 +141,35 @@ fun LayerEffectsSection(
                         }
                     }
                 }
+                Text(
+                    "CAMADA ${selectedLayer + 1} · ${layerFxLabels[selectedLayer]}",
+                    color = LimeAccent,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold
+                )
             }
 
-            Text(
-                "CAMADA ${selectedLayer + 1} · ${layerFxLabels[selectedLayer]}",
-                color = LimeAccent,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    "CATEGORIA DE EFEITOS",
+                    color = SoftGray,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.7.sp
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    LayerFxGroup.values().forEach { group ->
+                        FilterChip(
+                            selected = selectedGroup == group,
+                            onClick = { selectedGroupName = group.name },
+                            label = { Text(group.label, maxLines = 1) }
+                        )
+                    }
+                }
+            }
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -154,49 +220,59 @@ fun LayerEffectsSection(
                 ) { Text("LIMPO", color = SoftGray, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
             }
 
-            FxSlider("DELAY · MIX", current.delayMix, 0f..0.75f, "${(current.delayMix * 100).toInt()}%") {
-                onChange(selectedLayer, current.copy(delayMix = it))
-            }
-            FxSlider("DELAY · FEEDBACK", current.delayFeedback, 0f..0.82f, "${(current.delayFeedback * 100).toInt()}%") {
-                onChange(selectedLayer, current.copy(delayFeedback = it))
-            }
-            FxSlider("DELAY · TEMPO", current.delayTimeMs.toFloat(), 80f..900f, "${current.delayTimeMs} ms") {
-                onChange(selectedLayer, current.copy(delayTimeMs = it.toInt()))
-            }
-            FxSlider("REVERB · MIX", current.reverbMix, 0f..0.65f, "${(current.reverbMix * 100).toInt()}%") {
-                onChange(selectedLayer, current.copy(reverbMix = it))
-            }
-            FxSlider("REVERB · TAMANHO", current.reverbSize, 0f..1f, "${(current.reverbSize * 100).toInt()}%") {
-                onChange(selectedLayer, current.copy(reverbSize = it))
-            }
-            FxSlider("REVERB · DAMPING", current.reverbDamping, 0f..1f, "${(current.reverbDamping * 100).toInt()}%") {
-                onChange(selectedLayer, current.copy(reverbDamping = it))
-            }
-            FxSlider("CHORUS · MIX", current.chorusMix, 0f..0.5f, "${(current.chorusMix * 100).toInt()}%") {
-                onChange(selectedLayer, current.copy(chorusMix = it))
-            }
-            FxSlider(
-                "CHORUS · RATE",
-                current.chorusRate,
-                0.10f..2.50f,
-                String.format(Locale.US, "%.2f Hz", current.chorusRate)
-            ) {
-                onChange(selectedLayer, current.copy(chorusRate = it))
-            }
-            FxSlider("DRIVE", current.drive, 0f..0.75f, "${(current.drive * 100).toInt()}%") {
-                onChange(selectedLayer, current.copy(drive = it))
-            }
-            FxSlider("STEREO WIDTH", current.stereoWidth, 0.65f..1.35f, "${(current.stereoWidth * 100).toInt()}%") {
-                onChange(selectedLayer, current.copy(stereoWidth = it))
-            }
-            FxSlider("EQ · GRAVES", current.eqLowDb, -9f..9f, String.format(Locale.US, "%+.1f dB", current.eqLowDb)) {
-                onChange(selectedLayer, current.copy(eqLowDb = it))
-            }
-            FxSlider("EQ · MÉDIOS", current.eqMidDb, -9f..9f, String.format(Locale.US, "%+.1f dB", current.eqMidDb)) {
-                onChange(selectedLayer, current.copy(eqMidDb = it))
-            }
-            FxSlider("EQ · AGUDOS", current.eqHighDb, -9f..9f, String.format(Locale.US, "%+.1f dB", current.eqHighDb)) {
-                onChange(selectedLayer, current.copy(eqHighDb = it))
+            when (selectedGroup) {
+                LayerFxGroup.DELAY -> {
+                    FxSlider("MIX", current.delayMix, 0f..0.75f, "${(current.delayMix * 100).toInt()}%") {
+                        onChange(selectedLayer, current.copy(delayMix = it))
+                    }
+                    FxSlider("FEEDBACK", current.delayFeedback, 0f..0.82f, "${(current.delayFeedback * 100).toInt()}%") {
+                        onChange(selectedLayer, current.copy(delayFeedback = it))
+                    }
+                    FxSlider("TEMPO", current.delayTimeMs.toFloat(), 80f..900f, "${current.delayTimeMs} ms") {
+                        onChange(selectedLayer, current.copy(delayTimeMs = it.toInt()))
+                    }
+                }
+                LayerFxGroup.SPACE -> {
+                    FxSlider("REVERB · MIX", current.reverbMix, 0f..0.65f, "${(current.reverbMix * 100).toInt()}%") {
+                        onChange(selectedLayer, current.copy(reverbMix = it))
+                    }
+                    FxSlider("TAMANHO", current.reverbSize, 0f..1f, "${(current.reverbSize * 100).toInt()}%") {
+                        onChange(selectedLayer, current.copy(reverbSize = it))
+                    }
+                    FxSlider("DAMPING", current.reverbDamping, 0f..1f, "${(current.reverbDamping * 100).toInt()}%") {
+                        onChange(selectedLayer, current.copy(reverbDamping = it))
+                    }
+                }
+                LayerFxGroup.MOTION -> {
+                    FxSlider("CHORUS · MIX", current.chorusMix, 0f..0.5f, "${(current.chorusMix * 100).toInt()}%") {
+                        onChange(selectedLayer, current.copy(chorusMix = it))
+                    }
+                    FxSlider(
+                        "CHORUS · RATE",
+                        current.chorusRate,
+                        0.10f..2.50f,
+                        String.format(Locale.US, "%.2f Hz", current.chorusRate)
+                    ) {
+                        onChange(selectedLayer, current.copy(chorusRate = it))
+                    }
+                    FxSlider("STEREO WIDTH", current.stereoWidth, 0.65f..1.35f, "${(current.stereoWidth * 100).toInt()}%") {
+                        onChange(selectedLayer, current.copy(stereoWidth = it))
+                    }
+                }
+                LayerFxGroup.TONE -> {
+                    FxSlider("DRIVE", current.drive, 0f..0.75f, "${(current.drive * 100).toInt()}%") {
+                        onChange(selectedLayer, current.copy(drive = it))
+                    }
+                    FxSlider("EQ · GRAVES", current.eqLowDb, -9f..9f, String.format(Locale.US, "%+.1f dB", current.eqLowDb)) {
+                        onChange(selectedLayer, current.copy(eqLowDb = it))
+                    }
+                    FxSlider("EQ · MÉDIOS", current.eqMidDb, -9f..9f, String.format(Locale.US, "%+.1f dB", current.eqMidDb)) {
+                        onChange(selectedLayer, current.copy(eqMidDb = it))
+                    }
+                    FxSlider("EQ · AGUDOS", current.eqHighDb, -9f..9f, String.format(Locale.US, "%+.1f dB", current.eqHighDb)) {
+                        onChange(selectedLayer, current.copy(eqHighDb = it))
+                    }
+                }
             }
         }
     }
