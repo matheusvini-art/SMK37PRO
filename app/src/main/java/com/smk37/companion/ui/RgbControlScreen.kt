@@ -128,7 +128,6 @@ fun RgbControlScreen(
             contentPadding = PaddingValues(top = if (compact) 10.dp else 20.dp, bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(if (compact) 12.dp else 18.dp)
         ) {
-        if (rgbWorkspaceTab == 0) {
         item {
             Row(
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -154,9 +153,8 @@ fun RgbControlScreen(
                 }
             }
         }
-        }
 
-
+        if (rgbWorkspaceTab == 0) {
         item {
             Column(
                 modifier = Modifier
