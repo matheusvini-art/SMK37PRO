@@ -3,6 +3,7 @@ name: Build SMK-37 PRO Windows
 on:
   push:
     branches:
+      - "main"
       - "windows-pc-initial-20261218"
       - "windows-pc-build2-20261219"
       - "windows-pc-build3-20261219"
@@ -13,6 +14,8 @@ on:
       - "smk37-commercial-redesign-20261219"
     paths:
       - "windows/**"
+      - "app/src/main/assets/**"
+      - "app/src/main/res/raw/**"
       - ".github/workflows/build-windows.yml"
   workflow_dispatch:
 
@@ -27,15 +30,6 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Download Android welcome-sound resource
-        uses: actions/download-artifact@v4
-        with:
-          name: SMK37-Companion-Debug-APK
-          repository: ${{ github.repository }}
-          run-id: 50515974344
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          path: mobile-apk-artifact
-
       - name: Configure x64 build
         shell: pwsh
         run: cmake -S windows -B windows/build -G "Visual Studio 18 2026" -A x64
@@ -47,31 +41,35 @@ jobs:
       - name: Package Windows app
         shell: pwsh
         run: |
+          $ErrorActionPreference = "Stop"
           New-Item -ItemType Directory -Force -Path dist | Out-Null
           Copy-Item windows/build/Release/SMK37Pro.exe dist/
           Copy-Item windows/README.md dist/README.txt
           Copy-Item windows/THIRD-PARTY-NOTICES.txt dist/
+          Copy-Item LICENSES.md dist/LICENSES.txt
           New-Item -ItemType Directory -Force -Path dist/assets | Out-Null
           Copy-Item windows/assets/smk37-studio.jpg dist/assets/smk37-studio.jpg
-          if (!(Test-Path mobile-apk-artifact/app-debug.apk)) { throw "Android companion APK artifact was not downloaded" }
-          Expand-Archive -Path mobile-apk-artifact/app-debug.apk -DestinationPath mobile-apk -Force
-          if (!(Test-Path mobile-apk/res/raw/smk37_startup.wav)) { throw "Original Android welcome chime is missing from the APK" }
-          Copy-Item mobile-apk/res/raw/smk37_startup.wav dist/assets/smk37_startup.wav
+
+          # Package the exact audio assets committed with this source revision.
+          if (!(Test-Path app/src/main/res/raw/smk37_startup.wav)) { throw "Startup audio asset is missing from the repository" }
+          Copy-Item app/src/main/res/raw/smk37_startup.wav dist/assets/smk37_startup.wav
           New-Item -ItemType Directory -Force -Path dist/assets/drumkits/genres | Out-Null
-          if (!(Test-Path mobile-apk/assets/drumkits/genres/jazz_live/pad01.wav)) { throw "Jazz Live drum samples missing from the Android artifact" }
-          if (!(Test-Path mobile-apk/assets/drumkits/genres/urban_808/pad01.wav)) { throw "Urban 808 drum samples missing from the Android artifact" }
-          if (!(Test-Path mobile-apk/assets/drumkits/genres/house_core/pad01.wav)) { throw "House Core drum samples missing from the Android artifact" }
-          Copy-Item mobile-apk/assets/drumkits/genres/jazz_live dist/assets/drumkits/genres/jazz_live -Recurse -Force
-          Copy-Item mobile-apk/assets/drumkits/genres/urban_808 dist/assets/drumkits/genres/urban_808 -Recurse -Force
-          Copy-Item mobile-apk/assets/drumkits/genres/house_core dist/assets/drumkits/genres/house_core -Recurse -Force
-          Copy-Item mobile-apk/assets/drumkits/eagle_call.wav dist/assets/drumkits/eagle_call.wav
-          Copy-Item mobile-apk/assets/drumkits/eagle_call_reverb.wav dist/assets/drumkits/eagle_call_reverb.wav
-          Copy-Item mobile-apk/assets/drumkits/SOURCES.txt dist/assets/drumkits/SOURCES.txt
+          foreach ($kit in @("jazz_live", "urban_808", "house_core")) {
+            $sourceKit = "app/src/main/assets/drumkits/genres/$kit"
+            if (!(Test-Path "$sourceKit/pad01.wav")) { throw "Required drum kit is missing: $kit" }
+            if (!(Test-Path "$sourceKit/SOURCES.txt")) { throw "Source/license notice is missing for drum kit: $kit" }
+            Copy-Item $sourceKit "dist/assets/drumkits/genres/$kit" -Recurse -Force
+          }
+          Copy-Item app/src/main/assets/drumkits/eagle_call.wav dist/assets/drumkits/eagle_call.wav
+          Copy-Item app/src/main/assets/drumkits/eagle_call_reverb.wav dist/assets/drumkits/eagle_call_reverb.wav
+          Copy-Item app/src/main/assets/drumkits/SOURCES.txt dist/assets/drumkits/SOURCES.txt
+
           New-Item -ItemType Directory -Force -Path dist/assets/SoundFonts | Out-Null
-          Invoke-WebRequest -Uri "https://raw.githubusercontent.com/mrbumpy409/GeneralUser-GS/684543d5e5efaef08d02be50dcda8d552478fa60/GeneralUser-GS.sf2" -OutFile dist/assets/SoundFonts/GeneralUser-GS.sf2
+          Copy-Item app/src/main/assets/GeneralUser-GS.sf2 dist/assets/SoundFonts/GeneralUser-GS.sf2
+          Copy-Item app/src/main/assets/GeneralUser-GS-LICENSE.txt dist/assets/SoundFonts/GeneralUser-GS-LICENSE.txt
           $actualHash = (Get-FileHash dist/assets/SoundFonts/GeneralUser-GS.sf2 -Algorithm SHA256).Hash.ToLowerInvariant()
           if ($actualHash -ne "9575028c7a1f589f5770fccc8cff2734566af40cd26ed836944e9a5152688cfe") { throw "SoundFont SHA-256 verification failed" }
-          Invoke-WebRequest -Uri "https://raw.githubusercontent.com/mrbumpy409/GeneralUser-GS/684543d5e5efaef08d02be50dcda8d552478fa60/documentation/LICENSE.txt" -OutFile dist/assets/SoundFonts/GeneralUser-GS-LICENSE.txt
+
           Copy-Item windows/PHOTO-CREDIT.txt dist/PHOTO-CREDIT.txt
           Compress-Archive -Path dist/* -DestinationPath SMK37Pro-Windows-x64.zip -Force
 
@@ -81,3 +79,4 @@ jobs:
           name: SMK37Pro-Windows-x64
           path: SMK37Pro-Windows-x64.zip
           if-no-files-found: error
+          retention-days: 30
