@@ -583,9 +583,7 @@ jobs:
           set -euo pipefail
           cd "$PROJECT_DIR"
           python3 "$PROJECT_DIR/tools/qa_contracts.py" | tee "$RUNNER_TEMP/source-contract-tests.log"
-          # testDebugUnitTest remains an explicit Gradle gate; this source snapshot has no JUnit
-          # dependency, so the deterministic source-contract suite above is the executable test suite.
-          if ! gradle --no-daemon --build-cache --configuration-cache --parallel lintDebug assembleDebug --stacktrace > "$RUNNER_TEMP/gradle-build.log" 2>&1; then
+          if ! gradle --no-daemon --build-cache --configuration-cache --parallel testDebugUnitTest lintDebug assembleDebug --stacktrace > "$RUNNER_TEMP/gradle-build.log" 2>&1; then
             cat "$RUNNER_TEMP/gradle-build.log"
             exit 1
           fi
