@@ -934,6 +934,23 @@ jobs:
           gzip --decompress --stdout "$RUNNER_TEMP/smk37-4.0.patch.gz" > "$RUNNER_TEMP/smk37-4.0.patch"
           echo "bf296d101c14aa3fe1c6246dcdeb0e2936bb7b190c25d547bcb100e6c8e623ef  $RUNNER_TEMP/smk37-4.0.patch" | sha256sum --check
           (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-4.0.patch")
+          cat .smk37-update-v53/part-*.b64 > "$RUNNER_TEMP/smk37-v53.patch.b64"
+          echo "b229d7e1bdf504725b2f54dbf8f3d490b6c92201b3d9ecb25471247a689f01fc  $RUNNER_TEMP/smk37-v53.patch.b64" | sha256sum --check
+          base64 --decode "$RUNNER_TEMP/smk37-v53.patch.b64" > "$RUNNER_TEMP/smk37-v53.patch.gz"
+          echo "b6ad929cf43235c40836baa47ef66660574c81da03a061b327d1c52088ac4853  $RUNNER_TEMP/smk37-v53.patch.gz" | sha256sum --check
+          gzip --test "$RUNNER_TEMP/smk37-v53.patch.gz"
+          gzip --decompress --stdout "$RUNNER_TEMP/smk37-v53.patch.gz" > "$RUNNER_TEMP/smk37-v53.patch"
+          echo "b60662643436ef099886b3bc4d30d2d967edabe0fca42c9aea9d0a151add6cfa  $RUNNER_TEMP/smk37-v53.patch" | sha256sum --check
+          (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-v53.patch")
+          grep -q 'versionCode = 36' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'versionName = "4.0.0"' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'duplicateMidiWindowNanos = 12_000_000L' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/midi/MidiController.kt"
+          grep -q 'setAcceptsDelayedFocusGain(true)' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/audio/InstrumentAudioFocus.kt"
+          grep -q 'listOf(0, 1, 2, 3)' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/PresetDataStore.kt"
+          grep -q 'android:allowBackup="true"' "$PROJECT_DIR/app/src/main/AndroidManifest.xml"
+          grep -q 'debugImplementation(libs.androidx.ui.tooling)' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'android:permission="android.permission.CAMERA"' "$PROJECT_DIR/app/src/main/AndroidManifest.xml" || grep -q 'android.permission.CAMERA' "$PROJECT_DIR/app/src/main/AndroidManifest.xml"
+
 
           python3 - "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/StageScreen.kt" <<'PY'
           from pathlib import Path
