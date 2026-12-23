@@ -85,94 +85,91 @@ fun TopConnectionBar(
 
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
         val phone = maxWidth < 600.dp
-        Column(
-            modifier = Modifier.fillMaxWidth()
-                .padding(horizontal = if (phone) 10.dp else 18.dp, vertical = if (phone) 6.dp else 10.dp)
-                .clip(RoundedCornerShape(24.dp))
-                .background(GraphiteSurface)
-                .border(1.dp, GraphiteBorder, RoundedCornerShape(24.dp))
-                .padding(horizontal = if (phone) 14.dp else 22.dp, vertical = if (phone) 14.dp else 16.dp),
-            verticalArrangement = Arrangement.spacedBy(if (phone) 12.dp else 14.dp)
+        Surface(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = if (phone) 12.dp else 18.dp, vertical = if (phone) 5.dp else 8.dp),
+            color = GraphiteSurface,
+            shape = RoundedCornerShape(22.dp),
+            border = BorderStroke(1.dp, GraphiteBorder)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Surface(color = LimeAccent, shape = RoundedCornerShape(12.dp)) {
-                    Icon(Icons.Default.Piano, contentDescription = null, tint = LimeDarkText, modifier = Modifier.padding(8.dp).size(if (phone) 21.dp else 23.dp))
-                }
-                Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
-                    Text("SMK37", color = PureWhite, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
-                    Text("COMPANION", color = SoftGray, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
-                }
-                Spacer(Modifier.weight(1f))
-                Box {
-                    Surface(
-                        onClick = {
-                            if (!usbMidiEnabled) onToggleUsbMidi() else deviceMenuExpanded = true
-                        },
-                        color = if (isMidiConnected) MidiOnline.copy(alpha = 0.12f) else GraphiteCard,
-                        contentColor = if (isMidiConnected) MidiOnline else if (isMidiConnecting) LimeAccent else if (usbMidiEnabled) CoralAlert else SoftGray,
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, if (isMidiConnected) MidiOnline.copy(alpha = 0.4f) else GraphiteBorder)
-                    ) {
-                        Row(modifier = Modifier.padding(horizontal = if (phone) 10.dp else 13.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                            Box(Modifier.size(8.dp).clip(CircleShape).background(if (isMidiConnected) MidiOnline else if (isMidiConnecting) LimeAccent else if (usbMidiEnabled) CoralAlert else SoftGray))
-                            Icon(Icons.Default.Usb, contentDescription = "Conexão MIDI", modifier = Modifier.size(16.dp))
-                            Text(
-                                when {
-                                    isMidiConnecting -> "Conectando…"
-                                    isMidiConnected -> if (connectedDeviceName.isNullOrBlank()) "SMK-37 conectado" else connectedDeviceName
-                                    usbMidiEnabled -> if (midiConnectionStatus.startsWith("Aguardando")) "Aguardando SMK-37" else "Reconectar MIDI"
-                                    else -> "Conectar MIDI"
-                                },
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
+            Column(
+                modifier = Modifier.padding(horizontal = if (phone) 13.dp else 20.dp, vertical = if (phone) 11.dp else 14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Surface(color = LimeAccent, shape = RoundedCornerShape(10.dp)) {
+                        Icon(Icons.Default.Piano, contentDescription = null, tint = LimeDarkText, modifier = Modifier.padding(8.dp).size(21.dp))
                     }
-                    DropdownMenu(expanded = deviceMenuExpanded, onDismissRequest = { deviceMenuExpanded = false }) {
-                        if (usbMidiEnabled) {
-                            DropdownMenuItem(
-                                text = { Text(if (isMidiConnected) "Desconectar MIDI" else "Tentar conectar novamente") },
-                                onClick = {
-                                    deviceMenuExpanded = false
-                                    if (isMidiConnected) onToggleUsbMidi() else onRetryMidiConnection()
-                                }
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Desativar conexão MIDI") },
-                                onClick = { deviceMenuExpanded = false; onToggleUsbMidi() }
-                            )
-                        } else {
-                            DropdownMenuItem(text = { Text("Ativar conexão MIDI") }, onClick = { deviceMenuExpanded = false; onToggleUsbMidi() })
-                        }
-                        DropdownMenuItem(
-                            text = { Text(midiConnectionStatus, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                            enabled = false,
-                            onClick = {}
-                        )
-                        midiDevices.forEach { device ->
-                            DropdownMenuItem(
-                                text = { Text("${device.name} · ${device.transportType}") },
-                                onClick = { deviceMenuExpanded = false; onConnectDeviceById(device.id) }
-                            )
-                        }
-                        if (midiDevices.isEmpty()) DropdownMenuItem(text = { Text("Nenhum dispositivo MIDI encontrado") }, enabled = false, onClick = {})
+                    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                        Text("SMK37 STUDIO", color = PureWhite, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Black, letterSpacing = 0.5.sp)
+                        Text("PERFORMANCE WORKSPACE", color = SoftGray, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
                     }
-                }
-            }
-
-            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("CENA ATIVA", color = SoftGray, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+                    Spacer(Modifier.weight(1f))
                     Box {
-                        OutlinedButton(
+                        Surface(
+                            onClick = { if (!usbMidiEnabled) onToggleUsbMidi() else deviceMenuExpanded = true },
+                            color = if (isMidiConnected) MidiOnline.copy(alpha = 0.12f) else GraphiteCard,
+                            contentColor = if (isMidiConnected) MidiOnline else if (isMidiConnecting) LimeAccent else if (usbMidiEnabled) CoralAlert else SoftGray,
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, if (isMidiConnected) MidiOnline.copy(alpha = 0.42f) else GraphiteBorder)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = if (phone) 10.dp else 13.dp, vertical = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Box(Modifier.size(7.dp).clip(CircleShape).background(if (isMidiConnected) MidiOnline else if (isMidiConnecting) LimeAccent else if (usbMidiEnabled) CoralAlert else SoftGray))
+                                Icon(Icons.Default.Usb, contentDescription = "Conexão MIDI", modifier = Modifier.size(15.dp))
+                                Text(
+                                    when {
+                                        isMidiConnecting -> "Conectando"
+                                        isMidiConnected -> if (connectedDeviceName.isNullOrBlank()) "SMK-37" else connectedDeviceName
+                                        usbMidiEnabled -> "Reconectar"
+                                        else -> "Conectar"
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                        DropdownMenu(expanded = deviceMenuExpanded, onDismissRequest = { deviceMenuExpanded = false }) {
+                            if (usbMidiEnabled) {
+                                DropdownMenuItem(
+                                    text = { Text(if (isMidiConnected) "Desconectar MIDI" else "Tentar conectar novamente") },
+                                    onClick = { deviceMenuExpanded = false; if (isMidiConnected) onToggleUsbMidi() else onRetryMidiConnection() }
+                                )
+                                DropdownMenuItem(text = { Text("Desativar conexão MIDI") }, onClick = { deviceMenuExpanded = false; onToggleUsbMidi() })
+                            } else {
+                                DropdownMenuItem(text = { Text("Ativar conexão MIDI") }, onClick = { deviceMenuExpanded = false; onToggleUsbMidi() })
+                            }
+                            DropdownMenuItem(text = { Text(midiConnectionStatus, maxLines = 1, overflow = TextOverflow.Ellipsis) }, enabled = false, onClick = {})
+                            midiDevices.forEach { device ->
+                                DropdownMenuItem(
+                                    text = { Text(device.name + " · " + device.transportType) },
+                                    onClick = { deviceMenuExpanded = false; onConnectDeviceById(device.id) }
+                                )
+                            }
+                            if (midiDevices.isEmpty()) DropdownMenuItem(text = { Text("Nenhum dispositivo MIDI encontrado") }, enabled = false, onClick = {})
+                        }
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Box(modifier = Modifier.weight(1f)) {
+                        Surface(
                             onClick = { presetMenuExpanded = true },
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp),
-                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                            color = GraphiteCard,
+                            shape = RoundedCornerShape(13.dp),
+                            border = BorderStroke(1.dp, GraphiteBorder)
                         ) {
-                            Text(activePreset.name, color = PureWhite, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Column(modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text("CENA ATIVA", color = SoftGray, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(activePreset.name, color = PureWhite, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                                    Text("⌄", color = LimeAccent, style = MaterialTheme.typography.titleMedium)
+                                }
+                            }
                         }
                         DropdownMenu(expanded = presetMenuExpanded, onDismissRequest = { presetMenuExpanded = false }) {
                             presets.forEach { preset ->
@@ -183,21 +180,35 @@ fun TopConnectionBar(
                             }
                         }
                     }
-                }
-                IconButton(onClick = onToggleFavorite, modifier = Modifier.size(48.dp)) {
-                    Text(if (activePreset.isFavorite) "★" else "☆", color = if (activePreset.isFavorite) LimeAccent else SoftGray, style = MaterialTheme.typography.headlineSmall)
-                }
-                Box {
-                    IconButton(onClick = { actionsExpanded = true }, modifier = Modifier.size(48.dp)) {
-                        Icon(Icons.Default.ContentCopy, contentDescription = "Ações da cena", tint = SoftGray)
+                    Surface(
+                        onClick = onToggleFavorite,
+                        color = if (activePreset.isFavorite) LimeAccent.copy(alpha = 0.14f) else GraphiteCard,
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, GraphiteBorder)
+                    ) {
+                        Text(if (activePreset.isFavorite) "★" else "☆", color = if (activePreset.isFavorite) LimeAccent else SoftGray, modifier = Modifier.padding(horizontal = 11.dp, vertical = 12.dp), style = MaterialTheme.typography.titleMedium)
                     }
-                    DropdownMenu(expanded = actionsExpanded, onDismissRequest = { actionsExpanded = false }) {
-                        DropdownMenuItem(text = { Text("Duplicar cena") }, onClick = { actionsExpanded = false; onDuplicatePreset() })
-                        DropdownMenuItem(text = { Text("Criar nova cena") }, onClick = { actionsExpanded = false; newPresetName = ""; newPresetSetlist = "Culto"; showNewPresetDialog = true })
+                    Box {
+                        Surface(
+                            onClick = { actionsExpanded = true },
+                            color = GraphiteCard,
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, GraphiteBorder)
+                        ) {
+                            Icon(Icons.Default.ContentCopy, contentDescription = "Ações da cena", tint = SoftGray, modifier = Modifier.padding(12.dp).size(17.dp))
+                        }
+                        DropdownMenu(expanded = actionsExpanded, onDismissRequest = { actionsExpanded = false }) {
+                            DropdownMenuItem(text = { Text("Duplicar cena") }, onClick = { actionsExpanded = false; onDuplicatePreset() })
+                            DropdownMenuItem(text = { Text("Criar nova cena") }, onClick = { actionsExpanded = false; newPresetName = ""; newPresetSetlist = "Culto"; showNewPresetDialog = true })
+                        }
                     }
-                }
-                IconButton(onClick = { newPresetName = ""; newPresetSetlist = "Culto"; showNewPresetDialog = true }, modifier = Modifier.size(48.dp)) {
-                    Icon(Icons.Default.Add, contentDescription = "Nova cena", tint = LimeAccent)
+                    Surface(
+                        onClick = { newPresetName = ""; newPresetSetlist = "Culto"; showNewPresetDialog = true },
+                        color = LimeAccent,
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Icon(Icons.Default.Add, contentDescription = "Nova cena", tint = LimeDarkText, modifier = Modifier.padding(12.dp).size(17.dp))
+                    }
                 }
             }
         }

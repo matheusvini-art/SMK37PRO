@@ -1,13 +1,18 @@
 package com.smk37.companion.ui
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.border
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.GraphicEq
@@ -19,35 +24,30 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
-import androidx.compose.material3.NavigationRail
-import androidx.compose.material3.NavigationRailItem
-import androidx.compose.material3.NavigationRailItemDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.smk37.companion.ui.theme.GraphiteBorder
+import com.smk37.companion.ui.theme.GraphiteCard
 import com.smk37.companion.ui.theme.GraphiteSurface
 import com.smk37.companion.ui.theme.LimeAccent
+import com.smk37.companion.ui.theme.LimeDarkText
 import com.smk37.companion.ui.theme.PureWhite
 import com.smk37.companion.ui.theme.SoftGray
 
-enum class WorkspaceSection(val label: String, val icon: ImageVector) {
-    TOCAR("Palco", Icons.Default.Home),
-    SONS("Timbres", Icons.Default.LibraryMusic),
-    PADS("Pads", Icons.Default.GridView),
-    MIXER_E_FX("Mixer", Icons.Default.GraphicEq),
-    EFEITOS("Efeitos", Icons.Default.Tune),
-    AJUSTES("Sistema", Icons.Default.Settings)
+enum class WorkspaceSection(val label: String, val shortLabel: String, val icon: androidx.compose.ui.graphics.vector.ImageVector) {
+    TOCAR("Palco", "Palco", Icons.Default.Home),
+    SONS("Timbres", "Sons", Icons.Default.LibraryMusic),
+    PADS("Pads", "Pads", Icons.Default.GridView),
+    MIXER_E_FX("Mixer", "Mixer", Icons.Default.GraphicEq),
+    EFEITOS("Efeitos", "FX", Icons.Default.Tune),
+    AJUSTES("Sistema", "Sistema", Icons.Default.Settings)
 }
 
 @Composable
@@ -55,67 +55,42 @@ fun WorkspaceNavigationRail(
     selected: WorkspaceSection,
     onSelect: (WorkspaceSection) -> Unit
 ) {
-    val shape = RoundedCornerShape(22.dp)
-    NavigationRail(
-        modifier = Modifier
-            .fillMaxHeight()
-            .padding(start = 10.dp, top = 10.dp, bottom = 10.dp)
-            .clip(shape)
-            .border(BorderStroke(1.dp, GraphiteBorder), shape),
-        containerColor = GraphiteSurface,
-        contentColor = PureWhite,
-        header = {
-            Column(
-                modifier = Modifier.padding(top = 18.dp, bottom = 16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                androidx.compose.material3.Surface(
-                    color = LimeAccent.copy(alpha = 0.16f),
-                    shape = RoundedCornerShape(14.dp)
-                ) {
-                    Icon(
-                        Icons.Default.Piano,
-                        contentDescription = "SMK37 Companion",
-                        tint = LimeAccent,
-                        modifier = Modifier.padding(10.dp).size(24.dp)
-                    )
-                }
-                Text("SMK37", color = PureWhite, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Black)
-                Text("STUDIO", color = LimeAccent, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
-            }
-        }
+    Surface(
+        modifier = Modifier.fillMaxHeight().padding(start = 10.dp, top = 10.dp, bottom = 10.dp),
+        color = GraphiteSurface,
+        shape = RoundedCornerShape(24.dp),
+        border = BorderStroke(1.dp, GraphiteBorder)
     ) {
-        WorkspaceSection.values().forEach { section ->
-            val active = selected == section
-            NavigationRailItem(
-                selected = active,
-                onClick = { onSelect(section) },
-                icon = {
-                    Icon(
-                        section.icon,
-                        contentDescription = section.label,
-                        modifier = Modifier.size(21.dp)
-                    )
-                },
-                label = {
-                    Text(
-                        section.label,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium
-                    )
-                },
-                alwaysShowLabel = true,
-                colors = NavigationRailItemDefaults.colors(
-                    selectedIconColor = LimeAccent,
-                    selectedTextColor = LimeAccent,
-                    indicatorColor = LimeAccent.copy(alpha = 0.14f),
-                    unselectedIconColor = SoftGray,
-                    unselectedTextColor = SoftGray
-                )
-            )
+        Column(
+            modifier = Modifier.width(88.dp).padding(horizontal = 7.dp, vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
+            Surface(color = LimeAccent.copy(alpha = 0.16f), shape = RoundedCornerShape(13.dp)) {
+                Icon(Icons.Default.Piano, contentDescription = "SMK37 Studio", tint = LimeAccent, modifier = Modifier.padding(10.dp).size(24.dp))
+            }
+            Text("SMK37", color = PureWhite, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Black)
+            Text("STUDIO", color = SoftGray, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+            Spacer(Modifier.padding(bottom = 5.dp))
+            WorkspaceSection.values().forEach { section ->
+                val active = selected == section
+                Surface(
+                    onClick = { onSelect(section) },
+                    modifier = Modifier.fillMaxWidth(),
+                    color = if (active) LimeAccent.copy(alpha = 0.14f) else GraphiteSurface,
+                    shape = RoundedCornerShape(15.dp),
+                    border = if (active) BorderStroke(1.dp, LimeAccent.copy(alpha = 0.55f)) else null
+                ) {
+                    Column(
+                        modifier = Modifier.padding(vertical = 11.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Icon(section.icon, contentDescription = section.label, tint = if (active) LimeAccent else SoftGray, modifier = Modifier.size(21.dp))
+                        Text(section.shortLabel, color = if (active) LimeAccent else SoftGray, style = MaterialTheme.typography.labelSmall, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium)
+                    }
+                }
+            }
         }
     }
 }
@@ -125,47 +100,50 @@ fun WorkspaceNavigationBar(
     selected: WorkspaceSection,
     onSelect: (WorkspaceSection) -> Unit
 ) {
-    val shape = RoundedCornerShape(22.dp)
-    NavigationBar(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 10.dp, vertical = 8.dp)
-            .clip(shape)
-            .border(BorderStroke(1.dp, GraphiteBorder), shape),
-        containerColor = GraphiteSurface,
-        contentColor = PureWhite,
-        tonalElevation = 0.dp
+    Surface(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 7.dp),
+        color = GraphiteSurface,
+        shape = RoundedCornerShape(23.dp),
+        border = BorderStroke(1.dp, GraphiteBorder),
+        shadowElevation = 8.dp
     ) {
-        WorkspaceSection.values().forEach { section ->
-            val active = selected == section
-            NavigationBarItem(
-                selected = active,
-                onClick = { onSelect(section) },
-                icon = {
-                    Icon(
-                        section.icon,
-                        contentDescription = section.label,
-                        modifier = Modifier.size(22.dp)
-                    )
-                },
-                label = {
-                    Text(
-                        section.label,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium
-                    )
-                },
-                alwaysShowLabel = true,
-                colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = LimeAccent,
-                    selectedTextColor = LimeAccent,
-                    indicatorColor = LimeAccent.copy(alpha = 0.14f),
-                    unselectedIconColor = SoftGray,
-                    unselectedTextColor = SoftGray
-                )
-            )
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            WorkspaceSection.values().forEach { section ->
+                val active = selected == section
+                Surface(
+                    onClick = { onSelect(section) },
+                    modifier = Modifier.weight(1f),
+                    color = if (active) LimeAccent.copy(alpha = 0.14f) else GraphiteSurface,
+                    shape = RoundedCornerShape(15.dp),
+                    border = if (active) BorderStroke(1.dp, LimeAccent.copy(alpha = 0.45f)) else null
+                ) {
+                    Column(
+                        modifier = Modifier.padding(vertical = 7.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier.size(29.dp).clip(RoundedCornerShape(10.dp))
+                                .background(if (active) LimeAccent else GraphiteCard),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(section.icon, contentDescription = section.label, tint = if (active) LimeDarkText else SoftGray, modifier = Modifier.size(17.dp))
+                        }
+                        Text(
+                            section.shortLabel,
+                            color = if (active) LimeAccent else SoftGray,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontSize = 9.sp,
+                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
         }
     }
 }

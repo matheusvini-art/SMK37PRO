@@ -87,16 +87,10 @@ fun FaderLayerMixerSection(
     showControllerSections: Boolean = true,
     modifier: Modifier = Modifier
 ) {
-    Surface(
+    Column(
         modifier = modifier.fillMaxWidth(),
-        color = GraphiteCard,
-        shape = RoundedCornerShape(18.dp),
-        border = BorderStroke(1.dp, GraphiteBorder)
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 18.dp, vertical = 18.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text("CONTROLADOR FÍSICO", color = LimeAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -110,11 +104,20 @@ fun FaderLayerMixerSection(
                 fontSize = 12.sp
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = { onSelectBank(0) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
-                    Text(if (selectedBank == 0) "● BANCO 1 · 1–4" else "BANCO 1 · 1–4", color = if (selectedBank == 0) LimeAccent else SoftGray, fontWeight = FontWeight.Bold)
-                }
-                TextButton(onClick = { onSelectBank(1) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
-                    Text(if (selectedBank == 1) "● BANCO 2 · 5–8" else "BANCO 2 · 5–8", color = if (selectedBank == 1) LimeAccent else SoftGray, fontWeight = FontWeight.Bold)
+                listOf("Banco 1" to "Camadas 1–4", "Banco 2" to "Camadas 5–8").forEachIndexed { index, pair ->
+                    val active = selectedBank == index
+                    Surface(
+                        onClick = { onSelectBank(index) },
+                        modifier = Modifier.weight(1f),
+                        color = if (active) LimeAccent.copy(alpha = 0.14f) else GraphiteSurface,
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, if (active) LimeAccent else GraphiteBorder)
+                    ) {
+                        Column(modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(pair.first, color = if (active) LimeAccent else PureWhite, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
+                            Text(pair.second, color = SoftGray, style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
                 }
             }
 
@@ -336,6 +339,5 @@ fun FaderLayerMixerSection(
                     )
                 }
             }
-        }
     }
 }

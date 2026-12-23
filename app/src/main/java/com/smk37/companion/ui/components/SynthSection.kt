@@ -89,30 +89,30 @@ fun SynthSection(
         .distinctBy { it.first }
 
     Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(GraphiteCard, RoundedCornerShape(20.dp))
-            .border(1.dp, GraphiteBorder, RoundedCornerShape(20.dp))
-            .padding(horizontal = 18.dp, vertical = 18.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        modifier = modifier.fillMaxWidth().padding(vertical = 5.dp),
+        verticalArrangement = Arrangement.spacedBy(15.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            listOf("BIBLIOTECA", "PACKS DE ESTILO", "TECLADO").forEachIndexed { index, label ->
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text("CATÁLOGO DE INSTRUMENTOS", color = LimeAccent, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+            Text("Escolha o som da sua sessão", color = PureWhite, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text(soundFontPresets.size.toString() + " timbres disponíveis · " + preset.favoriteSoundFontPrograms.size.toString() + " favoritos", color = SoftGray, style = MaterialTheme.typography.bodySmall)
+        }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            listOf("Biblioteca", "Packs", "Teclado").forEachIndexed { index, label ->
                 val active = soundWorkspaceTab == index
                 androidx.compose.material3.Surface(
                     onClick = { soundWorkspaceTab = index },
-                    color = if (active) LimeAccent.copy(alpha = 0.14f) else com.smk37.companion.ui.theme.GraphiteSurface,
-                    contentColor = if (active) LimeAccent else SoftGray,
-                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.weight(1f),
+                    color = if (active) LimeAccent else GraphiteSurface,
+                    contentColor = if (active) com.smk37.companion.ui.theme.LimeDarkText else SoftGray,
+                    shape = RoundedCornerShape(13.dp),
                     border = androidx.compose.foundation.BorderStroke(1.dp, if (active) LimeAccent else GraphiteBorder)
                 ) {
                     Text(
                         label,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                        color = if (active) LimeAccent else SoftGray,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 5.dp, vertical = 11.dp),
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        color = if (active) com.smk37.companion.ui.theme.LimeDarkText else SoftGray,
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1

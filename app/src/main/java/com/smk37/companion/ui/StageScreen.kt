@@ -392,12 +392,6 @@ fun StageScreen(
                                 }
                                 if (padWorkspaceTab == 0) {
                                     SectionIntro("16 PADS FÍSICOS", "Toque nos pads da tela ou no controlador. A resposta visual acompanha os disparos recebidos.")
-                                    Surface(
-                                        modifier = Modifier.fillMaxWidth().height(padHeight),
-                                        color = GraphiteSurface,
-                                        shape = RoundedCornerShape(22.dp),
-                                        border = androidx.compose.foundation.BorderStroke(1.dp, GraphiteBorder)
-                                    ) {
                                         DrumPadGrid(
                                             landscapeLayout = landscapeLayout,
                                             showKitManagement = false,
@@ -419,9 +413,8 @@ fun StageScreen(
                                             onPickWavForPad = onPickWavForPad,
                                             onImportWavPack = onImportWavPack,
                                             onPadVolumeChange = onPadVolumeChange,
-                                            modifier = Modifier.fillMaxSize().padding(10.dp)
+                                            modifier = Modifier.fillMaxWidth().height(padHeight).padding(10.dp)
                                         )
-                                    }
                                 } else {
                                     SectionIntro("BIBLIOTECA DE KITS", "Selecione um kit, importe packs WAV e personalize os sons atribuídos aos pads.")
                                     PadKitLibrarySection(
@@ -811,42 +804,58 @@ private fun ScreenHeading(section: WorkspaceSection, phone: Boolean) {
         WorkspaceSection.AJUSTES -> "Sistema"
     }
     val subtitle = when (section) {
-        WorkspaceSection.TOCAR -> "Performance ao vivo, cenas e ferramentas musicais."
-        WorkspaceSection.SONS -> "Encontre, organize e selecione os instrumentos da sua sessão."
-        WorkspaceSection.PADS -> "Bateria eletrônica, kits, samples e edição dos 16 pads."
-        WorkspaceSection.MIXER_E_FX -> "Oito camadas independentes e controle dos bancos físicos."
-        WorkspaceSection.EFEITOS -> "Processamento por instrumento e efeitos globais da sessão."
-        WorkspaceSection.AJUSTES -> "Conexão, controladores, iluminação e gerenciamento de dados."
+        WorkspaceSection.TOCAR -> "Performance, cenas e ferramentas musicais."
+        WorkspaceSection.SONS -> "Instrumentos, categorias e bancos de som."
+        WorkspaceSection.PADS -> "Matriz de 16 pads, kits e samples."
+        WorkspaceSection.MIXER_E_FX -> "Oito camadas e os quatro faders físicos."
+        WorkspaceSection.EFEITOS -> "Processamento independente por instrumento."
+        WorkspaceSection.AJUSTES -> "Áudio, MIDI, iluminação e dados."
     }
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(top = if (phone) 2.dp else 8.dp, bottom = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(5.dp)
+    Surface(
+        modifier = Modifier.fillMaxWidth().padding(top = if (phone) 2.dp else 6.dp, bottom = 4.dp),
+        color = GraphiteCard,
+        shape = RoundedCornerShape(20.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, GraphiteBorder)
     ) {
-        Text("ESTÚDIO  /  ${title.uppercase()}", color = LimeAccent, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-        Text(title, color = PureWhite, style = if (phone) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(subtitle, color = SoftGray, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = if (phone) 15.dp else 20.dp, vertical = if (phone) 13.dp else 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("STUDIO  /  " + section.label.uppercase(), color = LimeAccent, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+                Text(title, color = PureWhite, style = if (phone) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(subtitle, color = SoftGray, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Surface(color = LimeAccent.copy(alpha = 0.13f), shape = RoundedCornerShape(15.dp)) {
+                Icon(section.icon, contentDescription = section.label, tint = LimeAccent, modifier = Modifier.padding(if (phone) 11.dp else 14.dp).size(if (phone) 23.dp else 27.dp))
+            }
+        }
+    }
+}
+
+private fun studioTitleCase(value: String): String = value.lowercase().split(" ").joinToString(" ") { word ->
+    when (word) {
+        "fx" -> "FX"
+        "midi" -> "MIDI"
+        "rgb" -> "RGB"
+        "sf2" -> "SF2"
+        else -> word.replaceFirstChar { it.uppercase() }
     }
 }
 
 @Composable
 private fun SectionIntro(title: String, description: String) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 2.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.Top
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 2.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp)
     ) {
-        Surface(
-            modifier = Modifier.width(4.dp).height(42.dp),
-            color = LimeAccent,
-            shape = RoundedCornerShape(99.dp)
-        ) {}
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Text(title, color = PureWhite, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            Text(description, color = SoftGray, style = MaterialTheme.typography.bodySmall)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.width(22.dp).height(3.dp).background(LimeAccent, RoundedCornerShape(99.dp)))
+            Text("MÓDULO", color = LimeAccent, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
         }
+        Text(studioTitleCase(title), color = PureWhite, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Text(description, color = SoftGray, style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -865,88 +874,78 @@ private fun PerformanceHome(
 ) {
     val preset = uiState.activePreset
     val selectedTimbre = uiState.soundFontPresets.getOrNull(preset.soundFontPresetIndex) ?: "Nenhum timbre selecionado"
-    val connectionLabel = when {
-        uiState.isMidiConnected -> "Conectado · ${uiState.connectedDeviceName ?: "SMK-37"}"
-        uiState.usbMidiEnabled -> "Procurando teclado MIDI"
-        else -> "Teclado MIDI desconectado"
-    }
-    Column(verticalArrangement = Arrangement.spacedBy(if (phone) 12.dp else 16.dp)) {
+    val displayTimbre = selectedTimbre.substringAfter(':', selectedTimbre).trim()
+    Column(verticalArrangement = Arrangement.spacedBy(if (phone) 13.dp else 17.dp)) {
         Surface(
             modifier = Modifier.fillMaxWidth(),
             color = GraphiteCard,
-            shape = RoundedCornerShape(12.dp),
+            shape = RoundedCornerShape(25.dp),
             border = androidx.compose.foundation.BorderStroke(1.dp, GraphiteBorder)
         ) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-                Surface(color = if (uiState.isMidiConnected) LimeAccent.copy(alpha = 0.14f) else GraphiteSurface, shape = RoundedCornerShape(99.dp)) {
-                    Text(if (uiState.isMidiConnected) "●" else "○", color = if (uiState.isMidiConnected) LimeAccent else SoftGray, modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp))
+            Column(modifier = Modifier.padding(if (phone) 17.dp else 23.dp), verticalArrangement = Arrangement.spacedBy(15.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("CENA DE PERFORMANCE", color = SoftGray, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 1.25.sp)
+                    Spacer(Modifier.weight(1f))
+                    Surface(
+                        color = if (uiState.audioEngineRunning) MidiOnline.copy(alpha = 0.13f) else GraphiteSurface,
+                        shape = RoundedCornerShape(99.dp)
+                    ) {
+                        Text(
+                            if (uiState.audioEngineRunning) "ÁUDIO PRONTO" else "INICIANDO",
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            color = if (uiState.audioEngineRunning) MidiOnline else SoftGray,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
-                Text(connectionLabel, color = if (uiState.isMidiConnected) LimeAccent else SoftGray, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(start = 8.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-        }
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            color = GraphiteSurface,
-            shape = RoundedCornerShape(24.dp),
-            border = androidx.compose.foundation.BorderStroke(1.dp, GraphiteBorder)
-        ) {
-            Column(modifier = Modifier.padding(if (phone) 16.dp else 22.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("PAINEL DE PERFORMANCE", color = SoftGray, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
-            Spacer(Modifier.weight(1f))
-            Surface(
-                color = if (uiState.audioEngineRunning) LimeAccent.copy(alpha = 0.13f) else GraphiteCard,
-                shape = RoundedCornerShape(99.dp)
-            ) {
-                Text(
-                    if (uiState.audioEngineRunning) "ÁUDIO PRONTO" else "ÁUDIO INICIANDO",
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                    color = if (uiState.audioEngineRunning) LimeAccent else SoftGray,
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Text("TIMBRE SELECIONADO", color = SoftGray, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
-            Text(selectedTimbre.substringAfter(':', selectedTimbre).trim(), color = PureWhite, style = if (phone) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text("Banco principal  ·  ${preset.soundFontLabel}", color = LimeAccent, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        HomeAction("Timbres", "Biblioteca de instrumentos", Icons.Default.Piano, Modifier.weight(1f)) {
-                            onNavigate(WorkspaceSection.SONS)
-                        }
-                        HomeAction("Drum Pads", "Kits e samples", Icons.Default.GridView, Modifier.weight(1f)) {
-                            onNavigate(WorkspaceSection.PADS)
-                        }
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        HomeAction("Mixer", "Oito camadas independentes", Icons.Default.Tune, Modifier.weight(1f)) {
-                            onNavigate(WorkspaceSection.MIXER_E_FX)
-                        }
-                        HomeAction("Efeitos", "Insert e processamento master", Icons.Default.GraphicEq, Modifier.weight(1f)) {
-                            onNavigate(WorkspaceSection.EFEITOS)
-                        }
-                    }
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("INSTRUMENTO PRINCIPAL", color = LimeAccent, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    Text(displayTimbre, color = PureWhite, style = if (phone) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(preset.name + "  ·  " + preset.soundFontLabel, color = SoftGray, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    HomeMetric("08", "CAMADAS", Modifier.weight(1f))
+                    HomeMetric("16", "DRUM PADS", Modifier.weight(1f))
+                    HomeMetric(if (uiState.isMidiConnected) "ONLINE" else "OFFLINE", "MIDI", Modifier.weight(1f))
                 }
             }
         }
 
-        Surface(color = GraphiteCard, shape = RoundedCornerShape(18.dp), border = androidx.compose.foundation.BorderStroke(1.dp, GraphiteBorder)) {
-            Column(Modifier.fillMaxWidth().padding(if (phone) 12.dp else 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("ACESSO RÁPIDO", color = SoftGray, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                HomeAction("Timbres", "Biblioteca de sons", Icons.Default.Piano, Modifier.weight(1f)) { onNavigate(WorkspaceSection.SONS) }
+                HomeAction("Drum Pads", "Kits e samples", Icons.Default.GridView, Modifier.weight(1f)) { onNavigate(WorkspaceSection.PADS) }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                HomeAction("Mixer", "Oito camadas", Icons.Default.Tune, Modifier.weight(1f)) { onNavigate(WorkspaceSection.MIXER_E_FX) }
+                HomeAction("Efeitos", "FX por camada e master", Icons.Default.GraphicEq, Modifier.weight(1f)) { onNavigate(WorkspaceSection.EFEITOS) }
+            }
+        }
+
+        Surface(color = GraphiteCard, shape = RoundedCornerShape(22.dp), border = androidx.compose.foundation.BorderStroke(1.dp, GraphiteBorder)) {
+            Column(Modifier.fillMaxWidth().padding(if (phone) 15.dp else 19.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).pointerInput(Unit) {
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).pointerInput(Unit) {
                         detectTapGestures(onDoubleTap = { onMasterVolumeChange(0.8f) })
                     },
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("VOLUME MASTER", color = PureWhite, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                    Text("${(preset.masterVolume * 100).roundToInt()}%", color = LimeAccent, fontWeight = FontWeight.Bold)
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("SAÍDA PRINCIPAL", color = SoftGray, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        Text("Volume master", color = PureWhite, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    }
+                    Text((preset.masterVolume * 100).roundToInt().toString() + "%", color = LimeAccent, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 }
                 Slider(value = preset.masterVolume.coerceIn(0f, 1.5f), onValueChange = onMasterVolumeChange, valueRange = 0f..1.5f)
-                Button(onClick = onOpenStudio, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = GraphiteSurface, contentColor = LimeAccent), shape = RoundedCornerShape(12.dp)) {
-                    Text("Gravar vídeo + áudio interno")
+                Button(
+                    onClick = onOpenStudio,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = LimeAccent, contentColor = LimeDarkText),
+                    shape = RoundedCornerShape(13.dp)
+                ) {
+                    Text("GRAVAR VÍDEO + ÁUDIO INTERNO", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
                 }
             }
         }
@@ -965,13 +964,13 @@ private fun PerformanceHome(
             shape = RoundedCornerShape(22.dp),
             border = androidx.compose.foundation.BorderStroke(1.dp, GraphiteBorder)
         ) {
-            Column(modifier = Modifier.padding(if (phone) 12.dp else 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(modifier = Modifier.padding(if (phone) 13.dp else 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text("TECLADO VIRTUAL", color = PureWhite, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                        Text("Toque para testar o timbre selecionado", color = SoftGray, style = MaterialTheme.typography.bodySmall)
+                        Text("Teste o timbre selecionado", color = SoftGray, style = MaterialTheme.typography.bodySmall)
                     }
-                    Text("37 teclas", color = LimeAccent, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                    Text("37 TECLAS", color = LimeAccent, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                 }
                 PianoKeyboardPreview(
                     baseMidiNote = 48 + (preset.octaveShift * 12),
@@ -981,8 +980,16 @@ private fun PerformanceHome(
                 )
             }
         }
+    }
+}
 
-
+@Composable
+private fun HomeMetric(value: String, label: String, modifier: Modifier = Modifier) {
+    Surface(modifier = modifier, color = GraphiteSurface, shape = RoundedCornerShape(13.dp)) {
+        Column(modifier = Modifier.padding(horizontal = 9.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(value, color = LimeAccent, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(label, color = SoftGray, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
     }
 }
 
@@ -995,19 +1002,22 @@ private fun PerformanceTransport(
     onRestartAudio: () -> Unit
 ) {
     Surface(color = GraphiteSurface, shape = RoundedCornerShape(20.dp), border = androidx.compose.foundation.BorderStroke(1.dp, GraphiteBorder)) {
-        Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text("TEMPO", color = SoftGray, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                Text("$bpm BPM", color = PureWhite, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(bpm.toString() + " BPM", color = PureWhite, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             }
-            Button(onClick = { onBpmChange((bpm - 1).coerceAtLeast(40)) }, colors = ButtonDefaults.buttonColors(containerColor = GraphiteCard, contentColor = PureWhite), contentPadding = PaddingValues(horizontal = 13.dp, vertical = 8.dp)) { Text("−") }
-            Button(onClick = { onBpmChange((bpm + 1).coerceAtMost(240)) }, colors = ButtonDefaults.buttonColors(containerColor = GraphiteCard, contentColor = PureWhite), contentPadding = PaddingValues(horizontal = 13.dp, vertical = 8.dp)) { Text("+") }
-            Button(onClick = onPanicStop, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF6F3036), contentColor = PureWhite), contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)) { Text("STOP") }
-            Button(onClick = onRestartAudio, colors = ButtonDefaults.buttonColors(containerColor = GraphiteCard, contentColor = if (audioRunning) LimeAccent else SoftGray), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)) { Text("ÁUDIO") }
+            Button(onClick = { onBpmChange((bpm - 1).coerceAtLeast(40)) }, colors = ButtonDefaults.buttonColors(containerColor = GraphiteCard, contentColor = PureWhite), shape = RoundedCornerShape(11.dp), contentPadding = PaddingValues(horizontal = 11.dp, vertical = 8.dp)) { Text("−", style = MaterialTheme.typography.titleMedium) }
+            Button(onClick = { onBpmChange((bpm + 1).coerceAtMost(240)) }, colors = ButtonDefaults.buttonColors(containerColor = GraphiteCard, contentColor = PureWhite), shape = RoundedCornerShape(11.dp), contentPadding = PaddingValues(horizontal = 11.dp, vertical = 8.dp)) { Text("+", style = MaterialTheme.typography.titleMedium) }
+            Button(onClick = onPanicStop, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF743744), contentColor = PureWhite), shape = RoundedCornerShape(11.dp), contentPadding = PaddingValues(horizontal = 11.dp, vertical = 9.dp)) { Text("STOP", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold) }
+            Button(onClick = onRestartAudio, colors = ButtonDefaults.buttonColors(containerColor = GraphiteCard, contentColor = if (audioRunning) MidiOnline else LimeAccent), shape = RoundedCornerShape(11.dp), contentPadding = PaddingValues(horizontal = 9.dp, vertical = 9.dp)) { Text("ÁUDIO", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold) }
         }
     }
 }
-
 
 @Composable
 private fun HomeAction(
@@ -1018,43 +1028,25 @@ private fun HomeAction(
     onClick: () -> Unit
 ) {
     Surface(
-        modifier = modifier.heightIn(min = 84.dp).clickable(onClick = onClick),
-        color = GraphiteSurface,
-        shape = RoundedCornerShape(16.dp),
+        modifier = modifier.heightIn(min = 104.dp).clickable(onClick = onClick),
+        color = GraphiteCard,
+        shape = RoundedCornerShape(19.dp),
         border = androidx.compose.foundation.BorderStroke(1.dp, GraphiteBorder)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 13.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Surface(color = LimeAccent.copy(alpha = 0.12f), shape = RoundedCornerShape(11.dp)) {
-                Icon(
-                    imageVector = icon,
-                contentDescription = null,
-                tint = LimeAccent,
-                    modifier = Modifier.padding(9.dp).size(21.dp)
-                )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Surface(color = LimeAccent.copy(alpha = 0.14f), shape = RoundedCornerShape(12.dp)) {
+                    Icon(icon, contentDescription = null, tint = LimeAccent, modifier = Modifier.padding(9.dp).size(21.dp))
+                }
+                Spacer(Modifier.weight(1f))
+                Text("↗", color = SoftGray, style = MaterialTheme.typography.titleMedium)
             }
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                Text(
-                    title,
-                    color = PureWhite,
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    subtitle,
-                    color = SoftGray,
-                    style = MaterialTheme.typography.bodySmall,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(title, color = PureWhite, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(subtitle, color = SoftGray, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }

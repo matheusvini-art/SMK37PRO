@@ -3,20 +3,20 @@ package com.smk37.companion.ui.theme
 import androidx.compose.ui.graphics.Color
 
 // SMK37 Studio visual system: deep navy surfaces, restrained electric-blue action color.
-val DeepBlack = Color(0xFF0A0E14)
-val GraphiteSurface = Color(0xFF111925)
-val GraphiteCard = Color(0xFF172231)
-val GraphiteBorder = Color(0xFF29394B)
-val PureWhite = Color(0xFFF3F6FA)
-val SoftGray = Color(0xFF9AAABD)
-val LimeAccent = Color(0xFF5AAEFF)
-val LimeDarkText = Color(0xFF071421)
-val CyanAccent = Color(0xFF43D5D8)
+val DeepBlack = Color(0xFF080B10)
+val GraphiteSurface = Color(0xFF101721)
+val GraphiteCard = Color(0xFF171F2B)
+val GraphiteBorder = Color(0xFF283545)
+val PureWhite = Color(0xFFF4F6F8)
+val SoftGray = Color(0xFF98A6B7)
+val LimeAccent = Color(0xFFE2B66F)
+val LimeDarkText = Color(0xFF17130A)
+val CyanAccent = Color(0xFF62D8D2)
 val CoralAlert = Color(0xFFFF7185)
-val MidiOnline = Color(0xFF43D49A)
-val ElectricBlue = Color(0xFF5AAEFF)
-val WarningAmber = Color(0xFFFFC36B)
-val MutedSurface = Color(0xFF1D2A39)
+val MidiOnline = Color(0xFF5CD6A3)
+val ElectricBlue = Color(0xFF70A6FF)
+val WarningAmber = Color(0xFFE2B66F)
+val MutedSurface = Color(0xFF202D3A)
 
 /** Eight stable accent colours mapped to the sixteen physical RGB pads. */
 val PadPalette = listOf(
