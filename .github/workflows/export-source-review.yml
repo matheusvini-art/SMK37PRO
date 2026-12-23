@@ -1,0 +1,58 @@
+name: Export SMK37 source review
+on:
+  push:
+    branches: [ "smk37-commercial-redesign-20261219" ]
+    paths:
+      - ".github/workflows/export-source-review.yml"
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "Successful SMK37 build run id"
+        required: true
+        default: "51213826768"
+permissions:
+  actions: read
+  contents: read
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Download extracted project snapshot
+        uses: actions/download-artifact@v4
+        with:
+          name: SMK37-Companion-Source-Snapshot
+          path: source-snapshot
+          run-id: ${{ github.event.inputs.run_id || '51213826768' }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Create compact source review archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "Snapshot contents:"
+          find source-snapshot -maxdepth 3 -type d | head -80
+          SRC="$(find source-snapshot -type f -path '*/app/src/main/AndroidManifest.xml' -print -quit | xargs -r dirname)"
+          test -n "$SRC"
+          APP_ROOT="$(dirname "$(dirname "$(dirname "$SRC")")")"
+          ROOT="$(dirname "$APP_ROOT")"
+          mkdir -p review
+          {
+            echo "SOURCE_ROOT=$ROOT"
+            echo "APP_ROOT=$APP_ROOT"
+            echo "MAIN_ROOT=$SRC"
+            find "$APP_ROOT/src/main/assets" -type f -printf '%P\t%s bytes\n' 2>/dev/null | sort || true
+          } > review/ASSET-INVENTORY.txt
+          find "$ROOT" -type f \
+            \( -name '*.kt' -o -name '*.java' -o -name '*.cpp' -o -name '*.h' -o -name '*.hpp' \
+               -o -name '*.xml' -o -name '*.kts' -o -name '*.toml' -o -name '*.pro' \
+               -o -name '*.properties' -o -name '*.md' -o -name '*.txt' \) \
+            ! -path '*/build/*' ! -path '*/.gradle/*' -print0 \
+            | tar --null -T - -czf review/smk37-source-review.tar.gz
+          du -h review/smk37-source-review.tar.gz
+      - name: Upload compact source review
+        uses: actions/upload-artifact@v4
+        with:
+          name: SMK37-Source-Review
+          path: review/
+          retention-days: 14
