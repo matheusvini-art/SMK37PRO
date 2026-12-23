@@ -30,16 +30,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.smk37.companion.ui.theme.GraphiteBorder
-import com.smk37.companion.ui.theme.GraphiteCard
 import com.smk37.companion.ui.theme.GraphiteSurface
 import com.smk37.companion.ui.theme.LimeAccent
-import com.smk37.companion.ui.theme.LimeDarkText
 import com.smk37.companion.ui.theme.PureWhite
 import com.smk37.companion.ui.theme.SoftGray
 
