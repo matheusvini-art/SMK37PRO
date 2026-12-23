@@ -383,7 +383,9 @@ jobs:
               source = source[:start] + source[start:].replace("BoxWithConstraints(", "Box(", 1)
           elif "val landscapeGrid = landscapeLayout" not in source:
               raise SystemExit("DrumPadGrid layout anchor is missing; refusing unsafe edit")
-          path.write_text(source, encoding="utf-8")
+          if source.count("BoxWithConstraints(") == 0:
+              source = source.replace("import androidx.compose.foundation.layout.BoxWithConstraints\n", "")
+                    path.write_text(source, encoding="utf-8")
           PY
 
       - name: Apply commercial design tokens and add real unit tests
@@ -429,16 +431,18 @@ jobs:
           type_path.write_text(typography, encoding="utf-8")
 
           mixer = mixer_path.read_text(encoding="utf-8")
-          mixer = mixer.replace(
-              "import com.smk37.companion.ui.theme.PureWhite",
-              "import com.smk37.companion.ui.theme.PureWhite\nimport com.smk37.companion.ui.theme.PerformanceLayerColors",
-              1
-          )
-          mixer = mixer.replace(
-              "val targetLayer = faderLayerTargets.getOrNull(faderIndex)?.coerceIn(0, 3) ?: listOf(0, 1, 2, 3)[faderIndex]",
-              "val targetLayer = faderLayerTargets.getOrNull(faderIndex)?.coerceIn(0, 3) ?: listOf(0, 1, 2, 3)[faderIndex]\n                val layerAccent = PerformanceLayerColors[targetLayer]",
-              1
-          )
+          if "import com.smk37.companion.ui.theme.PerformanceLayerColors" not in mixer:
+              mixer = mixer.replace(
+                  "import com.smk37.companion.ui.theme.PureWhite",
+                  "import com.smk37.companion.ui.theme.PureWhite\nimport com.smk37.companion.ui.theme.PerformanceLayerColors",
+                  1
+              )
+          if "val layerAccent = PerformanceLayerColors[targetLayer]" not in mixer:
+              mixer = mixer.replace(
+                  "val targetLayer = faderLayerTargets.getOrNull(faderIndex)?.coerceIn(0, 3) ?: listOf(0, 1, 2, 3)[faderIndex]",
+                  "val targetLayer = faderLayerTargets.getOrNull(faderIndex)?.coerceIn(0, 3) ?: listOf(0, 1, 2, 3)[faderIndex]\n                val layerAccent = PerformanceLayerColors[targetLayer]",
+                  1
+              )
           mixer = mixer.replace("Text(layerNames[targetLayer], color = LimeAccent,", "Text(layerNames[targetLayer], color = layerAccent,", 1)
           mixer = mixer.replace("color = LimeAccent,\n                            trackColor = GraphiteBorder", "color = layerAccent,\n                            trackColor = GraphiteBorder", 1)
           mixer_path.write_text(mixer, encoding="utf-8")
