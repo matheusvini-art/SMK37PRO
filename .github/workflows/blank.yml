@@ -935,6 +935,55 @@ jobs:
           echo "bf296d101c14aa3fe1c6246dcdeb0e2936bb7b190c25d547bcb100e6c8e623ef  $RUNNER_TEMP/smk37-4.0.patch" | sha256sum --check
           (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-4.0.patch")
 
+          python3 - "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/StageScreen.kt" <<'PY'
+          from pathlib import Path
+          import sys
+
+          path = Path(sys.argv[1])
+          source = path.read_text()
+          imports = [
+              ("import androidx.compose.foundation.background\n", "import androidx.compose.foundation.clickable\n"),
+              ("import androidx.compose.runtime.Composable\n", "import androidx.compose.runtime.getValue\nimport androidx.compose.runtime.setValue\n"),
+              ("import androidx.compose.ui.graphics.Color\n", "import androidx.compose.ui.graphics.vector.ImageVector\n"),
+          ]
+          for anchor, addition in imports:
+              if addition.splitlines()[0] not in source:
+                  if anchor not in source:
+                      raise SystemExit(f"Missing Compose import anchor: {anchor.strip()}")
+                  source = source.replace(anchor, anchor + addition, 1)
+          if "private fun HomeAction(" not in source:
+              source += """
+          @Composable
+          private fun HomeAction(
+              title: String,
+              subtitle: String,
+              icon: ImageVector,
+              modifier: Modifier = Modifier,
+              onClick: () -> Unit
+          ) {
+              Surface(
+                  modifier = modifier.heightIn(min = 72.dp).clickable(onClick = onClick),
+                  color = GraphiteSurface,
+                  shape = RoundedCornerShape(14.dp),
+                  border = androidx.compose.foundation.BorderStroke(1.dp, GraphiteBorder)
+              ) {
+                  Row(
+                      modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 12.dp),
+                      verticalAlignment = Alignment.CenterVertically,
+                      horizontalArrangement = Arrangement.spacedBy(8.dp)
+                  ) {
+                      Icon(imageVector = icon, contentDescription = null, tint = LimeAccent, modifier = Modifier.size(20.dp))
+                      Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                          Text(title, color = PureWhite, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                          Text(subtitle, color = SoftGray, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                      }
+                  }
+              }
+          }
+          """
+          path.write_text(source)
+          PY
+
       - name: Build Debug APK
         shell: bash
         run: |
