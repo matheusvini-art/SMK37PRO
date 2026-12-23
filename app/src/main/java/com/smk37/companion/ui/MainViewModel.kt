@@ -18,6 +18,7 @@ import com.smk37.companion.midi.MidiDeviceUi
 import com.smk37.companion.midi.MidiEvent
 import com.smk37.companion.midi.RgbLightingMode
 import com.smk37.companion.midi.Smk37RgbProtocol
+import com.smk37.companion.performance.PerformanceNoteProcessor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.Job
@@ -89,7 +90,9 @@ data class MainUiState(
     val rgbPreviewFrames: List<Set<Int>> = emptyList(),
     val rgbPreviewColorFrames: List<Map<Int, Long>> = emptyList(),
     val rgbFavoriteModeIds: Set<String> = emptySet(),
-    val onboardingComplete: Boolean = false
+    val onboardingComplete: Boolean = false,
+    val sequencerPlaying: Boolean = false,
+    val sequencerStep: Int = -1
 ) {
     val activePreset: CompanionPreset
         get() = presets.firstOrNull { it.id == activePresetId }
@@ -98,6 +101,13 @@ data class MainUiState(
 }
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
+
+    private data class HeldPerformanceNote(val channel: Int, val note: Int, val velocity: Int)
+    private val heldPerformanceNotes = linkedMapOf<Pair<Int, Int>, HeldPerformanceNote>()
+    private val chordNotesByInput = mutableMapOf<Pair<Int, Int>, List<Int>>()
+    @Volatile private var activeArpeggioNote: HeldPerformanceNote? = null
+    private var appArpeggiatorJob: Job? = null
+    private var sequencerJob: Job? = null
 
     private val dataStore = PresetDataStore(application)
     private val audioEngine = SharedAudioEngine.instance
@@ -407,6 +417,256 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { it.copy(activePresetId = presetId) }
         persistCurrentState()
         applyPresetToEngine(_uiState.value.activePreset)
+    }
+
+    fun movePresetInSetlist(presetId: String, direction: Int) {
+        if (direction !in -1..1 || direction == 0) return
+        val state = _uiState.value
+        val selected = state.presets.firstOrNull { it.id == presetId } ?: return
+        val group = state.presets.filter { it.setlistName == selected.setlistName }
+        val ordered = group.sortedWith(compareBy<CompanionPreset> { it.showOrder }.thenBy { state.presets.indexOf(it) })
+        val from = ordered.indexOfFirst { it.id == presetId }
+        val to = (from + direction).coerceIn(0, ordered.lastIndex)
+        if (from < 0 || from == to) return
+        val reordered = ordered.toMutableList().also { list ->
+            val item = list.removeAt(from)
+            list.add(to, item)
+        }.mapIndexed { index, preset -> preset.copy(showOrder = index) }
+        val replacement = reordered.associateBy { it.id }
+        val updated = state.presets.map { replacement[it.id] ?: it }
+        _uiState.update { it.copy(presets = updated) }
+        persistCurrentState()
+    }
+
+    fun setArpeggiatorEnabled(enabled: Boolean) {
+        updateActivePreset { it.copy(arpeggiatorEnabled = enabled) }
+        persistCurrentState()
+        refreshAppPerformancePlayback()
+    }
+
+    fun setArpeggiatorMode(mode: String) {
+        val safe = mode.uppercase().takeIf { it in setOf("UP", "DOWN", "UP_DOWN", "RANDOM") } ?: "UP"
+        updateActivePreset { it.copy(arpeggiatorMode = safe) }
+        persistCurrentState()
+    }
+
+    fun setArpeggiatorDivision(division: String) {
+        val safe = division.takeIf { it in setOf("1/4", "1/8", "1/8T", "1/16", "1/16T", "1/32") } ?: "1/8"
+        updateActivePreset { it.copy(arpeggiatorDivision = safe) }
+        persistCurrentState()
+    }
+
+    fun setArpeggiatorOctaves(octaves: Int) {
+        updateActivePreset { it.copy(arpeggiatorOctaves = octaves.coerceIn(1, 4)) }
+        persistCurrentState()
+    }
+
+    fun setArpeggiatorSwing(swing: Int) {
+        updateActivePreset { it.copy(arpeggiatorSwing = swing.coerceIn(0, 50)) }
+        persistCurrentState()
+    }
+
+    fun setArpeggiatorHold(enabled: Boolean) {
+        updateActivePreset { it.copy(arpeggiatorHold = enabled) }
+        if (!enabled) clearArpeggiatorHold()
+        persistCurrentState()
+    }
+
+    fun clearArpeggiatorHold() {
+        heldPerformanceNotes.clear()
+        stopAppArpeggiator(clearHeld = false)
+    }
+
+    fun setNoteRepeatEnabled(enabled: Boolean) {
+        updateActivePreset { it.copy(noteRepeatEnabled = enabled) }
+        persistCurrentState()
+        refreshAppPerformancePlayback()
+    }
+
+    fun setNoteRepeatDivision(division: String) {
+        val safe = division.takeIf { it in setOf("1/4", "1/8", "1/8T", "1/16", "1/16T", "1/32") } ?: "1/16"
+        updateActivePreset { it.copy(noteRepeatDivision = safe) }
+        persistCurrentState()
+    }
+
+    fun setScaleEnabled(enabled: Boolean) {
+        updateActivePreset { it.copy(scaleEnabled = enabled) }
+        persistCurrentState()
+    }
+
+    fun setScaleRoot(root: Int) {
+        updateActivePreset { it.copy(scaleRoot = root.coerceIn(0, 11)) }
+        persistCurrentState()
+    }
+
+    fun setScaleType(type: String) {
+        val safe = type.uppercase().takeIf { it in setOf("MAJOR", "MINOR", "PENTATONIC", "BLUES", "DORIAN", "MIXOLYDIAN") } ?: "MAJOR"
+        updateActivePreset { it.copy(scaleType = safe) }
+        persistCurrentState()
+    }
+
+    fun setChordType(type: String) {
+        val safe = type.uppercase().takeIf { it in setOf("OFF", "MAJOR", "MINOR", "DIMINISHED", "AUGMENTED", "SUS2", "SUS4", "DOM7", "MAJ7", "MIN7") } ?: "OFF"
+        updateActivePreset { it.copy(chordType = safe) }
+        persistCurrentState()
+    }
+
+    fun setActiveSequencerPattern(index: Int) {
+        updateActivePreset { it.copy(activeSequencerPattern = index.coerceIn(0, 7)) }
+        persistCurrentState()
+    }
+
+    fun toggleSequencerStep(stepIndex: Int, padIndex: Int) {
+        if (stepIndex !in 0..63 || padIndex !in 0..15) return
+        updateActivePreset { preset ->
+            val patterns = preset.sequencerPatterns.toMutableList().also {
+                while (it.size < 8) it += com.smk37.companion.data.SequencerPattern(name = "Padrão ${it.size + 1}")
+            }
+            val patternIndex = preset.activeSequencerPattern.coerceIn(0, 7)
+            val pattern = patterns[patternIndex]
+            val steps = pattern.steps.map { it.toMutableList() }.toMutableList()
+            while (steps.size < 64) steps += MutableList(16) { 0 }
+            while (steps[stepIndex].size < 16) steps[stepIndex].add(0)
+            steps[stepIndex][padIndex] = if (steps[stepIndex][padIndex] > 0) 0 else 100
+            patterns[patternIndex] = pattern.copy(steps = steps.map { it.toList() })
+            preset.copy(sequencerPatterns = patterns)
+        }
+        persistCurrentState()
+    }
+
+    fun clearSequencerPattern() {
+        updateActivePreset { preset ->
+            val patterns = preset.sequencerPatterns.toMutableList().also {
+                while (it.size < 8) it += com.smk37.companion.data.SequencerPattern(name = "Padrão ${it.size + 1}")
+            }
+            val index = preset.activeSequencerPattern.coerceIn(0, 7)
+            patterns[index] = patterns[index].copy(steps = com.smk37.companion.data.SequencerPattern.emptyStepMatrix())
+            preset.copy(sequencerPatterns = patterns)
+        }
+        persistCurrentState()
+    }
+
+    fun toggleSequencerPlayback() {
+        if (_uiState.value.sequencerPlaying) {
+            sequencerJob?.cancel()
+            sequencerJob = null
+            _uiState.update { it.copy(sequencerPlaying = false, sequencerStep = -1) }
+            return
+        }
+        if (sequencerJob?.isActive == true) return
+        _uiState.update { it.copy(sequencerPlaying = true, sequencerStep = -1) }
+        sequencerJob = viewModelScope.launch(Dispatchers.Default) {
+            var step = 0
+            try {
+                while (isActive && _uiState.value.sequencerPlaying) {
+                    val preset = _uiState.value.activePreset
+                    val pattern = preset.sequencerPatterns.getOrNull(preset.activeSequencerPattern)
+                    _uiState.update { it.copy(sequencerStep = step) }
+                    for (pad in 0 until 16) {
+                        val velocity = pattern?.steps?.getOrNull(step)?.getOrNull(pad) ?: 0
+                        if (velocity > 0) triggerPad(pad, velocity.coerceIn(1, 127))
+                    }
+                    delay(PerformanceNoteProcessor.stepDurationMs(preset.bpm, "1/16"))
+                    step = (step + 1) % 64
+                }
+            } finally {
+                _uiState.update { it.copy(sequencerPlaying = false, sequencerStep = -1) }
+            }
+        }
+    }
+
+    private fun refreshAppPerformancePlayback() {
+        val preset = _uiState.value.activePreset
+        if (preset.arpeggiatorEnabled || preset.noteRepeatEnabled) {
+            if (heldPerformanceNotes.isNotEmpty()) startAppArpeggiator()
+        } else {
+            stopAppArpeggiator(clearHeld = true)
+        }
+    }
+
+    private fun startAppArpeggiator() {
+        if (appArpeggiatorJob?.isActive == true) return
+        appArpeggiatorJob = viewModelScope.launch(Dispatchers.Default) {
+            var cursor = 0
+            try {
+                while (isActive) {
+                    val preset = _uiState.value.activePreset
+                    if (!preset.arpeggiatorEnabled && !preset.noteRepeatEnabled) break
+                    val held = heldPerformanceNotes.values.toList().sortedBy { it.note }
+                    if (held.isEmpty()) break
+                    val chordNotes = held.flatMap { PerformanceNoteProcessor.chordNotes(it.note, preset.chordType) }
+                    val sequence = PerformanceNoteProcessor.arpeggioSequence(
+                        notes = chordNotes,
+                        mode = if (preset.arpeggiatorEnabled) preset.arpeggiatorMode else "UP",
+                        octaves = if (preset.arpeggiatorEnabled) preset.arpeggiatorOctaves else 1
+                    )
+                    if (sequence.isEmpty()) break
+                    val index = if (preset.arpeggiatorMode == "RANDOM" && preset.arpeggiatorEnabled) {
+                        Random.nextInt(sequence.size)
+                    } else cursor % sequence.size
+                    val current = HeldPerformanceNote(
+                        channel = held.first().channel,
+                        note = sequence[index],
+                        velocity = held.getOrNull(index % held.size)?.velocity ?: held.last().velocity
+                    )
+                    activeArpeggioNote?.let { audioEngine.noteOff(it.channel, it.note) }
+                    audioEngine.noteOn(current.channel, current.note, current.velocity)
+                    activeArpeggioNote = current
+                    _uiState.update { state ->
+                        val withoutPrevious = activeArpeggioNote?.let { state.activeNotes - it.note } ?: state.activeNotes
+                        state.copy(activeNotes = withoutPrevious + current.note)
+                    }
+                    val division = if (preset.arpeggiatorEnabled) preset.arpeggiatorDivision else preset.noteRepeatDivision
+                    val baseDelay = PerformanceNoteProcessor.stepDurationMs(preset.bpm, division)
+                    val swingDelay = if (cursor % 2 == 1) baseDelay * preset.arpeggiatorSwing / 100 else 0L
+                    delay(baseDelay + swingDelay)
+                    cursor++
+                }
+            } finally {
+                activeArpeggioNote?.let { audioEngine.noteOff(it.channel, it.note) }
+                val previous = activeArpeggioNote
+                activeArpeggioNote = null
+                if (previous != null) _uiState.update { it.copy(activeNotes = it.activeNotes - previous.note) }
+            }
+        }
+    }
+
+    private fun stopAppArpeggiator(clearHeld: Boolean) {
+        if (clearHeld) heldPerformanceNotes.clear()
+        appArpeggiatorJob?.cancel()
+        appArpeggiatorJob = null
+        activeArpeggioNote?.let { audioEngine.noteOff(it.channel, it.note) }
+        val previous = activeArpeggioNote
+        activeArpeggioNote = null
+        if (previous != null) _uiState.update { it.copy(activeNotes = it.activeNotes - previous.note) }
+    }
+
+    private fun performanceNoteOn(channel: Int, note: Int, velocity: Int) {
+        val preset = _uiState.value.activePreset
+        val mapped = PerformanceNoteProcessor.quantize(note, preset.scaleEnabled, preset.scaleRoot, preset.scaleType)
+        val key = channel to note
+        if (preset.arpeggiatorEnabled || preset.noteRepeatEnabled) {
+            heldPerformanceNotes[key] = HeldPerformanceNote(channel, mapped, velocity.coerceIn(1, 127))
+            startAppArpeggiator()
+        } else {
+            val chord = PerformanceNoteProcessor.chordNotes(mapped, preset.chordType)
+            chordNotesByInput[key] = chord
+            chord.forEach { audioEngine.noteOn(channel, it, velocity) }
+            _uiState.update { it.copy(activeNotes = it.activeNotes + chord) }
+        }
+    }
+
+    private fun performanceNoteOff(channel: Int, note: Int) {
+        val preset = _uiState.value.activePreset
+        val key = channel to note
+        if (preset.arpeggiatorEnabled || preset.noteRepeatEnabled) {
+            if (!preset.arpeggiatorHold) heldPerformanceNotes.remove(key)
+            if (heldPerformanceNotes.isEmpty()) stopAppArpeggiator(clearHeld = false)
+        } else {
+            val chord = chordNotesByInput.remove(key) ?: listOf(note)
+            chord.forEach { audioEngine.noteOff(channel, it) }
+            _uiState.update { state -> state.copy(activeNotes = state.activeNotes - chord.toSet()) }
+        }
     }
 
     /** Creates an independent copy of the current performance, including pads and effects. */
@@ -1171,6 +1431,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun panicStop() {
+        stopAppArpeggiator(clearHeld = true)
+        sequencerJob?.cancel()
+        sequencerJob = null
+        _uiState.update { it.copy(sequencerPlaying = false, sequencerStep = -1) }
+        chordNotesByInput.clear()
         audioEngine.allNotesOff()
         latchedChromaticPads.clear()
         loopingPadFlashes.toList().forEach(::releasePadFeedback)
@@ -1179,13 +1444,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun triggerVirtualKeyDown(midiNote: Int, velocity: Int = 105) {
-        audioEngine.noteOn(0, midiNote, velocity)
-        _uiState.update { it.copy(activeNotes = it.activeNotes + midiNote) }
+        performanceNoteOn(0, midiNote, velocity)
     }
 
     fun triggerVirtualKeyUp(midiNote: Int) {
-        audioEngine.noteOff(0, midiNote)
-        _uiState.update { it.copy(activeNotes = it.activeNotes - midiNote) }
+        performanceNoteOff(0, midiNote)
     }
 
     private val latchedChromaticPads = mutableSetOf<Int>()
@@ -1843,27 +2106,26 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         state.globalMidiBindings.indexOf(binding), event.velocity
                     )
                     else -> {
-                        audioEngine.noteOn(event.channel, event.note, event.velocity)
-                        if (event.channel == state.padMidiChannel - 1) {
-                            val padIdx = Smk37RgbProtocol.padIndexForMidiNote(event.note, state.padBaseNote)
-                            if (padIdx in 0 until Smk37RgbProtocol.PAD_COUNT) {
-                                val pad = state.activePreset.pads.firstOrNull { it.padIndex == padIdx }
-                                val mode = pad?.playbackMode ?: "ONE_SHOT"
-                                if (mode == "LOOP") {
-                                    if (loopingPadFlashes.remove(padIdx)) releasePadFeedback(padIdx)
-                                    else {
-                                        loopingPadFlashes.add(padIdx)
-                                        flashPadVisual(padIdx, hold = true)
-                                        if (state.rgbModeIsTouchReactive() && state.isMidiConnected) flashPhysicalPad(padIdx, hold = true)
-                                    }
-                                } else {
-                                    val hold = mode == "HOLD" || state.activePreset.padKitId == "chromatic_pad"
-                                    flashPadVisual(padIdx, hold = hold)
-                                    if (state.rgbModeIsTouchReactive() && state.isMidiConnected) flashPhysicalPad(padIdx, hold = hold)
+                        val padIdx = if (event.channel == state.padMidiChannel - 1)
+                            Smk37RgbProtocol.padIndexForMidiNote(event.note, state.padBaseNote) else -1
+                        if (padIdx in 0 until Smk37RgbProtocol.PAD_COUNT) {
+                            audioEngine.noteOn(event.channel, event.note, event.velocity)
+                            val pad = state.activePreset.pads.firstOrNull { it.padIndex == padIdx }
+                            val mode = pad?.playbackMode ?: "ONE_SHOT"
+                            if (mode == "LOOP") {
+                                if (loopingPadFlashes.remove(padIdx)) releasePadFeedback(padIdx)
+                                else {
+                                    loopingPadFlashes.add(padIdx)
+                                    flashPadVisual(padIdx, hold = true)
+                                    if (state.rgbModeIsTouchReactive() && state.isMidiConnected) flashPhysicalPad(padIdx, hold = true)
                                 }
+                            } else {
+                                val hold = mode == "HOLD" || state.activePreset.padKitId == "chromatic_pad"
+                                flashPadVisual(padIdx, hold = hold)
+                                if (state.rgbModeIsTouchReactive() && state.isMidiConnected) flashPhysicalPad(padIdx, hold = hold)
                             }
                         } else {
-                            _uiState.update { it.copy(activeNotes = it.activeNotes + event.note) }
+                            performanceNoteOn(event.channel, event.note, event.velocity)
                         }
                     }
                 }
@@ -1883,15 +2145,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     if (assignedIndex >= 0) {
                         applyGlobalControlValue(assignedIndex, 0)
                     } else {
-                        audioEngine.noteOff(event.channel, event.note)
-                        if (event.channel == state.padMidiChannel - 1) {
-                            val padIdx = Smk37RgbProtocol.padIndexForMidiNote(event.note, state.padBaseNote)
-                            if (padIdx in 0 until Smk37RgbProtocol.PAD_COUNT) {
-                                val mode = state.activePreset.pads.firstOrNull { it.padIndex == padIdx }?.playbackMode ?: "ONE_SHOT"
-                                if (mode == "HOLD" || state.activePreset.padKitId == "chromatic_pad") releasePadFeedback(padIdx)
-                            }
+                        val padIdx = if (event.channel == state.padMidiChannel - 1)
+                            Smk37RgbProtocol.padIndexForMidiNote(event.note, state.padBaseNote) else -1
+                        if (padIdx in 0 until Smk37RgbProtocol.PAD_COUNT) {
+                            audioEngine.noteOff(event.channel, event.note)
+                            val mode = state.activePreset.pads.firstOrNull { it.padIndex == padIdx }?.playbackMode ?: "ONE_SHOT"
+                            if (mode == "HOLD" || state.activePreset.padKitId == "chromatic_pad") releasePadFeedback(padIdx)
                         } else {
-                            _uiState.update { it.copy(activeNotes = it.activeNotes - event.note) }
+                            performanceNoteOff(event.channel, event.note)
                         }
                     }
                 }
@@ -2200,6 +2461,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         masterMidiPersistJob?.cancel()
         effectPersistJob?.cancel()
         padKitLoadJob?.cancel()
+        appArpeggiatorJob?.cancel()
+        sequencerJob?.cancel()
         stopRgbAnimations(clearQueue = true)
         rgbWriteQueue.close()
         midiController.release()
