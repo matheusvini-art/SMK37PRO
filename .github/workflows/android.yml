@@ -1,45 +1,82 @@
-name: Build SMK37 Companion 4.0.2
+name: SMK37 Companion 4.0.2 — Android Release
 
 on:
   push:
-    branches: [ "main", "master", "smk37-commercial-redesign-20261219" ]
+    branches: [ "main" ]
     paths:
-      - ".github/workflows/blank.yml"
+      - ".github/workflows/android.yml"
       - "README.md"
-  pull_request:
-    branches: [ "main", "master" ]
+      - "PROGRESSO.md"
+      - "LICENSES.md"
+      - "app/**"
   workflow_dispatch:
+
+concurrency:
+  group: smk37-companion-android-release
+  cancel-in-progress: true
 
 permissions:
   actions: read
-  contents: read
+  contents: write
 
 jobs:
-  build-debug-apk:
+  android-release:
+    name: Test, build and publish one APK
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
-      - name: Download last successful SMK37 source snapshot
+      - name: Download one-time source snapshot for initial consolidation
+        if: ${{ hashFiles('app/src/main/AndroidManifest.xml') == '' }}
         uses: actions/download-artifact@v4
         with:
           name: SMK37-Companion-Source-Snapshot
           path: source-snapshot
-          run-id: "51228592971"
+          run-id: "51234584532"
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Prepare SMK37 source directory
+      - name: Prepare and consolidate Android 4.0.2 source
         shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          MANIFEST="$(find "$GITHUB_WORKSPACE/source-snapshot" -type f -path '*/app/src/main/AndroidManifest.xml' -print -quit)"
-          test -n "$MANIFEST"
-          PROJECT_DIR="${MANIFEST%/app/src/main/AndroidManifest.xml}"
+          if [[ ! -f "$GITHUB_WORKSPACE/app/src/main/AndroidManifest.xml" ]]; then
+            MANIFEST="$(find "$GITHUB_WORKSPACE/source-snapshot" -type f -path '*/app/src/main/AndroidManifest.xml' -print -quit)"
+            test -n "$MANIFEST"
+            SOURCE_DIR="${MANIFEST%/app/src/main/AndroidManifest.xml}"
+            cp -a "$SOURCE_DIR/app" "$GITHUB_WORKSPACE/app"
+          fi
+
+          PROJECT_DIR="$GITHUB_WORKSPACE"
           test -f "$PROJECT_DIR/settings.gradle.kts"
           test -f "$PROJECT_DIR/gradle/libs.versions.toml"
           test -f "$PROJECT_DIR/app/build.gradle.kts"
+          test -f "$PROJECT_DIR/app/src/main/AndroidManifest.xml"
+
+          find "$PROJECT_DIR/app" -type f \( -name '*.orig' -o -name '*.rej' \) -delete
+          chmod +x "$PROJECT_DIR/gradlew"
+
+          sed -i -E 's/versionCode = [0-9]+/versionCode = 38/' "$PROJECT_DIR/app/build.gradle.kts"
+          sed -i -E 's/versionName = "[^"]+"/versionName = "4.0.2"/' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'applicationId = "com.smk37.companion"' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'versionCode = 38' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'versionName = "4.0.2"' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'targetSdk = 36' "$PROJECT_DIR/app/build.gradle.kts"
+
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add app
+          if ! git diff --cached --quiet; then
+            git commit -m "Consolidate SMK37 Companion 4.0.2 Android source [skip ci]"
+            git push origin HEAD:main
+          fi
+          echo "RELEASE_COMMIT=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
 
       - name: Restore the bundled GeneralUser GS SoundFont
         shell: bash
@@ -213,34 +250,37 @@ jobs:
         with:
           gradle-version: "8.11.1"
 
-      - name: Apply SMK37 Companion 4.0.2 K and fader correction
+      - name: Verify source-level MIDI, audio and performance contracts
         shell: bash
         run: |
           set -euo pipefail
-          # Source snapshot already contains the port-aware MIDI and fader fixes.
-          sed -i -E 's/versionCode = [0-9]+/versionCode = 38/' "$PROJECT_DIR/app/build.gradle.kts"
-          sed -i -E 's/versionName = "[^"]+"/versionName = "4.0.2"/' "$PROJECT_DIR/app/build.gradle.kts"
-          grep -q 'versionCode = 38' "$PROJECT_DIR/app/build.gradle.kts"
-          grep -q 'versionName = "4.0.2"' "$PROJECT_DIR/app/build.gradle.kts"
-          grep -q 'CC:${event.sourcePortIndex}:${event.channel}:${event.controller}' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
-          grep -q 'faderMidiBindingsFlow' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/PresetDataStore.kt"
-          grep -q 'saveFaderMidiBindings' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/PresetDataStore.kt"
-          grep -q 'resolveGlobalKnobValue' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
-          grep -q 'setFaderLayerVolume' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
-          grep -q 'event !is MidiEvent.ControlChange' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/midi/MidiController.kt"
+          grep -q 'val ccBinding = "CC:${event.sourcePortIndex}:${event.channel}:${event.controller}"' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
+          grep -q 'controlMidiMappingsFlow' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/PresetDataStore.kt"
+          grep -q 'saveControlMidiMappings' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/PresetDataStore.kt"
+          grep -q 'private fun setPerformanceLayerVolume' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
+          grep -q 'setFaderLayerTarget' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
+          grep -q 'duplicateMidiWindowNanos = 12_000_000L' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/midi/MidiController.kt"
+          grep -q 'registerAudioDeviceCallback' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/audio/InstrumentAudioFocus.kt"
+          grep -q 'resolveSmkUsbOutput' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/audio/InstrumentAudioFocus.kt"
+          grep -q 'setPreferredOutputDeviceId' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.h"
+          grep -q 'class DrumPadGrid' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/components/DrumPadGrid.kt"
+          grep -q 'PAD_COUNT' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/midi/Smk37RgbProtocol.kt"
 
-      - name: Build Debug APK
+      - name: Run unit tests, lint and build the installable debug APK
         shell: bash
         run: |
           set -euo pipefail
           cd "$PROJECT_DIR"
-          if ! gradle --no-daemon assembleDebug --stacktrace > "$RUNNER_TEMP/gradle-build.log" 2>&1; then
+          if ! gradle --no-daemon --build-cache --configuration-cache --parallel testDebugUnitTest lintDebug assembleDebug --stacktrace > "$RUNNER_TEMP/gradle-build.log" 2>&1; then
             cat "$RUNNER_TEMP/gradle-build.log"
             exit 1
           fi
+
           APK_PATH="$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK_PATH"
           "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 -v 4 "$APK_PATH" > "$RUNNER_TEMP/zipalign-check.log"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" manifest version-name "$APK_PATH" | grep -Fx "4.0.2"
+
           NATIVE_CHECK_DIR="$RUNNER_TEMP/smk37-native-check"
           mkdir -p "$NATIVE_CHECK_DIR"
           unzip -q "$APK_PATH" 'lib/*/*.so' -d "$NATIVE_CHECK_DIR"
@@ -268,93 +308,120 @@ jobs:
         id: release-signing
         shell: bash
         env:
-          SMK37_RELEASE_KEYSTORE_BASE64: ${{ secrets.SMK37_RELEASE_KEYSTORE_BASE64 }}
-          SMK37_RELEASE_STORE_PASSWORD: ${{ secrets.SMK37_RELEASE_STORE_PASSWORD }}
-          SMK37_RELEASE_KEY_ALIAS: ${{ secrets.SMK37_RELEASE_KEY_ALIAS }}
-          SMK37_RELEASE_KEY_PASSWORD: ${{ secrets.SMK37_RELEASE_KEY_PASSWORD }}
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          SMK37_RELEASE_KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          SMK37_RELEASE_STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          SMK37_RELEASE_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          SMK37_RELEASE_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           set -euo pipefail
-          if [[ -n "${SMK37_RELEASE_KEYSTORE_BASE64:-}" && -n "${SMK37_RELEASE_STORE_PASSWORD:-}" && -n "${SMK37_RELEASE_KEY_ALIAS:-}" && -n "${SMK37_RELEASE_KEY_PASSWORD:-}" ]]; then
+          if [[ -n "${KEYSTORE_BASE64:-}" && -n "${KEYSTORE_PASSWORD:-}" && -n "${KEY_ALIAS:-}" && -n "${KEY_PASSWORD:-}" ]]; then
             echo "configured=true" >> "$GITHUB_OUTPUT"
-            echo "Release signing secrets are configured."
+            echo "Production signing is configured."
           else
             echo "configured=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::No release key configured. This is a validation-only unsigned release."
+            echo "::warning::No production keystore configured. The public APK will be a signed debug/test build, not a Play Store release."
           fi
 
-      - name: Build Release APK and AAB with R8
+      - name: Build optimized Release APK and Play Store AAB
         shell: bash
         env:
-          SMK37_RELEASE_KEYSTORE_BASE64: ${{ secrets.SMK37_RELEASE_KEYSTORE_BASE64 }}
-          SMK37_RELEASE_STORE_PASSWORD: ${{ secrets.SMK37_RELEASE_STORE_PASSWORD }}
-          SMK37_RELEASE_KEY_ALIAS: ${{ secrets.SMK37_RELEASE_KEY_ALIAS }}
-          SMK37_RELEASE_KEY_PASSWORD: ${{ secrets.SMK37_RELEASE_KEY_PASSWORD }}
+          SMK37_RELEASE_KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          SMK37_RELEASE_STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          SMK37_RELEASE_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          SMK37_RELEASE_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           set -euo pipefail
           cd "$PROJECT_DIR"
-          if ! gradle --no-daemon assembleRelease bundleRelease --stacktrace > "$RUNNER_TEMP/gradle-release.log" 2>&1; then
+          if ! gradle --no-daemon --build-cache --configuration-cache --parallel assembleRelease bundleRelease --stacktrace > "$RUNNER_TEMP/gradle-release.log" 2>&1; then
             cat "$RUNNER_TEMP/gradle-release.log"
             exit 1
           fi
+
           RELEASE_APK="$(find "$PROJECT_DIR/app/build/outputs/apk/release" -maxdepth 1 -type f -name '*.apk' -print -quit)"
           RELEASE_AAB="$(find "$PROJECT_DIR/app/build/outputs/bundle/release" -maxdepth 1 -type f -name '*.aab' -print -quit)"
           test -n "$RELEASE_APK" && test -s "$RELEASE_APK"
           test -n "$RELEASE_AAB" && test -s "$RELEASE_AAB"
           "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" manifest debuggable "$RELEASE_APK" | grep -Fx "false"
           "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 -v 4 "$RELEASE_APK" > "$RUNNER_TEMP/release-zipalign.log"
+
           if [[ -n "${SMK37_RELEASE_KEYSTORE_BASE64:-}" && -n "${SMK37_RELEASE_STORE_PASSWORD:-}" && -n "${SMK37_RELEASE_KEY_ALIAS:-}" && -n "${SMK37_RELEASE_KEY_PASSWORD:-}" ]]; then
             "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "$RELEASE_APK"
             jarsigner -verify "$RELEASE_AAB" >/dev/null
+            echo "SIGNED_RELEASE_APK=$RELEASE_APK" >> "$GITHUB_ENV"
+            echo "SIGNED_RELEASE_AAB=$RELEASE_AAB" >> "$GITHUB_ENV"
           fi
-          mkdir -p "$RUNNER_TEMP/smk37-release-output"
-          cp "$RELEASE_APK" "$RUNNER_TEMP/smk37-release-output/SMK37-Companion-4.0.2-release.apk"
-          cp "$RELEASE_AAB" "$RUNNER_TEMP/smk37-release-output/SMK37-Companion-4.0.2-release.aab"
 
-      - name: Upload signed production Release APK and AAB
+      - name: Prepare the single public download
+        id: public-apk
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/smk37-public-release"
+          if [[ "${{ steps.release-signing.outputs.configured }}" == "true" ]]; then
+            cp "$SIGNED_RELEASE_APK" "$RUNNER_TEMP/smk37-public-release/SMK37-Companion.apk"
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+            cat > "$GITHUB_WORKSPACE/release-notes.md" <<'EOF'
+          ## SMK37 Companion 4.0.2
+
+          APK de lançamento assinado, com otimização R8 e recursos de release.
+          O AAB correspondente é disponibilizado como artefato separado para publicação na Play Store.
+
+          **Observação de validação:** a compilação, os testes automatizados e o lint são executados no GitHub Actions. A compatibilidade física, a latência real e os controles do SMK-37 Pro ainda exigem validação no equipamento.
+          EOF
+          else
+            cp "$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk" "$RUNNER_TEMP/smk37-public-release/SMK37-Companion.apk"
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            cat > "$GITHUB_WORKSPACE/release-notes.md" <<'EOF'
+          ## SMK37 Companion 4.0.2 — build de teste
+
+          Este APK é assinado com a chave de depuração temporária do GitHub Actions. Serve para instalação e avaliação, mas **não é um release de produção nem pode ser publicado na Play Store**. Uma atualização assinada com outra chave pode exigir desinstalar a versão anterior e pode apagar dados locais.
+
+          Para gerar o APK de produção e o AAB assinados, configure os quatro GitHub Actions Secrets: KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS e KEY_PASSWORD.
+
+          **Observação de validação:** a compilação, os testes automatizados e o lint são executados no GitHub Actions. A compatibilidade física, a latência real e os controles do SMK-37 Pro ainda exigem validação no equipamento.
+          EOF
+          fi
+          test -s "$RUNNER_TEMP/smk37-public-release/SMK37-Companion.apk"
+
+      - name: Publish the single SMK37 4.0.2 download
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          tag_name: v4.0.2
+          name: SMK37 Companion 4.0.2
+          target_commitish: ${{ env.RELEASE_COMMIT }}
+          body_path: release-notes.md
+          files: ${{ runner.temp }}/smk37-public-release/SMK37-Companion.apk
+          draft: false
+          prerelease: ${{ steps.public-apk.outputs.signed != 'true' }}
+          make_latest: ${{ steps.public-apk.outputs.signed == 'true' }}
+          overwrite_files: true
+          fail_on_unmatched_files: true
+
+      - name: Upload signed Play Store AAB (internal build artifact)
         if: steps.release-signing.outputs.configured == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: SMK37-Companion-4.0.2-Release-Signed
-          path: |
-            ${{ runner.temp }}/smk37-release-output/SMK37-Companion-4.0.2-release.apk
-            ${{ runner.temp }}/smk37-release-output/SMK37-Companion-4.0.2-release.aab
-          if-no-files-found: error
-
-      - name: Upload unsigned Release validation outputs (not for installation)
-        if: steps.release-signing.outputs.configured != 'true'
-        uses: actions/upload-artifact@v4
-        with:
-          name: SMK37-Companion-4.0.2-Release-Unsigned-Validation-Only
-          path: |
-            ${{ runner.temp }}/smk37-release-output/SMK37-Companion-4.0.2-release.apk
-            ${{ runner.temp }}/smk37-release-output/SMK37-Companion-4.0.2-release.aab
-          if-no-files-found: error
-
-      - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: SMK37-Companion-4.0.2-Debug-APK
-          path: ${{ runner.temp }}/smk37-source/SMK37-Companion/app/build/outputs/apk/debug/app-debug.apk
+          name: SMK37-Play-Store-AAB-4.0.2
+          path: ${{ env.SIGNED_RELEASE_AAB }}
           if-no-files-found: error
 
       - name: Upload build diagnostics
-        if: always()
+        if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: SMK37-Build-Diagnostics
+          name: SMK37-4.0.2-Build-Diagnostics
           path: |
             ${{ runner.temp }}/gradle-build.log
+            ${{ runner.temp }}/gradle-release.log
+            ${{ runner.temp }}/zipalign-check.log
+            ${{ runner.temp }}/release-zipalign.log
             ${{ runner.temp }}/smk37-source/SMK37-Companion/app/.cxx/**
             ${{ runner.temp }}/smk37-source/SMK37-Companion/app/build/intermediates/cxx/**
           include-hidden-files: true
           if-no-files-found: warn
-
-      - name: Upload extracted source snapshot
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: SMK37-Companion-Source-Snapshot
-          path: ${{ runner.temp }}/smk37-source/SMK37-Companion
-          if-no-files-found: error
-
-# Trigger fresh build for SMK37 PRO 2.9.0 redesign and restored Drum Pads.
