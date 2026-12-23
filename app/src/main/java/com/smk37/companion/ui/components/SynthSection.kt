@@ -35,6 +35,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -64,6 +66,7 @@ fun SynthSection(
     modifier: Modifier = Modifier
 ) {
     var sfMenuExpanded by remember { mutableStateOf(false) }
+    var soundWorkspaceTab by rememberSaveable { mutableIntStateOf(0) }
     var selectedCategory by remember { mutableStateOf("Todos") }
     var searchQuery by remember { mutableStateOf("") }
     var favoritesOnly by remember { mutableStateOf(false) }
@@ -88,11 +91,38 @@ fun SynthSection(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(GraphiteCard, RoundedCornerShape(12.dp))
-            .border(1.dp, GraphiteBorder, RoundedCornerShape(12.dp))
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+            .background(GraphiteCard, RoundedCornerShape(20.dp))
+            .border(1.dp, GraphiteBorder, RoundedCornerShape(20.dp))
+            .padding(horizontal = 18.dp, vertical = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            listOf("BIBLIOTECA", "PACKS DE ESTILO", "TECLADO").forEachIndexed { index, label ->
+                val active = soundWorkspaceTab == index
+                androidx.compose.material3.Surface(
+                    onClick = { soundWorkspaceTab = index },
+                    color = if (active) LimeAccent.copy(alpha = 0.14f) else com.smk37.companion.ui.theme.GraphiteSurface,
+                    contentColor = if (active) LimeAccent else SoftGray,
+                    shape = RoundedCornerShape(12.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, if (active) LimeAccent else GraphiteBorder)
+                ) {
+                    Text(
+                        label,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                        color = if (active) LimeAccent else SoftGray,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+
+        when (soundWorkspaceTab) {
+            0 -> {
         Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
             Text(
                 text = "TECLADO & SOUNDFONT (.SF2)",
@@ -180,6 +210,8 @@ fun SynthSection(
             )
         }
 
+            }
+            1 -> {
         // Genre-based sound packs are curated from distinct instruments in the loaded SoundFont.
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
@@ -262,6 +294,8 @@ fun SynthSection(
             }
         }
 
+            }
+            2 -> {
         // Volume master is controlled only on TOCAR; avoid duplicate controls here.
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -306,6 +340,7 @@ fun SynthSection(
             onKeyDown = onKeyDown,
             onKeyUp = onKeyUp
         )
+        }
     }
 }
 
