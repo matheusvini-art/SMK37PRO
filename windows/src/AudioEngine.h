@@ -8,6 +8,7 @@
 #include <vector>
 #include <array>
 #include <atomic>
+#include <memory>
 #include <cstdint>
 #include "miniaudio.h"
 
@@ -106,8 +107,9 @@ private:
         float eqHighGainCurrent = 1.0f;
     };
 
+    using PadSampleBank = std::array<std::vector<float>, 16>;
     struct QueuedEvent { uint32_t message = 0; };
-    struct PadSampleVoice { bool active = false; int bank = -1; int pad = -1; size_t cursor = 0; float gain = 0.0f; };
+    struct PadSampleVoice { bool active = false; int bank = -1; int pad = -1; size_t cursor = 0; float gain = 0.0f; std::shared_ptr<const PadSampleBank> samples; };
     struct Voice {
         bool active = false;
         bool keyDown = false;
@@ -202,8 +204,8 @@ private:
     float testTonePhase_ = 0.0f;
     std::vector<tsf*> retainedSynths_;
     std::array<Voice, 96> voices_{};
-    // Immutable sample banks are loaded before the audio device starts; the callback reads them without locks.
-    std::array<std::array<std::vector<float>, 16>, 5> padSampleBanks_{};
+    // Immutable banks are atomically replaced; active pad voices keep their source bank alive.
+    std::array<std::shared_ptr<const PadSampleBank>, 5> padSampleBanks_{};
     std::array<PadSampleVoice, 32> padSampleVoices_{};
     std::atomic<int> activeDrumKit_{0};
     std::atomic<int> activeDrumNativeKit_{0};

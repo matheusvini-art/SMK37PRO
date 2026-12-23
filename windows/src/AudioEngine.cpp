@@ -588,10 +588,12 @@ void AudioEngine::applyMidi(uint32_t message) {
             }
             const int drumNote = padIndex >= 0 ? 36 + padIndex : data1;
             const int sampleBank = activeDrumSampleBank_.load(std::memory_order_relaxed);
-            if (padIndex >= 0 && sampleBank >= 0 && sampleBank < static_cast<int>(padSampleBanks_.size()) &&
-                padSampleBanks_[static_cast<size_t>(sampleBank)][static_cast<size_t>(padIndex)].size() >= 4) {
-                startPadSampleVoice(sampleBank, padIndex, data2);
-                return;
+            if (padIndex >= 0 && sampleBank >= 0 && sampleBank < static_cast<int>(padSampleBanks_.size())) {
+                const auto bank = std::atomic_load_explicit(&padSampleBanks_[static_cast<size_t>(sampleBank)], std::memory_order_acquire);
+                if (bank && (*bank)[static_cast<size_t>(padIndex)].size() >= 4) {
+                    startPadSampleVoice(sampleBank, padIndex, data2);
+                    return;
+                }
             }
             if (synth) {
                 tsf_channel_set_presetnumber(synth, padMidiChannel_,
@@ -664,8 +666,10 @@ void AudioEngine::applyMidi(uint32_t message) {
             }
             const int drumNote = padIndex >= 0 ? 36 + padIndex : data1;
             const int sampleBank = activeDrumSampleBank_.load(std::memory_order_relaxed);
-            if (padIndex >= 0 && sampleBank >= 0 && sampleBank < static_cast<int>(padSampleBanks_.size()) &&
-                padSampleBanks_[static_cast<size_t>(sampleBank)][static_cast<size_t>(padIndex)].size() >= 4) return;
+            if (padIndex >= 0 && sampleBank >= 0 && sampleBank < static_cast<int>(padSampleBanks_.size())) {
+                const auto bank = std::atomic_load_explicit(&padSampleBanks_[static_cast<size_t>(sampleBank)], std::memory_order_acquire);
+                if (bank && (*bank)[static_cast<size_t>(padIndex)].size() >= 4) return;
+            }
             if (synth) tsf_channel_note_off(synth, padMidiChannel_, drumNote);
             else {
                 for (auto& voice : voices_) {
@@ -829,7 +833,8 @@ bool AudioEngine::loadDrumSamplePack(int sampleBank, const std::wstring& directo
         const std::wstring path = directory + L"\\pad" + number + L".wav";
         if (!decodePcm16Wav(path, sampleRate_, decoded[pad], error)) return false;
     }
-    padSampleBanks_[sampleBank] = std::move(decoded);
+    std::atomic_store_explicit(&padSampleBanks_[static_cast<size_t>(sampleBank)],
+        std::make_shared<const PadSampleBank>(std::move(decoded)), std::memory_order_release);
     error.clear();
     return true;
 }
@@ -843,7 +848,8 @@ bool AudioEngine::loadFactoryPadKit(int sampleBank, int nativeKitId, std::wstrin
         decoded[pad] = synthesizeAtmosPadStereo(nativeKitId, pad, sampleRate_);
         if (decoded[pad].size() < 4) { error = L"Falha ao gerar efeito do pad " + std::to_wstring(pad+1); return false; }
     }
-    padSampleBanks_[static_cast<size_t>(sampleBank)] = std::move(decoded);
+    std::atomic_store_explicit(&padSampleBanks_[static_cast<size_t>(sampleBank)],
+        std::make_shared<const PadSampleBank>(std::move(decoded)), std::memory_order_release);
     error.clear(); return true;
 }
 
@@ -851,10 +857,16 @@ bool AudioEngine::loadWorshipAtmosSamples(const std::wstring& eaglePath, const s
     std::vector<float> eagle, echo;
     if (!decodePcm16Wav(eaglePath, sampleRate_, eagle, error)) return false;
     if (!decodePcm16Wav(echoPath, sampleRate_, echo, error)) return false;
-    padSampleBanks_[3][10] = eagle;
-    padSampleBanks_[3][11] = echo;
+    auto worshipBank = std::atomic_load_explicit(&padSampleBanks_[3], std::memory_order_acquire);
+    auto boomsBank = std::atomic_load_explicit(&padSampleBanks_[4], std::memory_order_acquire);
+    auto nextWorship = std::make_shared<PadSampleBank>(worshipBank ? *worshipBank : PadSampleBank{});
+    auto nextBooms = std::make_shared<PadSampleBank>(boomsBank ? *boomsBank : PadSampleBank{});
+    (*nextWorship)[10] = eagle;
+    (*nextWorship)[11] = echo;
     // The live eagle call is also available on Booms & Transitions pad 11.
-    padSampleBanks_[4][10] = std::move(eagle);
+    (*nextBooms)[10] = std::move(eagle);
+    std::atomic_store_explicit(&padSampleBanks_[3], std::shared_ptr<const PadSampleBank>(nextWorship), std::memory_order_release);
+    std::atomic_store_explicit(&padSampleBanks_[4], std::shared_ptr<const PadSampleBank>(nextBooms), std::memory_order_release);
     error.clear(); return true;
 }
 
@@ -1260,8 +1272,8 @@ std::wstring AudioEngine::diagnostics() const {
 
 void AudioEngine::startPadSampleVoice(int bank, int pad, int velocity) {
     if (bank < 0 || bank >= static_cast<int>(padSampleBanks_.size()) || pad < 0 || pad >= 16) return;
-    const auto& sample = padSampleBanks_[static_cast<size_t>(bank)][static_cast<size_t>(pad)];
-    if (sample.size() < 4) return;
+    auto samples = std::atomic_load_explicit(&padSampleBanks_[static_cast<size_t>(bank)], std::memory_order_acquire);
+    if (!samples || (*samples)[static_cast<size_t>(pad)].size() < 4) return;
     PadSampleVoice* slot = nullptr;
     for (auto& voice : padSampleVoices_) if (!voice.active) { slot = &voice; break; }
     if (!slot) slot = &padSampleVoices_[0];
@@ -1270,15 +1282,20 @@ void AudioEngine::startPadSampleVoice(int bank, int pad, int velocity) {
     slot->pad = pad;
     slot->cursor = 0;
     slot->gain = std::clamp(static_cast<float>(velocity) / 127.0f, 0.05f, 1.0f) * 0.86f;
+    slot->samples = std::move(samples);
 }
 
 void AudioEngine::renderPadSampleVoices(float* output, ma_uint32 frameCount) {
     for (auto& voice : padSampleVoices_) {
-        if (!voice.active || voice.bank < 0 || voice.bank >= static_cast<int>(padSampleBanks_.size()) || voice.pad < 0 || voice.pad >= 16) continue;
-        const auto& sample = padSampleBanks_[static_cast<size_t>(voice.bank)][static_cast<size_t>(voice.pad)];
+        if (!voice.active || !voice.samples || voice.pad < 0 || voice.pad >= 16) continue;
+        const auto& sample = (*voice.samples)[static_cast<size_t>(voice.pad)];
         const size_t totalFrames = sample.size() / 2u;
         for (ma_uint32 frame = 0; frame < frameCount; ++frame) {
-            if (voice.cursor >= totalFrames) { voice.active = false; break; }
+            if (voice.cursor >= totalFrames) {
+                voice.active = false;
+                voice.samples.reset();
+                break;
+            }
             const size_t source = voice.cursor * 2u;
             const size_t target = static_cast<size_t>(frame) * 2u;
             output[target] += sample[source] * voice.gain;
