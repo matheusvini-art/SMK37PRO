@@ -871,41 +871,56 @@ void drawPadPage(Graphics& g, const Layout& l) {
 
 void drawMixerPage(Graphics& g, const Layout& l) {
     const float top = l.body.Y + 2.0f;
+    const float bankW = 158.0f;
+    drawButton(g, BtnLayerBankOne, RectF(l.body.X, top, bankW, 34.0f),
+               L"BANCO 1 · CAMADAS 1–4", gSelectedMixerBank == 0, false, 9.0f);
+    drawButton(g, BtnLayerBankTwo, RectF(l.body.X + bankW + 8.0f, top, bankW, 34.0f),
+               L"BANCO 2 · CAMADAS 5–8", gSelectedMixerBank == 1, false, 9.0f);
+    const float contentTop = top + 46.0f;
     const float gap = 12.0f;
     const float cardW = (l.body.Width - gap * 3.0f) / 4.0f;
-    const float cardH = l.body.Height - 58.0f;
-    const std::array<std::wstring, 4> names{L"PIANO PRINCIPAL", L"PAD / AMBIÊNCIA", L"PIANO ELÉTRICO", L"BAIXO"};
-    for (int i = 0; i < 4; ++i) {
-        RectF card(l.body.X + i * (cardW + gap), top, cardW, cardH);
-        drawCard(g, card, L"CAMADA 0" + std::to_wstring(i + 1), names[i]);
-        drawText(g, L"INSTRUMENTO", card.X + 18.0f, card.Y + 88.0f, 10.0f, C_GRAY, true);
-        drawButton(g, BtnLayerProgramBase + i,
-            RectF(card.X + 16.0f, card.Y + 112.0f, card.Width - 32.0f, 38.0f),
-            layerProgramName(i), false, false, 10.0f);
-        drawSlider(g, SliderLayer0 + i, card.X + 18.0f, card.Y + 187.0f,
-                   card.Width - 36.0f, 0.0f, 1.0f, gLayerVolumes[i],
-                   L"VOLUME", percentText(gLayerVolumes[i]));
-        drawText(g, L"OITAVA", card.X + 18.0f, card.Y + 255.0f, 10.0f, C_GRAY, true);
-        drawButton(g, BtnLayerOctMinusBase + i, RectF(card.X + 18.0f, card.Y + 282.0f, 42.0f, 34.0f), L"−");
-        drawPill(g, RectF(card.X + 68.0f, card.Y + 286.0f, 84.0f, 26.0f),
-                 (gLayerOctaves[i] > 0 ? L"+" : L"") + std::to_wstring(gLayerOctaves[i]),
-                 C_CARD_ALT, C_CYAN);
-        drawButton(g, BtnLayerOctPlusBase + i, RectF(card.X + 160.0f, card.Y + 282.0f, 42.0f, 34.0f), L"+");
-        const std::wstring learnLabel = (gMidiLearnFader == i) ? L"MOVA O FADER FÍSICO AGORA" :
-            (gFaderMidiCc[i] >= 0 ? L"CC " + std::to_wstring(gFaderMidiCc[i]) + L" · REAPRENDER" : L"APRENDER FADER FÍSICO");
-        drawButton(g, BtnLayerMidiLearnBase + i,
-            RectF(card.X + 16.0f, card.Y + 326.0f, card.Width - 32.0f, 36.0f),
-            learnLabel, gMidiLearnFader == i, gFaderMidiCc[i] >= 0, 9.5f);
+    const float cardH = l.body.Height - 100.0f;
+    static constexpr const wchar_t* names[8] = {
+        L"PIANO ACÚSTICO", L"SYNTH / PAD", L"PIANO ELÉTRICO", L"BAIXO",
+        L"CORDAS", L"CORAL", L"ÓRGÃO", L"ATMOSFERA"
+    };
+    for (int slot = 0; slot < 4; ++slot) {
+        const int layer = std::clamp(gFaderLayerTargets[slot], 0, 7);
+        RectF card(l.body.X + slot * (cardW + gap), contentTop, cardW, cardH);
+        drawCard(g, card, L"CAMADA " + std::to_wstring(layer + 1), names[layer]);
+        drawButton(g, BtnFaderTargetBase + slot, RectF(card.X + 14.0f, card.Y + 70.0f, card.Width - 28.0f, 28.0f),
+                   L"FADER " + std::to_wstring(slot + 1) + L" → CAMADA " + std::to_wstring(layer + 1),
+                   false, false, 9.0f);
+        drawText(g, L"INSTRUMENTO", card.X + 16.0f, card.Y + 108.0f, 9.5f, C_GRAY, true);
+        drawButton(g, BtnLayerProgramBase + slot, RectF(card.X + 14.0f, card.Y + 126.0f, card.Width - 28.0f, 34.0f),
+                   layerProgramName(layer), false, false, 9.5f);
+        drawSlider(g, SliderLayer0 + slot, card.X + 16.0f, card.Y + 190.0f,
+                   card.Width - 32.0f, 0.0f, 1.0f, gLayerVolumes[layer], L"VOLUME", percentText(gLayerVolumes[layer]));
+        drawSlider(g, SliderLayerPan0 + slot, card.X + 16.0f, card.Y + 250.0f,
+                   card.Width - 32.0f, 0.0f, 1.0f, gLayerPans[layer], L"PAN",
+                   gLayerPans[layer] < 0.48f ? L"ESQUERDA" : (gLayerPans[layer] > 0.52f ? L"DIREITA" : L"CENTRO"));
+        drawText(g, L"OITAVA", card.X + 16.0f, card.Y + 306.0f, 9.5f, C_GRAY, true);
+        drawButton(g, BtnLayerOctMinusBase + slot, RectF(card.X + 14.0f, card.Y + 325.0f, 40.0f, 30.0f), L"−");
+        drawPill(g, RectF(card.X + 61.0f, card.Y + 328.0f, card.Width - 122.0f, 24.0f),
+                 (gLayerOctaves[layer] > 0 ? L"+" : L"") + std::to_wstring(gLayerOctaves[layer]), C_CARD_ALT, C_CYAN);
+        drawButton(g, BtnLayerOctPlusBase + slot, RectF(card.X + card.Width - 54.0f, card.Y + 325.0f, 40.0f, 30.0f), L"+");
+        const float half = (card.Width - 38.0f) * 0.5f;
+        drawButton(g, BtnLayerMuteBase + slot, RectF(card.X + 14.0f, card.Y + 366.0f, half, 30.0f),
+                   gLayerMutes[layer] ? L"MUTE ON" : L"MUTE", gLayerMutes[layer], false, 8.8f);
+        drawButton(g, BtnLayerSoloBase + slot, RectF(card.X + 24.0f + half, card.Y + 366.0f, half, 30.0f),
+                   gLayerSolos[layer] ? L"SOLO ON" : L"SOLO", gLayerSolos[layer], false, 8.8f);
+        const std::wstring learnLabel = (gMidiLearnFader == slot) ? L"MOVA O FADER AGORA" :
+            (gFaderMidiCc[slot] >= 0 ? L"FADER " + std::to_wstring(slot + 1) + L" · CC " + std::to_wstring(gFaderMidiCc[slot]) : L"APRENDER FADER FÍSICO");
+        drawButton(g, BtnLayerMidiLearnBase + slot, RectF(card.X + 14.0f, card.Y + 410.0f, card.Width - 28.0f, 34.0f),
+                   learnLabel, gMidiLearnFader == slot, gFaderMidiCc[slot] >= 0, 8.8f);
     }
-
-    const float footerY = top + cardH + 10.0f;
+    const float footerY = contentTop + cardH + 9.0f;
     drawText(g, L"VOLUME GERAL", l.body.X + 4.0f, footerY + 2.0f, 10.0f, C_GRAY, true);
     drawSlider(g, SliderMaster, l.body.X + 120.0f, footerY - 1.0f,
-               std::min(380.0f, l.body.Width - 180.0f), 0.0f, 1.0f, gMasterVolume,
-               L"", percentText(gMasterVolume));
+               std::min(380.0f, l.body.Width - 180.0f), 0.0f, 1.0f, gMasterVolume, L"", percentText(gMasterVolume));
 }
 
-void drawTimbresPage(Graphics& g, const Layout& l) {
+void drawTimbresPage(Graphics& g, const Layout& l) {void drawTimbresPage(Graphics& g, const Layout& l) {
     const float top = l.body.Y;
     const float cardH = std::min(390.0f, l.body.Height - 150.0f);
     const float leftW = l.body.Width * 0.38f;
