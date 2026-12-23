@@ -30,8 +30,15 @@ class Smk37SourceContracts(unittest.TestCase):
             r"layerPrograms:\s*List<Int>\s*=\s*listOf\\(-1,\s*89,\s*4,\s*33,\s*48,\s*52,\s*19,\s*90\\)",
         )
         self.assertIn("LAYER_COUNT = 8", catalog)
+        self.assertRegex(
+            model,
+            r"layerVolumes:\s*List<Float>\s*=\s*listOf\(0\\.85f,\\s*0f,\\s*0f,\\s*0f,\\s*0f,\\s*0f,\\s*0f,\\s*0f\)",
+        )
         self.assertIn("fun setFaderLayerTarget", vm)
         self.assertIn("fun setFaderLayerBank", vm)
+        self.assertIn("val targets = List(4) { index -> index + (bank * 4) }", vm)
+        self.assertIn('Banco de faders 1–4 ativado', vm)
+        self.assertIn('Banco de faders 5–8 ativado', vm)
 
     def test_fader_assignment_is_unique_and_bounded(self):
         vm = read("ui/MainViewModel.kt")
