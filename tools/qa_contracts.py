@@ -18,7 +18,7 @@ class Smk37SourceContracts(unittest.TestCase):
         model = read("data/PresetModels.kt")
         rgb = read("midi/Smk37RgbProtocol.kt")
         self.assertIn("return List(16)", model)
-        self.assertRegex(rgb, r"const val PAD_COUNT\\s*=\\s*16")
+        self.assertRegex(rgb, r"const val PAD_COUNT\s*=\s*16")
         self.assertIn("require(padIndex in 0 until PAD_COUNT)", rgb)
 
     def test_eight_performance_layers_and_both_fader_banks(self):
@@ -27,7 +27,7 @@ class Smk37SourceContracts(unittest.TestCase):
         catalog = read("data/PerformanceLayerCatalog.kt")
         self.assertRegex(
             model,
-            r"layerPrograms:\\s*List<Int>\\s*=\\s*listOf\\(-1,\\s*89,\\s*4,\\s*33,\\s*48,\\s*52,\\s*19,\\s*90\\)",
+            r"layerPrograms:\s*List<Int>\s*=\s*listOf\\(-1,\s*89,\s*4,\s*33,\s*48,\s*52,\s*19,\s*90\\)",
         )
         self.assertIn("LAYER_COUNT = 8", catalog)
         self.assertIn("fun setFaderLayerTarget", vm)
