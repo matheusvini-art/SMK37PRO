@@ -2,29 +2,46 @@
 
 Versão para Windows do SMK37 Companion Pro. Desenvolvida para o M-VAVE SMK-37 Pro conectado por um único cabo USB-C.
 
-## Interface
+## Interface — mesma experiência do aplicativo mobile
 
-A interface usa a nova organização SMK37 Studio, com navegação lateral, barra superior unificada e áreas de trabalho adaptáveis:
+O aplicativo Windows segue o **SMK37 Studio mobile-first**. A ordem, os nomes, a identidade visual, a hierarquia e a função das áreas são as mesmas do Android; no computador, a navegação usa uma barra lateral e os painéis aproveitam a largura maior. O layout muda de proporção, não de conceito.
 
-- **MIXER:** quatro canais de performance, volumes e transposição.
-- **TIMBRES:** biblioteca SoundFont, seleção de preset, transposição e teclado virtual de 37 teclas.
+A barra global mantém a marca, o estado MIDI, a cena ativa e o favorito. As ações de teste/parada pertencem ao **Palco**; a escolha da saída de áudio fica em **Sistema**, como no fluxo mobile.
+
+As sete áreas oficiais são:
+
+- **PALCO:** cena ativa, som principal, atalhos para os módulos, volume master, teste/parada e teclado virtual de 37 teclas.
+- **TIMBRES:** banco SoundFont, seleção do timbre, transposição e teclado virtual.
+- **PADS:** matriz de 16 pads, kit ativo, samples e efeitos de transição.
+- **MIXER:** quatro canais de som disponíveis nesta versão Windows, com volume e MIDI Learn de faders.
 - **EFEITOS:** equalizador, delay, reverb, chorus, drive e largura estéreo.
-- **PADS:** matriz de 16 pads com mapeamento General MIDI.
-- **RGB:** controle das 16 luzes do SMK-37, cor individual por pad, seletor de cor, aplicar cor a todos e efeitos Estático, Reativo ao Toque, Onda, Arco-íris e Pulso BPM. O envio usa MIDI SysEx com pacotes espaçados para respeitar a comunicação do teclado.
+- **RGB:** preview físico 2×8, cor individual por pad, catálogo de animações, BPM e envio MIDI SysEx.
+- **SISTEMA:** estado da conexão MIDI, seleção/teste da saída de áudio e preferências locais.
 
-A barra superior concentra conexão, saída de áudio, preset ativo e teste de áudio. A faixa de presets rápidos oferece **Stage Default** e **Live Beat & Synth**. A navegação lateral mantém Mixer, Timbres, Efeitos, Pads e RGB acessíveis sem duplicar abas.
+A paleta, as cores dos 16 pads e os estados selecionados seguem os tokens do tema Android. O Windows usa cards e grades mais largos, preservando a mesma ordem de leitura e as mesmas ações.
+
+### Diferenças funcionais conhecidas em relação ao Android
+
+A equivalência visual não deve esconder recursos que ainda não foram portados:
+
+- O Android possui oito camadas de performance; esta versão Windows oferece quatro camadas independentes.
+- O Studio de gravação de vídeo + áudio interno e o backup/importação completos ainda não estão disponíveis no Windows.
+- O importador de packs WAV por pasta também não está disponível; os kits que já acompanham o ZIP continuam utilizáveis.
+- Os sons e efeitos construídos apenas no motor Android não estão todos disponíveis na versão Windows.
+
+Esses itens são lacunas funcionais, não mudanças de layout. Não devem aparecer como controles ativos até serem implementados e validados.
 
 ## Drum Pads — biblioteca de kits
 
 A tela **PADS** agora oferece os 23 nomes de kits do catálogo Android, com seleção persistente no arquivo SMK37Pro.ini, rótulos específicos nos 16 pads e a mesma entrada MIDI do canal 10. A seleção também altera o banco/programa de percussão do SoundFont.
 
-Os seguintes bancos acompanham o pacote Windows: **Virtuosity Jazz — Live**, **Urban 808 — CC0** e **House Core — CC0**, com 16 WAVs cada. Além deles, **Worship Atmos** e **Booms & Transitions Pro** agora usam os geradores de efeitos longos portados do aplicativo Android: booms cinematográficos, thunder, risers, reverse hits, swells, shimmer, build rolls e crash cymbal com cauda longa. O kit Worship Atmos oferece o **Eagle Call** e a versão **Eagle Echo** nos pads 11 e 12, e o **Wide Crash** no pad 15. Booms & Transitions também oferece o Eagle Call no pad 11 e o crash de abertura no pad 12. Os efeitos são disparados diretamente pelos pads virtuais ou físicos e não alteram o timbre dos quatro layers de teclado.
+Os seguintes bancos acompanham o pacote Windows: **Virtuosity Jazz — Live**, **Urban 808 — CC0** e **House Core — CC0**, com 16 WAVs cada. Além deles, **Worship Atmos** e **Booms & Transitions Pro** agora usam os geradores de efeitos longos portados do aplicativo Android: booms cinematográficos, thunder, risers, reverse hits, swells, shimmer, build rolls e crash cymbal com cauda longa. O kit Worship Atmos oferece o **Eagle Call** e a versão **Eagle Echo** nos pads 11 e 12, e o **Wide Crash** no pad 15. Booms & Transitions também oferece o Eagle Call no pad 11 e o crash de abertura no pad 12. Os efeitos são disparados diretamente pelos pads virtuais ou físicos e não alteram o timbre dos quatro camadas de teclado.
 
 Os kits **Worship FX**, **Trap 808**, **Stage Drums Pro**, **Chromatic Pads** e **Booms & Transitions Pro** aparecem no catálogo e usam o fallback de percussão SoundFont no Windows nesta versão. Os sons sintetizados internamente pelo motor Android ainda não foram portados integralmente para o Windows. **Worship · Morada WAV Pack** e **Estações · Dunamis WAVs** aparecem como slots de catálogo; os WAVs personalizados desses packs precisam ser adicionados pelo usuário e ainda não existe importador de pastas dedicado na versão Windows.
 
 ## Layers e MIDI Learn físico
 
-As quatro camadas são independentes: **Piano Principal**, **Pad / Ambiência**, **Piano Elétrico** e **Baixo / Camada**. Na tela **TIMBRES** ou **MIXER**, selecione o botão de instrumento de cada layer para escolher seu preset. O áudio das teclas físicas é enviado às quatro camadas, com volumes, oitavas e timbres independentes.
+As quatro camadas são independentes: **Piano Principal**, **Pad / Ambiência**, **Piano Elétrico** e **Baixo / Camada**. Na tela **MIXER**, selecione o botão de instrumento de cada layer para escolher seu preset. O áudio das teclas físicas é enviado às quatro camadas, com volumes, oitavas e timbres independentes.
 
 Para vincular um fader físico do SMK-37 a um layer:
 

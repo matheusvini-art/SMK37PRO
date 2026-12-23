@@ -73,18 +73,10 @@ import com.smk37.companion.ui.theme.GraphiteSurface
 import com.smk37.companion.ui.theme.LimeAccent
 import com.smk37.companion.ui.theme.LimeDarkText
 import com.smk37.companion.ui.theme.PureWhite
+import com.smk37.companion.ui.theme.PadPalette
 import com.smk37.companion.ui.theme.SoftGray
 
-private val SWATCH_COLORS = listOf(
-    Color(0xFFF2B968),
-    Color(0xFF00E5FF),
-    Color(0xFFFF3D71),
-    Color(0xFFFFB800),
-    Color(0xFF9D4EDD),
-    Color(0xFF00F59B),
-    Color(0xFFFF6B35),
-    Color(0xFFFFFFFF)
-)
+private val SWATCH_COLORS = PadPalette
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

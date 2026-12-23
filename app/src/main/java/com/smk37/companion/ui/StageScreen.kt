@@ -529,6 +529,28 @@ fun StageScreen(
                             }
                         }
                     }
+                    WorkspaceSection.RGB -> {
+                        item {
+                            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                                SectionIntro(
+                                    "ILUMINAÇÃO RGB",
+                                    "Pré-visualize animações, personalize as cores dos 16 pads e envie a configuração ao teclado."
+                                )
+                                RgbControlScreen(
+                                    uiState = uiState,
+                                    onSelectMode = onSelectRgbMode,
+                                    favoriteModeIds = rgbFavoriteModeIds,
+                                    onToggleFavorite = onToggleRgbFavorite,
+                                    onBpmChange = onBpmChange,
+                                    onSelectPadColor = onSelectPadColor,
+                                    onApplyColorToAll = onApplyColorToAll,
+                                    onPushRgbNow = onPushRgbNow,
+                                    onStartupSoundEnabledChange = onStartupSoundEnabledChange,
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 520.dp, max = 880.dp)
+                                )
+                            }
+                        }
+                    }
                     WorkspaceSection.AJUSTES -> {
                         item {
                             Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
@@ -609,21 +631,6 @@ fun StageScreen(
                                             onBaseNoteChange = onPadBaseNoteChange
                                         )
                                     }
-                                    2 -> {
-                                        SectionIntro("ILUMINAÇÃO RGB", "Pré-visualize animações, personalize as cores dos 16 pads e envie a configuração ao teclado.")
-                                        RgbControlScreen(
-                                            uiState = uiState,
-                                            onSelectMode = onSelectRgbMode,
-                                            favoriteModeIds = rgbFavoriteModeIds,
-                                            onToggleFavorite = onToggleRgbFavorite,
-                                            onBpmChange = onBpmChange,
-                                            onSelectPadColor = onSelectPadColor,
-                                            onApplyColorToAll = onApplyColorToAll,
-                                            onPushRgbNow = onPushRgbNow,
-                                            onStartupSoundEnabledChange = onStartupSoundEnabledChange,
-                                            modifier = Modifier.fillMaxWidth().heightIn(min = 520.dp, max = 880.dp)
-                                        )
-                                    }
                                     else -> {
                                         SectionIntro("DADOS E LICENÇAS", "Proteja suas cenas, restaure configurações e consulte os créditos dos recursos incluídos.")
                                         PresetBackupSection(onExport = onExportBackup, onImport = onImportBackup)
@@ -645,36 +652,19 @@ private fun SystemSettingsTabs(
     onSelect: (Int) -> Unit,
     compact: Boolean
 ) {
-    val labels = listOf("Áudio", "MIDI", "RGB", "Dados")
-    val details = listOf("Conexão e diagnóstico", "Faders, knobs e pads", "Luz e personalização", "Backup e licenças")
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            (0 until if (compact) 2 else 4).forEach { index ->
-                SystemSettingsTab(
-                    index = index,
-                    title = labels[index],
-                    description = details[index],
-                    selected = selected == index,
-                    compact = compact,
-                    modifier = Modifier.weight(1f),
-                    onClick = { onSelect(index) }
-                )
-            }
-        }
-        if (compact) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                (2..3).forEach { index ->
-                    SystemSettingsTab(
-                        index = index,
-                        title = labels[index],
-                        description = details[index],
-                        selected = selected == index,
-                        compact = true,
-                        modifier = Modifier.weight(1f),
-                        onClick = { onSelect(index) }
-                    )
-                }
-            }
+    val labels = listOf("Áudio", "MIDI", "Dados")
+    val details = listOf("Conexão e diagnóstico", "Faders, knobs e pads", "Backup e licenças")
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        labels.indices.forEach { index ->
+            SystemSettingsTab(
+                index = index,
+                title = labels[index],
+                description = details[index],
+                selected = selected == index,
+                compact = compact,
+                modifier = Modifier.weight(1f),
+                onClick = { onSelect(index) }
+            )
         }
     }
 }
@@ -801,6 +791,7 @@ private fun ScreenHeading(section: WorkspaceSection, phone: Boolean) {
         WorkspaceSection.PADS -> "Drum Pads"
         WorkspaceSection.MIXER_E_FX -> "Mixer de camadas"
         WorkspaceSection.EFEITOS -> "Central de efeitos"
+        WorkspaceSection.RGB -> "Iluminação RGB"
         WorkspaceSection.AJUSTES -> "Sistema"
     }
     val subtitle = when (section) {
@@ -809,7 +800,8 @@ private fun ScreenHeading(section: WorkspaceSection, phone: Boolean) {
         WorkspaceSection.PADS -> "Matriz de 16 pads, kits e samples."
         WorkspaceSection.MIXER_E_FX -> "Oito camadas e os quatro faders físicos."
         WorkspaceSection.EFEITOS -> "Processamento independente por instrumento."
-        WorkspaceSection.AJUSTES -> "Áudio, MIDI, iluminação e dados."
+        WorkspaceSection.RGB -> "Animações, cores e resposta dos 16 LEDs físicos."
+        WorkspaceSection.AJUSTES -> "Conexão, controladores, backup e licenças."
     }
     Surface(
         modifier = Modifier.fillMaxWidth().padding(top = if (phone) 2.dp else 6.dp, bottom = 4.dp),

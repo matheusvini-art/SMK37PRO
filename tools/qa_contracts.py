@@ -138,10 +138,11 @@ class Smk37SourceContracts(unittest.TestCase):
         effects = read("ui/components/EffectsSection.kt")
         self.assertIn("private fun SystemSettingsTabs", stage)
         self.assertIn("systemWorkspaceTab", stage)
-        for section in ("CONEXÃO E ÁUDIO", "CONTROLADORES MIDI", "ILUMINAÇÃO RGB", "DADOS E LICENÇAS"):
+        for section in ("CONEXÃO E ÁUDIO", "CONTROLADORES MIDI", "DADOS E LICENÇAS"):
             self.assertIn(section, stage)
-        for section in ("Áudio", "MIDI", "RGB", "Dados"):
+        for section in ("Áudio", "MIDI", "Dados"):
             self.assertIn(section, stage)
+        self.assertIn("RGB(\"RGB\"", navigation)
         self.assertIn("fun WorkspaceNavigationBar(", navigation)
         self.assertIn("fun WorkspaceNavigationRail(", navigation)
         self.assertIn('shortLabel: String', navigation)
@@ -178,6 +179,20 @@ class Smk37SourceContracts(unittest.TestCase):
         self.assertIn("import androidx.compose.foundation.rememberScrollState", rgb)
         self.assertIn("for (row in 0 until 4)", rgb)
         self.assertIn("for (col in 0 until 4)", rgb)
+
+    def test_mobile_first_shared_workspace_map_is_canonical(self):
+        navigation = read("ui/WorkspaceNavigation.kt")
+        stage = read("ui/StageScreen.kt")
+        self.assertIn('TOCAR("Palco"', navigation)
+        self.assertIn('SONS("Timbres"', navigation)
+        self.assertIn('PADS("Pads"', navigation)
+        self.assertIn('MIXER_E_FX("Mixer"', navigation)
+        self.assertIn('EFEITOS("Efeitos"', navigation)
+        self.assertIn('RGB("RGB"', navigation)
+        self.assertIn('AJUSTES("Sistema"', navigation)
+        self.assertIn("WorkspaceSection.RGB ->", stage)
+        self.assertIn('val labels = listOf("Áudio", "MIDI", "Dados")', stage)
+        self.assertIn("WorkspaceSection.AJUSTES ->", stage)
 
     def test_phone_tablet_layout_breakpoints_are_present(self):
         stage = read("ui/StageScreen.kt")

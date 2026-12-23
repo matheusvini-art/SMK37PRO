@@ -2,7 +2,7 @@ name: SMK37 Companion — Android CI and Release
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [ "main", "mobile-first-workspace-parity-20261223" ]
     paths:
       - ".github/workflows/**"
       - "README.md"

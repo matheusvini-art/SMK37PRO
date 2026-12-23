@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - "main"
+      - "mobile-first-workspace-parity-20261223"
       - "windows-pc-initial-20261218"
       - "windows-pc-build2-20261219"
       - "windows-pc-build3-20261219"
