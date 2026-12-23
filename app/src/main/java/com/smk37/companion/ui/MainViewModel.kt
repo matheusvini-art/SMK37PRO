@@ -1478,15 +1478,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Reopens the Oboe stream after Android/USB route changes while preserving the loaded synth and samples. */
     fun testAudioOutput() {
-        val note = 84
-        val started = runCatching { audioEngine.start() }.getOrDefault(false)
-        if (!started) {
-            _uiState.update { it.copy(audioEngineRunning = false, statusMessage = "Motor de áudio indisponível. Use REABRIR ÁUDIO e tente novamente.") }
-            return
-        }
-        audioEngine.noteOn(0, note, 100)
-        _uiState.update { it.copy(audioEngineRunning = true, statusMessage = "Tom de teste enviado. Confirme se ouviu na saída ativa do SMK ou do Android.") }
-        viewModelScope.launch {
+        val note = (84 downTo 76).firstOrNull { it !in _uiState.value.activeNotes } ?: 84
+        _uiState.update { it.copy(statusMessage = "Enviando tom de teste pela saída selecionada…") }
+        viewModelScope.launch(Dispatchers.IO) {
+            val started = runCatching { audioEngine.start() }.getOrDefault(false)
+            if (!started) {
+                _uiState.update { it.copy(audioEngineRunning = false, statusMessage = "Motor de áudio indisponível. Use REABRIR ÁUDIO e tente novamente.") }
+                return@launch
+            }
+            audioEngine.noteOn(0, note, 100)
+            _uiState.update { it.copy(audioEngineRunning = true, statusMessage = "Tom de teste enviado. Confirme se ouviu na saída selecionada.") }
             delay(320L)
             audioEngine.noteOff(0, note)
         }
