@@ -157,6 +157,22 @@ class Smk37SourceContracts(unittest.TestCase):
         self.assertIn("maxWidth < 1040.dp -> 2", mixer)
         self.assertIn("else -> 4", mixer)
 
+    def test_palco_pads_and_rgb_use_focused_subworkspaces(self):
+        stage = read("ui/StageScreen.kt")
+        rgb = read("ui/RgbControlScreen.kt")
+        self.assertIn("stageWorkspaceTab", stage)
+        self.assertIn('listOf("APRESENTAÇÃO", "FERRAMENTAS")', stage)
+        self.assertIn("padWorkspaceTab", stage)
+        self.assertIn('listOf("MATRIZ DE PERFORMANCE", "KITS E SAMPLES")', stage)
+        self.assertIn("rgbWorkspaceTab", rgb)
+        self.assertIn('listOf("EFEITOS E ANIMAÇÕES", "CORES DOS PADS")', rgb)
+        self.assertIn('if (rgbWorkspaceTab == 0)', rgb)
+        self.assertIn('if (rgbWorkspaceTab == 1)', rgb)
+        self.assertIn("selectedEffectGroupName", rgb)
+        self.assertIn("rememberSaveable", rgb)
+        self.assertIn("for (row in 0 until 4)", rgb)
+        self.assertIn("for (col in 0 until 4)", rgb)
+
     def test_phone_tablet_layout_breakpoints_are_present(self):
         stage = read("ui/StageScreen.kt")
         self.assertIn("BoxWithConstraints", stage)
