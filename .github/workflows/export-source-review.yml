@@ -9,7 +9,7 @@ on:
       run_id:
         description: "Successful SMK37 build run id"
         required: true
-        default: "51219697085"
+        default: "51222715485"
 permissions:
   actions: read
   contents: read
@@ -24,7 +24,7 @@ jobs:
         with:
           name: SMK37-Companion-Source-Snapshot
           path: source-snapshot
-          run-id: ${{ github.event.inputs.run_id || '51219697085' }}
+          run-id: ${{ github.event.inputs.run_id || '51222715485' }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
       - name: Create compact source review archive
         shell: bash
