@@ -2,6 +2,7 @@ package com.smk37.companion.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
+// Studio palette: matte graphite surfaces with a restrained champagne focus accent.
 // SMK37 Studio visual system: deep navy surfaces, restrained electric-blue action color.
 val DeepBlack = Color(0xFF080B10)
 val GraphiteSurface = Color(0xFF101721)
