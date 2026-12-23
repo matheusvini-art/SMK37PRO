@@ -129,6 +129,7 @@ private:
     void drainEvents();
     void applyMidi(uint32_t message);
     void startPadSampleVoice(int bank, int pad, int velocity);
+    void publishPadSampleBank(size_t bank, std::shared_ptr<const PadSampleBank> samples);
     void renderPadSampleVoices(float* output, ma_uint32 frameCount);
     void stopDevice();
     bool startDevice(size_t index);
@@ -206,6 +207,7 @@ private:
     std::array<Voice, 96> voices_{};
     // Immutable banks are atomically replaced; active pad voices keep their source bank alive.
     std::array<std::shared_ptr<const PadSampleBank>, 5> padSampleBanks_{};
+    std::vector<std::shared_ptr<const PadSampleBank>> retiredPadSampleBanks_;
     std::array<PadSampleVoice, 32> padSampleVoices_{};
     std::atomic<int> activeDrumKit_{0};
     std::atomic<int> activeDrumNativeKit_{0};

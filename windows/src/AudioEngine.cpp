@@ -825,6 +825,13 @@ void AudioEngine::setLayerEffects(int layer, float delayMix, float delayFeedback
     fx.eqHighDb.store(std::clamp(eqHighDb, -9.0f, 9.0f), std::memory_order_relaxed);
 }
 
+void AudioEngine::publishPadSampleBank(size_t bank, std::shared_ptr<const PadSampleBank> samples) {
+    if (bank >= padSampleBanks_.size() || !samples) return;
+    auto previous = std::atomic_load_explicit(&padSampleBanks_[bank], std::memory_order_acquire);
+    if (previous) retiredPadSampleBanks_.push_back(std::move(previous));
+    std::atomic_store_explicit(&padSampleBanks_[bank], std::move(samples), std::memory_order_release);
+}
+
 bool AudioEngine::loadDrumSamplePack(int sampleBank, const std::wstring& directory, std::wstring& error) {
     if (sampleBank < 0 || sampleBank >= 3) { error = L"Banco de samples inválido."; return false; }
     std::array<std::vector<float>, 16> decoded{};
@@ -833,8 +840,8 @@ bool AudioEngine::loadDrumSamplePack(int sampleBank, const std::wstring& directo
         const std::wstring path = directory + L"\\pad" + number + L".wav";
         if (!decodePcm16Wav(path, sampleRate_, decoded[pad], error)) return false;
     }
-    std::atomic_store_explicit(&padSampleBanks_[static_cast<size_t>(sampleBank)],
-        std::make_shared<const PadSampleBank>(std::move(decoded)), std::memory_order_release);
+    publishPadSampleBank(static_cast<size_t>(sampleBank),
+        std::make_shared<const PadSampleBank>(std::move(decoded)));
     error.clear();
     return true;
 }
@@ -848,8 +855,8 @@ bool AudioEngine::loadFactoryPadKit(int sampleBank, int nativeKitId, std::wstrin
         decoded[pad] = synthesizeAtmosPadStereo(nativeKitId, pad, sampleRate_);
         if (decoded[pad].size() < 4) { error = L"Falha ao gerar efeito do pad " + std::to_wstring(pad+1); return false; }
     }
-    std::atomic_store_explicit(&padSampleBanks_[static_cast<size_t>(sampleBank)],
-        std::make_shared<const PadSampleBank>(std::move(decoded)), std::memory_order_release);
+    publishPadSampleBank(static_cast<size_t>(sampleBank),
+        std::make_shared<const PadSampleBank>(std::move(decoded)));
     error.clear(); return true;
 }
 
@@ -865,8 +872,8 @@ bool AudioEngine::loadWorshipAtmosSamples(const std::wstring& eaglePath, const s
     (*nextWorship)[11] = echo;
     // The live eagle call is also available on Booms & Transitions pad 11.
     (*nextBooms)[10] = std::move(eagle);
-    std::atomic_store_explicit(&padSampleBanks_[3], std::shared_ptr<const PadSampleBank>(nextWorship), std::memory_order_release);
-    std::atomic_store_explicit(&padSampleBanks_[4], std::shared_ptr<const PadSampleBank>(nextBooms), std::memory_order_release);
+    publishPadSampleBank(3, std::shared_ptr<const PadSampleBank>(nextWorship));
+    publishPadSampleBank(4, std::shared_ptr<const PadSampleBank>(nextBooms));
     error.clear(); return true;
 }
 
@@ -1293,7 +1300,6 @@ void AudioEngine::renderPadSampleVoices(float* output, ma_uint32 frameCount) {
         for (ma_uint32 frame = 0; frame < frameCount; ++frame) {
             if (voice.cursor >= totalFrames) {
                 voice.active = false;
-                voice.samples.reset();
                 break;
             }
             const size_t source = voice.cursor * 2u;
