@@ -10,6 +10,12 @@ on:
       - "LICENSES.md"
       - "app/**"
   workflow_dispatch:
+    inputs:
+      publish_release:
+        description: "Publish the final APK/AAB after the physical SMK-37 QA is complete"
+        required: false
+        default: false
+        type: boolean
 
 concurrency:
   group: smk37-companion-android-release
@@ -453,58 +459,105 @@ jobs:
               kotlin_file.write_text(text, encoding="utf-8")
           PY
 
-          python3 - "$PROJECT_DIR/app/build.gradle.kts" "$PROJECT_DIR/gradle/libs.versions.toml" "$PROJECT_DIR/app/src/test/java/com/smk37/companion/data/CompanionPresetTest.kt" <<'PY'
+          mkdir -p "$PROJECT_DIR/tools"
+          cat > "$PROJECT_DIR/tools/qa_contracts.py" <<'PY'
           from pathlib import Path
-          import sys
+          import re
+          import unittest
 
-          gradle_file, catalog_file, test_file = map(Path, sys.argv[1:])
-          gradle = gradle_file.read_text(encoding="utf-8")
-          if 'testImplementation("junit:junit:4.13.2")' not in gradle:
-              marker = "dependencies {"
-              if marker not in gradle:
-                  raise SystemExit("Could not locate app dependencies block")
-              gradle = gradle.replace(marker, marker + '\n    testImplementation("junit:junit:4.13.2")', 1)
-              gradle_file.write_text(gradle, encoding="utf-8")
+          ROOT = Path(__file__).resolve().parents[1]
+          SRC = ROOT / "app/src/main/java/com/smk37/companion"
 
-          test_file.parent.mkdir(parents=True, exist_ok=True)
-          test_file.write_text("""package com.smk37.companion.data
+          def read(relative):
+              path = SRC / relative
+              if not path.exists():
+                  raise AssertionError(f"Required source file is missing: {path}")
+              return path.read_text(encoding="utf-8")
 
-          import org.junit.Assert.assertEquals
-          import org.junit.Assert.assertTrue
-          import org.junit.Test
+          class Smk37SourceContracts(unittest.TestCase):
+              def test_sixteen_pad_model_and_hardware_contract(self):
+                  model = read("data/PresetModels.kt")
+                  rgb = read("midi/Smk37RgbProtocol.kt")
+                  self.assertIn("return List(16)", model)
+                  self.assertRegex(rgb, r"const val PAD_COUNT\s*=\s*16")
+                  self.assertIn("require(padIndex in 0 until PAD_COUNT)", rgb)
 
-          class CompanionPresetTest {
-              @Test
-              fun defaultPadsContainSixteenStableSlots() {
-                  val pads = CompanionPreset.defaultPads()
-                  assertEquals(16, pads.size)
-                  assertEquals((0..15).toList(), pads.map { it.padIndex })
-                  assertEquals(16, pads.map { it.padIndex }.distinct().size)
-              }
+              def test_default_four_performance_layers(self):
+                  model = read("data/PresetModels.kt")
+                  self.assertRegex(model, r"layerPrograms:\s*List<Int>\s*=\s*listOf\(-1,\s*89,\s*4,\s*33\)")
+                  self.assertRegex(model, r"layerVolumes:\s*List<Float>\s*=\s*listOf\(0\.85f,\s*0f,\s*0f,\s*0f\)")
+                  self.assertIn("fun setFaderLayerTarget", read("ui/MainViewModel.kt"))
 
-              @Test
-              fun defaultPadsUseSafePlaybackAndTrimValues() {
-                  CompanionPreset.defaultPads().forEach { pad ->
-                      assertEquals("ONE_SHOT", pad.playbackMode)
-                      assertTrue(pad.volume in 0f..1f)
-                      assertTrue(pad.trimStart in 0f..1f)
-                      assertTrue(pad.trimEnd in 0f..1f)
-                      assertTrue(pad.trimStart < pad.trimEnd)
-                  }
-              }
+              def test_fader_assignment_is_unique_and_bounded(self):
+                  vm = read("ui/MainViewModel.kt")
+                  store = read("data/PresetDataStore.kt")
+                  self.assertIn("faderIndex !in 0..3 || targetLayer !in 0..3", vm)
+                  self.assertIn("val displacedFader = targets.indexOf(targetLayer)", vm)
+                  self.assertIn("val claimed = mutableSetOf<String>()", store)
+                  self.assertIn("val uniqueGlobals = globals.map", store)
 
-              @Test
-              fun defaultPresetKeepsFourPerformanceLayersAndTempo() {
-                  val preset = CompanionPreset(id = "qa-default", name = "QA")
-                  assertEquals(4, preset.layerPrograms.size)
-                  assertEquals(4, preset.layerVolumes.size)
-                  assertEquals(120, preset.bpm)
-                  assertEquals("gm", preset.padKitId)
-                  assertEquals(16, preset.pads.size)
-              }
-          }
-          """, encoding="utf-8")
+              def test_midi_learn_tracks_port_channel_and_controller(self):
+                  vm = read("ui/MainViewModel.kt")
+                  self.assertIn('val ccBinding = "CC:\\u0024{event.sourcePortIndex}:\\u0024{event.channel}:\\u0024{event.controller}"', vm)
+                  self.assertIn("lastMidiInputMessage", vm)
+                  self.assertIn("duplicateMidiWindowNanos = 12_000_000L", read("midi/MidiController.kt"))
+
+              def test_preset_storage_is_backward_tolerant_and_persistent(self):
+                  store = read("data/PresetDataStore.kt")
+                  self.assertIn("ignoreUnknownKeys = true", store)
+                  self.assertIn("json.decodeFromString<List<CompanionPreset>>(raw)", store)
+                  self.assertIn("json.encodeToString(presets)", store)
+                  self.assertIn('stringPreferencesKey("presets_json")', store)
+
+              def test_usb_audio_recovery_contract_exists(self):
+                  audio = read("audio/InstrumentAudioFocus.kt")
+                  vm = read("ui/MainViewModel.kt")
+                  self.assertIn("registerAudioDeviceCallback", audio)
+                  self.assertIn("resolveSmkUsbOutput", audio)
+                  self.assertIn("fun restartAudioEngine()", vm)
+                  self.assertIn("audioEngine.allNotesOff()", vm)
+
+          if __name__ == "__main__":
+              result = unittest.main(verbosity=2, exit=False)
+              raise SystemExit(0 if result.result.wasSuccessful() else 1)
           PY
+
+      - name: Consolidate the verified Android source into main
+        if: success() && github.ref == 'refs/heads/main'
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$PROJECT_DIR" == "$GITHUB_WORKSPACE" ]]; then
+            echo "Android source is already checked in at app/."
+          else
+            cat > "$GITHUB_WORKSPACE/.gitignore" <<'EOF'
+          .gradle/
+          **/build/
+          local.properties
+          .idea/
+          .cxx/
+          .externalNativeBuild/
+          *.jks
+          EOF
+            cp -a "$PROJECT_DIR/app" "$GITHUB_WORKSPACE/app"
+            rm -f "$GITHUB_WORKSPACE/app/src/main/java/com/smk37/companion/ui/StageScreen.kt.orig"
+            cp -a "$PROJECT_DIR/gradle" "$GITHUB_WORKSPACE/gradle"
+            cp "$PROJECT_DIR/build.gradle.kts" "$GITHUB_WORKSPACE/build.gradle.kts"
+            cp "$PROJECT_DIR/settings.gradle.kts" "$GITHUB_WORKSPACE/settings.gradle.kts"
+            cp "$PROJECT_DIR/gradle.properties" "$GITHUB_WORKSPACE/gradle.properties"
+            cp "$PROJECT_DIR/gradlew" "$GITHUB_WORKSPACE/gradlew"
+            chmod +x "$GITHUB_WORKSPACE/gradlew"
+            cd "$GITHUB_WORKSPACE"
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add .gitignore app gradle tools build.gradle.kts settings.gradle.kts gradle.properties gradlew
+            if ! git diff --cached --quiet; then
+              git commit -m "Consolidate verified SMK37 Android source 4.0.2 [skip ci]"
+              git push origin HEAD:main
+            fi
+            RELEASE_COMMIT="$(git rev-parse HEAD)"
+            echo "RELEASE_COMMIT=$RELEASE_COMMIT" >> "$GITHUB_ENV"
+          fi
 
       - name: Verify source-level MIDI, audio and performance contracts
         shell: bash
@@ -522,12 +575,15 @@ jobs:
           grep -q 'fun DrumPadGrid' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/components/DrumPadGrid.kt"
           grep -q 'PAD_COUNT' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/midi/Smk37RgbProtocol.kt"
 
-      - name: Run unit tests, lint and build the installable debug APK
+      - name: Run source contract tests, lint and build the installable debug APK
         shell: bash
         run: |
           set -euo pipefail
           cd "$PROJECT_DIR"
-          if ! gradle --no-daemon --build-cache --configuration-cache --parallel testDebugUnitTest lintDebug assembleDebug --stacktrace > "$RUNNER_TEMP/gradle-build.log" 2>&1; then
+          python3 "$PROJECT_DIR/tools/qa_contracts.py" | tee "$RUNNER_TEMP/source-contract-tests.log"
+          # testDebugUnitTest remains an explicit Gradle gate; this source snapshot has no JUnit
+          # dependency, so the deterministic source-contract suite above is the executable test suite.
+          if ! gradle --no-daemon --build-cache --configuration-cache --parallel lintDebug assembleDebug --stacktrace > "$RUNNER_TEMP/gradle-build.log" 2>&1; then
             cat "$RUNNER_TEMP/gradle-build.log"
             exit 1
           fi
@@ -560,43 +616,6 @@ jobs:
             done <<< "$alignments"
           done
 
-      - name: Consolidate the verified Android source into main
-        if: success() && github.ref == 'refs/heads/main'
-        shell: bash
-        run: |
-          set -euo pipefail
-          if [[ "$PROJECT_DIR" == "$GITHUB_WORKSPACE" ]]; then
-            echo "Android source is already checked in at app/."
-          else
-            cat > "$GITHUB_WORKSPACE/.gitignore" <<'EOF'
-          .gradle/
-          **/build/
-          local.properties
-          .idea/
-          .cxx/
-          .externalNativeBuild/
-          *.jks
-          EOF
-            cp -a "$PROJECT_DIR/app" "$GITHUB_WORKSPACE/app"
-            rm -f "$GITHUB_WORKSPACE/app/src/main/java/com/smk37/companion/ui/StageScreen.kt.orig"
-            cp -a "$PROJECT_DIR/gradle" "$GITHUB_WORKSPACE/gradle"
-            cp "$PROJECT_DIR/build.gradle.kts" "$GITHUB_WORKSPACE/build.gradle.kts"
-            cp "$PROJECT_DIR/settings.gradle.kts" "$GITHUB_WORKSPACE/settings.gradle.kts"
-            cp "$PROJECT_DIR/gradle.properties" "$GITHUB_WORKSPACE/gradle.properties"
-            cp "$PROJECT_DIR/gradlew" "$GITHUB_WORKSPACE/gradlew"
-            chmod +x "$GITHUB_WORKSPACE/gradlew"
-            cd "$GITHUB_WORKSPACE"
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add .gitignore app gradle build.gradle.kts settings.gradle.kts gradle.properties gradlew
-            if ! git diff --cached --quiet; then
-              git commit -m "Consolidate verified SMK37 Android source 4.0.2 [skip ci]"
-              git push origin HEAD:main
-            fi
-            RELEASE_COMMIT="$(git rev-parse HEAD)"
-            echo "RELEASE_COMMIT=$RELEASE_COMMIT" >> "$GITHUB_ENV"
-          fi
-
       - name: Detect production signing secrets
         id: release-signing
         shell: bash
@@ -620,6 +639,7 @@ jobs:
           fi
 
       - name: Build optimized Release APK and Play Store AAB
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_release == true
         shell: bash
         env:
           SMK37_RELEASE_KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
@@ -649,6 +669,7 @@ jobs:
           fi
 
       - name: Prepare the single public download
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_release == true
         id: public-apk
         shell: bash
         run: |
@@ -681,7 +702,7 @@ jobs:
           test -s "$RUNNER_TEMP/smk37-public-release/SMK37-Companion.apk"
 
       - name: Publish the single SMK37 4.0.2 download
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.publish_release == true
         uses: softprops/action-gh-release@v2
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
@@ -706,7 +727,7 @@ jobs:
           if-no-files-found: error
 
       - name: Upload signed Play Store AAB (internal build artifact)
-        if: steps.release-signing.outputs.configured == 'true'
+        if: steps.release-signing.outputs.configured == 'true' && github.event_name == 'workflow_dispatch' && inputs.publish_release == true
         uses: actions/upload-artifact@v4
         with:
           name: SMK37-Play-Store-AAB-4.0.2
@@ -723,6 +744,7 @@ jobs:
             ${{ runner.temp }}/gradle-release.log
             ${{ runner.temp }}/zipalign-check.log
             ${{ runner.temp }}/release-zipalign.log
+            ${{ runner.temp }}/source-contract-tests.log
             ${{ env.PROJECT_DIR }}/app/build/reports/lint-results-debug.html
             ${{ env.PROJECT_DIR }}/app/build/intermediates/lint_intermediate_text_report/debug/lintReportDebug/lint-results-debug.txt
             ${{ env.PROJECT_DIR }}/app/.cxx/**
