@@ -442,6 +442,7 @@ private fun SMK37CompanionApp(viewModel: MainViewModel = viewModel()) {
                                     onScaleType = viewModel::setScaleType,
                                     onChordType = viewModel::setChordType,
                                     onSelectSequencerPattern = viewModel::setActiveSequencerPattern,
+                                    onCopySequencerPattern = viewModel::copySequencerPatternToNext,
                                     onToggleSequencerStep = viewModel::toggleSequencerStep,
                                     onClearSequencerPattern = viewModel::clearSequencerPattern,
                                     onToggleSequencerPlayback = viewModel::toggleSequencerPlayback,
