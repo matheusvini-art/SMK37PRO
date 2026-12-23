@@ -927,12 +927,12 @@ jobs:
         run: |
           set -euo pipefail
           cat .smk37-update-v52/part-*.b64 > "$RUNNER_TEMP/smk37-4.0.patch.b64"
-          echo "61678cdb4ec2965c2dce602ed1b79d5b6b6d9a19286a9a293b46ead9c0258d0c  $RUNNER_TEMP/smk37-4.0.patch.b64" | sha256sum --check
+          echo "fed39f24b48f8d70583c2b477dcd4885ac6fbe4980dbc7d744be29393e10c1c8  $RUNNER_TEMP/smk37-4.0.patch.b64" | sha256sum --check
           base64 --decode "$RUNNER_TEMP/smk37-4.0.patch.b64" > "$RUNNER_TEMP/smk37-4.0.patch.gz"
-          echo "f155c4190d3698edd57a1e3ec2aadd38e1c0426bb83a9156f45719efff4d1444  $RUNNER_TEMP/smk37-4.0.patch.gz" | sha256sum --check
+          echo "7183d4d9e64349380db413049139f351c1c63457a792347a576b0420936cf892  $RUNNER_TEMP/smk37-4.0.patch.gz" | sha256sum --check
           gzip --test "$RUNNER_TEMP/smk37-4.0.patch.gz"
           gzip --decompress --stdout "$RUNNER_TEMP/smk37-4.0.patch.gz" > "$RUNNER_TEMP/smk37-4.0.patch"
-          echo "73ea3128d65c838bb2a01979f8be5cfaf3d9bc38729a1fefd36018ee94f98643  $RUNNER_TEMP/smk37-4.0.patch" | sha256sum --check
+          echo "bf296d101c14aa3fe1c6246dcdeb0e2936bb7b190c25d547bcb100e6c8e623ef  $RUNNER_TEMP/smk37-4.0.patch" | sha256sum --check
           (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-4.0.patch")
 
       - name: Build Debug APK
