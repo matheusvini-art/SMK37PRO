@@ -385,7 +385,7 @@ jobs:
               raise SystemExit("DrumPadGrid layout anchor is missing; refusing unsafe edit")
           if source.count("BoxWithConstraints(") == 0:
               source = source.replace("import androidx.compose.foundation.layout.BoxWithConstraints\n", "")
-                    path.write_text(source, encoding="utf-8")
+          path.write_text(source, encoding="utf-8")
           PY
 
       - name: Apply commercial design tokens and add real unit tests
