@@ -251,6 +251,8 @@ jobs:
           if [[ "$SIGNING_CONFIGURED" == "true" ]]; then
             "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "$RELEASE_APK"
             jarsigner -verify "$RELEASE_AAB" >/dev/null
+            echo "SIGNED_RELEASE_APK=$RELEASE_APK" >> "$GITHUB_ENV"
+            echo "SIGNED_RELEASE_AAB=$RELEASE_AAB" >> "$GITHUB_ENV"
             suffix=""
             echo "Release APK and Play Store AAB are signed with the configured production key."
           else
