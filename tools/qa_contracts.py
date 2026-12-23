@@ -54,6 +54,42 @@ class Smk37SourceContracts(unittest.TestCase):
         self.assertIn("fun restartAudioEngine()", vm)
         self.assertIn("audioEngine.allNotesOff()", vm)
 
+    def test_app_performance_model_and_processor(self):
+        model = read("data/PresetModels.kt")
+        processor = read("performance/PerformanceNoteProcessor.kt")
+        self.assertIn("data class SequencerPattern", model)
+        self.assertIn("fun defaultEight()", model)
+        self.assertIn("List(64) { List(16) { 0 } }", model)
+        for field in (
+            "arpeggiatorEnabled", "arpeggiatorMode", "arpeggiatorDivision",
+            "arpeggiatorOctaves", "arpeggiatorSwing", "arpeggiatorHold",
+            "noteRepeatEnabled", "scaleEnabled", "scaleRoot", "scaleType",
+            "chordType", "sequencerPatterns"
+        ):
+            self.assertIn(field, model)
+        for method in ("quantize(", "chordNotes(", "arpeggioSequence(", "stepDurationMs("):
+            self.assertIn(method, processor)
+
+    def test_performance_controls_are_wired_end_to_end(self):
+        vm = read("ui/MainViewModel.kt")
+        stage = read("ui/StageScreen.kt")
+        activity = read("../MainActivity.kt") if (SRC.parent / "MainActivity.kt").exists() else (ROOT / "app/src/main/java/com/smk37/companion/MainActivity.kt").read_text(encoding="utf-8")
+        ui = read("ui/components/PerformanceToolsSection.kt")
+        for method in (
+            "setArpeggiatorEnabled", "setArpeggiatorMode", "setArpeggiatorDivision",
+            "setArpeggiatorOctaves", "setArpeggiatorSwing", "setArpeggiatorHold",
+            "setNoteRepeatEnabled", "setScaleEnabled", "setScaleRoot",
+            "setScaleType", "setChordType", "toggleSequencerPlayback",
+            "toggleSequencerStep", "movePresetInSetlist"
+        ):
+            self.assertIn("fun " + method, vm)
+        self.assertIn("PerformanceToolsSection(", stage)
+        self.assertIn("ShowModeSection(", stage)
+        self.assertIn("onArpeggiatorEnabled = viewModel::setArpeggiatorEnabled", activity)
+        self.assertIn("onToggleSequencerPlayback = viewModel::toggleSequencerPlayback", activity)
+        self.assertIn("onMovePresetInSetlist = viewModel::movePresetInSetlist", activity)
+        self.assertNotIn("\\x24", ui)
+
 if __name__ == "__main__":
     result = unittest.main(verbosity=2, exit=False)
     raise SystemExit(0 if result.result.wasSuccessful() else 1)
