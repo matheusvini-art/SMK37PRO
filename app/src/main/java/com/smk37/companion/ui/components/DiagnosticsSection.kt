@@ -3,6 +3,7 @@ package com.smk37.companion.ui.components
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,10 +13,16 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -23,6 +30,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.smk37.companion.ui.MainUiState
+import com.smk37.companion.audio.AudioOutputRoute
 import com.smk37.companion.ui.theme.GraphiteBorder
 import com.smk37.companion.ui.theme.GraphiteCard
 import com.smk37.companion.ui.theme.GraphiteSurface
@@ -36,9 +44,15 @@ fun DiagnosticsSection(
     onTestAudio: () -> Unit,
     onTestLed: () -> Unit,
     onTestFader: (Int) -> Unit,
+    audioOutputRoutes: List<AudioOutputRoute>,
+    selectedAudioRouteId: Int?,
+    audioRouteStatus: String,
+    onSelectAudioRoute: (Int?) -> Unit,
     onExportReport: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    var routeMenuExpanded by remember { mutableStateOf(false) }
+    val selectedRoute = audioOutputRoutes.firstOrNull { it.id == selectedAudioRouteId }
     Surface(
         modifier = modifier.fillMaxWidth(),
         color = GraphiteCard,
@@ -56,10 +70,29 @@ fun DiagnosticsSection(
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text("ROTA DE ÁUDIO", color = SoftGray, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Text(
-                    "Automática: USB SMK/M-VAVE quando reconhecido; sem ele, rota padrão do Android. A saída P2 precisa ser confirmada por audição.",
+                    "Escolha a saída física. A opção automática prioriza o USB identificado como SMK/M-VAVE e retorna ao Android quando ele não está presente.",
                     color = PureWhite,
                     fontSize = 12.sp
                 )
+                Box {
+                    OutlinedButton(
+                        onClick = { routeMenuExpanded = true },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    ) { Text(selectedRoute?.label ?: "AUTOMÁTICA", fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    DropdownMenu(expanded = routeMenuExpanded, onDismissRequest = { routeMenuExpanded = false }) {
+                        DropdownMenuItem(
+                            text = { Text("Automática · SMK USB / Android") },
+                            onClick = { routeMenuExpanded = false; onSelectAudioRoute(null) }
+                        )
+                        audioOutputRoutes.forEach { route ->
+                            DropdownMenuItem(
+                                text = { Text(route.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                onClick = { routeMenuExpanded = false; onSelectAudioRoute(route.id) }
+                            )
+                        }
+                    }
+                }
+                Text(audioRouteStatus, color = LimeAccent, fontSize = 12.sp)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
