@@ -727,7 +727,7 @@ void drawStagePage(Graphics& g, const Layout& l) {
     drawPill(g, RectF(scene.X + 20.0f, metricY, metricW, 25.0f), L"37 TECLAS", C_CARD_ALT, C_CYAN);
     drawPill(g, RectF(scene.X + 26.0f + metricW, metricY, metricW, 25.0f), L"16 PADS", C_CARD_ALT, C_AMBER);
     drawPill(g, RectF(scene.X + 32.0f + metricW * 2.0f, metricY, metricW, 25.0f),
-             L"4 CAMADAS", C_CARD_ALT, C_GREEN);
+             L"8 CAMADAS", C_CARD_ALT, C_GREEN);
 
     const float btnGap = 10.0f;
     const float btnW = (quickW - 48.0f - btnGap) / 2.0f;
@@ -1581,37 +1581,52 @@ void showPresetMenu(HWND window, int x, int y) {
 }
 
 void showLayerProgramMenu(HWND window, int x, int y, int layer) {
+    if (layer < 0 || layer >= 8) return;
     HMENU menu = CreatePopupMenu();
     struct Tone { int program; const wchar_t* label; };
     static constexpr Tone layer0[] = {
         {-1, L"Preset principal do SoundFont"}, {0, L"Piano acústico · Grand"},
-        {1, L"Piano acústico · Bright"}, {2, L"Piano elétrico · Grand"},
-        {3, L"Piano Honky-Tonk"}
+        {1, L"Piano acústico · Bright"}, {2, L"Piano elétrico · Grand"}, {3, L"Piano Honky-Tonk"}
     };
     static constexpr Tone layer1[] = {
-        {88, L"Pad New Age"}, {89, L"Pad Warm"}, {90, L"Pad Polysynth"},
-        {91, L"Pad Choir"}, {92, L"Pad Bowed"}, {93, L"Pad Metallic"},
-        {94, L"Pad Halo"}, {95, L"Pad Sweep"}, {80, L"Lead Square"},
-        {81, L"Lead Sawtooth"}, {83, L"Lead Chiff"}
+        {88,L"Pad New Age"},{89,L"Pad Warm"},{90,L"Pad Polysynth"},{91,L"Pad Choir"},
+        {92,L"Pad Bowed"},{93,L"Pad Metallic"},{94,L"Pad Halo"},{95,L"Pad Sweep"},
+        {80,L"Lead Square"},{81,L"Lead Sawtooth"},{83,L"Lead Chiff"}
     };
     static constexpr Tone layer2[] = {
-        {4, L"Piano elétrico 1 · Rhodes"}, {5, L"Piano elétrico 2 · DX"},
-        {6, L"Cravo"}, {7, L"Clavinet"}, {88, L"Pad New Age"},
-        {89, L"Pad Warm"}
+        {4,L"Piano elétrico 1 · Rhodes"},{5,L"Piano elétrico 2 · DX"},
+        {6,L"Cravo"},{7,L"Clavinet"},{88,L"Pad New Age"},{89,L"Pad Warm"}
     };
     static constexpr Tone layer3[] = {
-        {32, L"Baixo acústico"}, {33, L"Baixo elétrico"},
-        {34, L"Baixo palhetado"}, {35, L"Baixo fretless"},
-        {36, L"Baixo slap 1"}, {37, L"Baixo slap 2"},
-        {38, L"Synth Bass 1"}, {39, L"Synth Bass 2"}
+        {32,L"Baixo acústico"},{33,L"Baixo elétrico"},{34,L"Baixo palhetado"},{35,L"Baixo fretless"},
+        {36,L"Baixo slap 1"},{37,L"Baixo slap 2"},{38,L"Synth Bass 1"},{39,L"Synth Bass 2"}
     };
-
+    static constexpr Tone layer4[] = {
+        {48,L"String Ensemble 1"},{49,L"String Ensemble 2"},{50,L"Synth Strings 1"},
+        {51,L"Synth Strings 2"},{44,L"Tremolo Strings"},{45,L"Pizzicato Strings"}
+    };
+    static constexpr Tone layer5[] = {
+        {52,L"Choir Aahs"},{53,L"Voice Oohs"},{54,L"Synth Voice"},{55,L"Orchestra Hit"}
+    };
+    static constexpr Tone layer6[] = {
+        {16,L"Drawbar Organ"},{17,L"Percussive Organ"},{18,L"Rock Organ"},{19,L"Church Organ"},
+        {20,L"Reed Organ"},{21,L"Accordion"},{22,L"Harmonica"},{23,L"Bandoneon"}
+    };
+    static constexpr Tone layer7[] = {
+        {88,L"Pad New Age"},{89,L"Pad Warm"},{90,L"Pad Polysynth"},{91,L"Pad Choir"},
+        {92,L"Pad Bowed"},{93,L"Pad Metallic"},{94,L"Pad Halo"},{95,L"Pad Sweep"},
+        {96,L"FX Rain"},{97,L"FX Soundtrack"},{98,L"FX Crystal"},{99,L"FX Atmosphere"},
+        {100,L"FX Brightness"},{101,L"FX Goblins"},{102,L"FX Echoes"},{103,L"FX Sci-Fi"}
+    };
     const Tone* tones = layer0;
     size_t count = std::size(layer0);
     if (layer == 1) { tones = layer1; count = std::size(layer1); }
     if (layer == 2) { tones = layer2; count = std::size(layer2); }
     if (layer == 3) { tones = layer3; count = std::size(layer3); }
-
+    if (layer == 4) { tones = layer4; count = std::size(layer4); }
+    if (layer == 5) { tones = layer5; count = std::size(layer5); }
+    if (layer == 6) { tones = layer6; count = std::size(layer6); }
+    if (layer == 7) { tones = layer7; count = std::size(layer7); }
     for (size_t i = 0; i < count; ++i) {
         const UINT id = 8000 + static_cast<UINT>(layer * 128 + (tones[i].program + 1));
         AppendMenuW(menu, MF_STRING | (gLayerPrograms[layer] == tones[i].program ? MF_CHECKED : 0),
@@ -1619,15 +1634,10 @@ void showLayerProgramMenu(HWND window, int x, int y, int layer) {
     }
     const UINT selected = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, x, y, 0, window, nullptr);
     DestroyMenu(menu);
-    if (selected >= 8000 && selected < 8700) {
+    if (selected >= 8000 && selected < 9024) {
         const int value = static_cast<int>((selected - 8000) % 128) - 1;
-        if (layer == 0 && value == -1) {
-            gLayerPrograms[layer] = -1;
-            if (gAudio) gAudio->setLayerProgram(layer, -1);
-        } else {
-            gLayerPrograms[layer] = value;
-            if (gAudio) gAudio->setLayerProgram(layer, value);
-        }
+        gLayerPrograms[layer] = value;
+        if (gAudio) gAudio->setLayerProgram(layer, value);
     }
     InvalidateRect(window, nullptr, FALSE);
 }
@@ -1677,31 +1687,28 @@ void loadBundledSoundFont() {
     gSoundFontName = L"Nenhum SoundFont carregado";
 }
 
+void saveLayerMixerSettings();
+
 void applyStagePreset(bool liveBeat) {
     gActivePresetName = liveBeat ? L"Live Beat & Synth" : L"Stage Default";
     if (!gAudio) return;
     if (liveBeat) {
-        gLayerVolumes = {0.80f, 0.36f, 0.28f, 0.18f};
-        gLayerPrograms = {-1, 89, 4, 38};
-        gAudio->setLayerProgram(1, 89);
-        gAudio->setLayerProgram(2, 4);
-        gAudio->setLayerProgram(3, 38);
-        gDelayMix = 0.12f;
-        gReverbMix = 0.18f;
-        gAudio->setDelayMix(gDelayMix);
-        gAudio->setReverbMix(gReverbMix);
+        gLayerVolumes = {0.80f, 0.36f, 0.28f, 0.18f, 0.18f, 0.12f, 0.12f, 0.22f};
+        gLayerPrograms = {-1, 89, 4, 38, 48, 52, 19, 90};
     } else {
-        gLayerVolumes = {0.85f, 0.0f, 0.0f, 0.0f};
-        gLayerPrograms = {-1, 89, 4, 33};
-        gAudio->setLayerProgram(1, 89);
-        gAudio->setLayerProgram(2, 4);
-        gAudio->setLayerProgram(3, 33);
-        gDelayMix = 0.0f;
-        gReverbMix = 0.0f;
-        gAudio->setDelayMix(gDelayMix);
-        gAudio->setReverbMix(gReverbMix);
+        gLayerVolumes = {0.85f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
+        gLayerPrograms = {-1, 89, 4, 33, 48, 52, 19, 90};
     }
-    for (int i = 0; i < 4; ++i) gAudio->setLayerVolume(i, gLayerVolumes[i]);
+    for (int layer = 0; layer < 8; ++layer) {
+        gLayerMutes[layer] = false;
+        gLayerSolos[layer] = false;
+        gAudio->setLayerProgram(layer, gLayerPrograms[layer]);
+        gAudio->setLayerVolume(layer, gLayerVolumes[layer]);
+        gAudio->setLayerPan(layer, gLayerPans[layer]);
+        gAudio->setLayerMute(layer, false);
+        gAudio->setLayerSolo(layer, false);
+    }
+    saveLayerMixerSettings();
 }
 
 void setRgbMode(HWND hwnd, RgbMode mode);
