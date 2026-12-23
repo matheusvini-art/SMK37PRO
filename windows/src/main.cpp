@@ -72,6 +72,13 @@ constexpr int BtnLayerOctMinusBase = 220;
 constexpr int BtnLayerOctPlusBase = 230;
 constexpr int BtnMasterOctMinus = 240;
 constexpr int BtnLayerMidiLearnBase = 260;
+constexpr int BtnLayerBankOne = 270;
+constexpr int BtnLayerBankTwo = 271;
+constexpr int BtnFaderTargetBase = 550;
+constexpr int BtnFxLayerBase = 560;
+constexpr int BtnFxMaster = 568;
+constexpr int BtnLayerMuteBase = 570;
+constexpr int BtnLayerSoloBase = 580;
 constexpr int BtnDrumKitSelect = 470;
 constexpr int BtnMasterOctPlus = 241;
 
@@ -165,6 +172,10 @@ enum SliderId {
     SliderLayer1,
     SliderLayer2,
     SliderLayer3,
+    SliderLayerPan0 = 14,
+    SliderLayerPan1,
+    SliderLayerPan2,
+    SliderLayerPan3,
     SliderEqLow = 30,
     SliderEqMid,
     SliderEqHigh,
@@ -178,7 +189,20 @@ enum SliderId {
     SliderChorusRate,
     SliderDrive,
     SliderStereoWidth,
-    SliderRgbBpm = 50
+    SliderRgbBpm = 50,
+    SliderFxLayerDelayMix = 60,
+    SliderFxLayerDelayFeedback,
+    SliderFxLayerDelayTime,
+    SliderFxLayerReverbMix,
+    SliderFxLayerReverbSize,
+    SliderFxLayerReverbDamping,
+    SliderFxLayerChorusMix,
+    SliderFxLayerChorusRate,
+    SliderFxLayerDrive,
+    SliderFxLayerStereoWidth,
+    SliderFxLayerEqLow,
+    SliderFxLayerEqMid,
+    SliderFxLayerEqHigh
 };
 
 struct ButtonHit {
@@ -223,9 +247,18 @@ std::vector<ButtonHit> gButtonHits;
 std::vector<SliderHit> gSliderHits;
 
 float gMasterVolume = 0.80f;
-std::array<float, 4> gLayerVolumes{0.85f, 0.0f, 0.0f, 0.0f};
-std::array<int, 4> gLayerPrograms{-1, 89, 4, 33};
-std::array<int, 4> gLayerOctaves{0, 0, 0, 0};
+std::array<float, 8> gLayerVolumes{0.85f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
+std::array<float, 8> gLayerPans{0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f};
+std::array<bool, 8> gLayerMutes{};
+std::array<bool, 8> gLayerSolos{};
+std::array<int, 8> gLayerPrograms{-1, 89, 4, 33, 48, 52, 19, 90};
+std::array<int, 8> gLayerOctaves{0, 0, 0, 0, 0, 0, 0, 0};
+std::array<int, 4> gFaderLayerTargets{0, 1, 2, 3};
+int gSelectedMixerBank = 0;
+struct LayerFxControls { float delayMix=0.0f, delayFeedback=0.28f, delayTime=360.0f; float reverbMix=0.0f, reverbSize=0.55f, reverbDamping=0.45f; float chorusMix=0.0f, chorusRate=0.65f, drive=0.0f, stereoWidth=1.0f; float eqLow=0.0f, eqMid=0.0f, eqHigh=0.0f; };
+std::array<LayerFxControls, 8> gLayerFx{};
+int gSelectedFxLayer = 0;
+bool gFxMasterTab = false;
 int gMasterOctave = 0;
 int gSelectedPreset = 0;
 int gSelectedPad = 0;
@@ -256,8 +289,8 @@ std::array<int, 16> gRgbTouchOriginals{};
 bool gStartupSoundEnabled = true;
 std::wstring gActivePresetName = L"Stage Default";
 std::wstring gSoundFontName = L"GeneralUser GS";
-std::array<int, 4> gLayerMidiCc{-1, -1, -1, -1};
-int gMidiLearnLayer = -1;
+std::array<int, 4> gFaderMidiCc{-1, -1, -1, -1};
+int gMidiLearnFader = -1;
 int gSelectedDrumKit = 6;
 struct DrumKitInfo { const wchar_t* name; int nativeKitId; int sampleBank; };
 const std::array<DrumKitInfo, 23> DrumKitCatalog{{
@@ -296,7 +329,7 @@ std::wstring drumPadLabel(int kitIndex, int padIndex) {
 }
 
 std::wstring layerProgramName(int layer) {
-    if (layer < 0 || layer >= 4) return L"Instrumento";
+    if (layer < 0 || layer >= 8) return L"Instrumento";
     const int p = gLayerPrograms[layer];
     if (layer == 0 && p < 0) return L"Preset principal · SoundFont";
     switch (p) {
@@ -309,9 +342,21 @@ std::wstring layerProgramName(int layer) {
     case 36: return L"Baixo slap 1"; case 37: return L"Baixo slap 2";
     case 38: return L"Synth bass 1"; case 39: return L"Synth bass 2";
     case 80: return L"Lead square"; case 81: return L"Lead saw"; case 83: return L"Lead chiff";
+    case 44: return L"Tremolo Strings"; case 45: return L"Pizzicato Strings";
+    case 48: return L"String Ensemble 1"; case 49: return L"String Ensemble 2";
+    case 50: return L"Synth Strings 1"; case 51: return L"Synth Strings 2";
+    case 52: return L"Choir Aahs"; case 53: return L"Voice Oohs";
+    case 54: return L"Synth Voice"; case 55: return L"Orchestra Hit";
+    case 16: return L"Drawbar Organ"; case 17: return L"Percussive Organ";
+    case 18: return L"Rock Organ"; case 19: return L"Church Organ";
+    case 20: return L"Reed Organ"; case 21: return L"Accordion";
+    case 22: return L"Harmonica"; case 23: return L"Bandoneon";
     case 88: return L"Pad New Age"; case 89: return L"Pad Warm"; case 90: return L"Pad Polysynth";
     case 91: return L"Pad Choir"; case 92: return L"Pad Bowed"; case 93: return L"Pad Metallic";
     case 94: return L"Pad Halo"; case 95: return L"Pad Sweep";
+    case 96: return L"FX Rain"; case 97: return L"FX Soundtrack"; case 98: return L"FX Crystal";
+    case 99: return L"FX Atmosphere"; case 100: return L"FX Brightness"; case 101: return L"FX Goblins";
+    case 102: return L"FX Echoes"; case 103: return L"FX Sci-Fi";
     default: return L"GM · Programa " + std::to_wstring(std::max(0, p));
     }
 }
@@ -694,7 +739,7 @@ void drawStagePage(Graphics& g, const Layout& l) {
     drawPill(g, RectF(scene.X + 20.0f, metricY, metricW, 25.0f), L"37 TECLAS", C_CARD_ALT, C_CYAN);
     drawPill(g, RectF(scene.X + 26.0f + metricW, metricY, metricW, 25.0f), L"16 PADS", C_CARD_ALT, C_AMBER);
     drawPill(g, RectF(scene.X + 32.0f + metricW * 2.0f, metricY, metricW, 25.0f),
-             L"4 CAMADAS", C_CARD_ALT, C_GREEN);
+             L"8 CAMADAS", C_CARD_ALT, C_GREEN);
 
     const float btnGap = 10.0f;
     const float btnW = (quickW - 48.0f - btnGap) / 2.0f;
@@ -838,38 +883,56 @@ void drawPadPage(Graphics& g, const Layout& l) {
 
 void drawMixerPage(Graphics& g, const Layout& l) {
     const float top = l.body.Y + 2.0f;
+    const float bankW = 158.0f;
+    drawButton(g, BtnLayerBankOne, RectF(l.body.X, top, bankW, 34.0f),
+               L"BANCO 1 · CAMADAS 1–4", gSelectedMixerBank == 0, false, 9.0f);
+    drawButton(g, BtnLayerBankTwo, RectF(l.body.X + bankW + 8.0f, top, bankW, 34.0f),
+               L"BANCO 2 · CAMADAS 5–8", gSelectedMixerBank == 1, false, 9.0f);
+    drawSlider(g, SliderMaster, l.body.X + bankW * 2.0f + 40.0f, top + 10.0f,
+               std::max(180.0f, l.body.Width - bankW * 2.0f - 60.0f),
+               0.0f, 1.0f, gMasterVolume, L"MASTER", percentText(gMasterVolume));
+    const float contentTop = top + 46.0f;
     const float gap = 12.0f;
     const float cardW = (l.body.Width - gap * 3.0f) / 4.0f;
-    const float cardH = l.body.Height - 58.0f;
-    const std::array<std::wstring, 4> names{L"PIANO PRINCIPAL", L"PAD / AMBIÊNCIA", L"PIANO ELÉTRICO", L"BAIXO"};
-    for (int i = 0; i < 4; ++i) {
-        RectF card(l.body.X + i * (cardW + gap), top, cardW, cardH);
-        drawCard(g, card, L"CAMADA 0" + std::to_wstring(i + 1), names[i]);
-        drawText(g, L"INSTRUMENTO", card.X + 18.0f, card.Y + 88.0f, 10.0f, C_GRAY, true);
-        drawButton(g, BtnLayerProgramBase + i,
-            RectF(card.X + 16.0f, card.Y + 112.0f, card.Width - 32.0f, 38.0f),
-            layerProgramName(i), false, false, 10.0f);
-        drawSlider(g, SliderLayer0 + i, card.X + 18.0f, card.Y + 187.0f,
-                   card.Width - 36.0f, 0.0f, 1.0f, gLayerVolumes[i],
-                   L"VOLUME", percentText(gLayerVolumes[i]));
-        drawText(g, L"OITAVA", card.X + 18.0f, card.Y + 255.0f, 10.0f, C_GRAY, true);
-        drawButton(g, BtnLayerOctMinusBase + i, RectF(card.X + 18.0f, card.Y + 282.0f, 42.0f, 34.0f), L"−");
-        drawPill(g, RectF(card.X + 68.0f, card.Y + 286.0f, 84.0f, 26.0f),
-                 (gLayerOctaves[i] > 0 ? L"+" : L"") + std::to_wstring(gLayerOctaves[i]),
-                 C_CARD_ALT, C_CYAN);
-        drawButton(g, BtnLayerOctPlusBase + i, RectF(card.X + 160.0f, card.Y + 282.0f, 42.0f, 34.0f), L"+");
-        const std::wstring learnLabel = (gMidiLearnLayer == i) ? L"MOVA O FADER FÍSICO AGORA" :
-            (gLayerMidiCc[i] >= 0 ? L"CC " + std::to_wstring(gLayerMidiCc[i]) + L" · REAPRENDER" : L"APRENDER FADER FÍSICO");
-        drawButton(g, BtnLayerMidiLearnBase + i,
-            RectF(card.X + 16.0f, card.Y + 326.0f, card.Width - 32.0f, 36.0f),
-            learnLabel, gMidiLearnLayer == i, gLayerMidiCc[i] >= 0, 9.5f);
+    const float cardH = l.body.Height - 54.0f;
+    static constexpr const wchar_t* names[8] = {
+        L"PIANO ACÚSTICO", L"SYNTH / PAD", L"PIANO ELÉTRICO", L"BAIXO",
+        L"CORDAS", L"CORAL", L"ÓRGÃO", L"ATMOSFERA"
+    };
+    for (int slot = 0; slot < 4; ++slot) {
+        const int layer = std::clamp(gFaderLayerTargets[slot], 0, 7);
+        RectF card(l.body.X + slot * (cardW + gap), contentTop, cardW, cardH);
+        drawCard(g, card, L"CAMADA " + std::to_wstring(layer + 1), names[layer]);
+        drawButton(g, BtnFaderTargetBase + slot,
+                   RectF(card.X + 14.0f, card.Y + 62.0f, card.Width - 28.0f, 28.0f),
+                   L"FADER " + std::to_wstring(slot + 1) + L" → CAMADA " + std::to_wstring(layer + 1),
+                   false, false, 9.0f);
+        drawText(g, L"INSTRUMENTO", card.X + 16.0f, card.Y + 101.0f, 9.5f, C_GRAY, true);
+        drawButton(g, BtnLayerProgramBase + slot,
+                   RectF(card.X + 14.0f, card.Y + 119.0f, card.Width - 28.0f, 34.0f),
+                   layerProgramName(layer), false, false, 9.5f);
+        drawSlider(g, SliderLayer0 + slot, card.X + 16.0f, card.Y + 180.0f,
+                   card.Width - 32.0f, 0.0f, 1.0f, gLayerVolumes[layer], L"VOLUME", percentText(gLayerVolumes[layer]));
+        drawSlider(g, SliderLayerPan0 + slot, card.X + 16.0f, card.Y + 238.0f,
+                   card.Width - 32.0f, 0.0f, 1.0f, gLayerPans[layer], L"PAN",
+                   gLayerPans[layer] < 0.48f ? L"ESQUERDA" : (gLayerPans[layer] > 0.52f ? L"DIREITA" : L"CENTRO"));
+        drawText(g, L"OITAVA", card.X + 16.0f, card.Y + 290.0f, 9.5f, C_GRAY, true);
+        drawButton(g, BtnLayerOctMinusBase + slot, RectF(card.X + 14.0f, card.Y + 309.0f, 40.0f, 30.0f), L"−");
+        drawPill(g, RectF(card.X + 61.0f, card.Y + 312.0f, card.Width - 122.0f, 24.0f),
+                 (gLayerOctaves[layer] > 0 ? L"+" : L"") + std::to_wstring(gLayerOctaves[layer]), C_CARD_ALT, C_CYAN);
+        drawButton(g, BtnLayerOctPlusBase + slot, RectF(card.X + card.Width - 54.0f, card.Y + 309.0f, 40.0f, 30.0f), L"+");
+        const float half = (card.Width - 38.0f) * 0.5f;
+        drawButton(g, BtnLayerMuteBase + slot, RectF(card.X + 14.0f, card.Y + 350.0f, half, 30.0f),
+                   gLayerMutes[layer] ? L"MUTE ON" : L"MUTE", gLayerMutes[layer], false, 8.8f);
+        drawButton(g, BtnLayerSoloBase + slot, RectF(card.X + 24.0f + half, card.Y + 350.0f, half, 30.0f),
+                   gLayerSolos[layer] ? L"SOLO ON" : L"SOLO", gLayerSolos[layer], false, 8.8f);
+        const std::wstring learnLabel = (gMidiLearnFader == slot) ? L"MOVA O FADER AGORA" :
+            (gFaderMidiCc[slot] >= 0 ? L"FADER " + std::to_wstring(slot + 1) + L" · CC " +
+                std::to_wstring(gFaderMidiCc[slot]) : L"APRENDER FADER FÍSICO");
+        drawButton(g, BtnLayerMidiLearnBase + slot,
+                   RectF(card.X + 14.0f, card.Y + 392.0f, card.Width - 28.0f, 34.0f),
+                   learnLabel, gMidiLearnFader == slot, gFaderMidiCc[slot] >= 0, 8.8f);
     }
-
-    const float footerY = top + cardH + 10.0f;
-    drawText(g, L"VOLUME GERAL", l.body.X + 4.0f, footerY + 2.0f, 10.0f, C_GRAY, true);
-    drawSlider(g, SliderMaster, l.body.X + 120.0f, footerY - 1.0f,
-               std::min(380.0f, l.body.Width - 180.0f), 0.0f, 1.0f, gMasterVolume,
-               L"", percentText(gMasterVolume));
 }
 
 void drawTimbresPage(Graphics& g, const Layout& l) {
@@ -879,11 +942,10 @@ void drawTimbresPage(Graphics& g, const Layout& l) {
     RectF soundCard(l.body.X, top, leftW - 8.0f, cardH);
     RectF layerCard(l.body.X + leftW + 8.0f, top, l.body.Width - leftW - 8.0f, cardH);
     drawCard(g, soundCard, L"TIMBRES", L"Biblioteca SoundFont e instrumento principal");
-    drawCard(g, layerCard, L"CAMADAS DE PERFORMANCE", L"Quatro sons independentes que respondem ao teclado");
-
+    drawCard(g, layerCard, L"CAMADAS DE PERFORMANCE", L"Oito instrumentos independentes · seleção por banco");
     drawText(g, L"SOUNDFONT CARREGADO", soundCard.X + 20.0f, soundCard.Y + 76.0f, 10.0f, C_GRAY, true);
-    drawTextBox(g, gSoundFontName, RectF(soundCard.X + 20.0f, soundCard.Y + 91.0f,
-                soundCard.Width - 40.0f, 28.0f), 14.0f, C_WHITE, true, Gdiplus::StringAlignmentNear);
+    drawTextBox(g, gSoundFontName, RectF(soundCard.X + 20.0f, soundCard.Y + 91.0f, soundCard.Width - 40.0f, 28.0f),
+                14.0f, C_WHITE, true, Gdiplus::StringAlignmentNear);
     drawButton(g, BtnLoadSf2, RectF(soundCard.X + 18.0f, soundCard.Y + 126.0f, soundCard.Width - 36.0f, 36.0f),
                L"ABRIR SOUNDFONT (.SF2)", false, false, 10.0f);
     drawText(g, L"PRESET PRINCIPAL", soundCard.X + 20.0f, soundCard.Y + 183.0f, 10.0f, C_GRAY, true);
@@ -892,30 +954,40 @@ void drawTimbresPage(Graphics& g, const Layout& l) {
     drawButton(g, BtnPreset, RectF(soundCard.X + 18.0f, soundCard.Y + 204.0f, soundCard.Width - 36.0f, 38.0f),
                presetName, false, true, 10.0f);
     drawSlider(g, SliderMaster, soundCard.X + 20.0f, soundCard.Y + 260.0f,
-               soundCard.Width - 40.0f, 0.0f, 1.0f, gMasterVolume,
-               L"VOLUME GERAL", percentText(gMasterVolume));
+               soundCard.Width - 40.0f, 0.0f, 1.0f, gMasterVolume, L"VOLUME GERAL", percentText(gMasterVolume));
     drawText(g, L"TRANSPOSIÇÃO", soundCard.X + 20.0f, soundCard.Y + 315.0f, 10.0f, C_GRAY, true);
     drawButton(g, BtnMasterOctMinus, RectF(soundCard.X + 20.0f, soundCard.Y + 337.0f, 42.0f, 32.0f), L"−");
     drawPill(g, RectF(soundCard.X + 70.0f, soundCard.Y + 340.0f, 90.0f, 26.0f),
-             (gMasterOctave > 0 ? L"+" : L"") + std::to_wstring(gMasterOctave),
-             C_CARD_ALT, C_CYAN);
+             (gMasterOctave > 0 ? L"+" : L"") + std::to_wstring(gMasterOctave), C_CARD_ALT, C_CYAN);
     drawButton(g, BtnMasterOctPlus, RectF(soundCard.X + 168.0f, soundCard.Y + 337.0f, 42.0f, 32.0f), L"+");
 
-    const std::array<std::wstring, 4> names{L"PIANO PRINCIPAL", L"PAD / AMBIÊNCIA", L"PIANO ELÉTRICO", L"BAIXO / CAMADA"};
-    const float rowY = layerCard.Y + 88.0f;
-    const float rowStep = std::min(76.0f, (cardH - 112.0f) / 4.0f);
-    for (int i = 0; i < 4; ++i) {
-        const float y = rowY + i * rowStep;
-        drawText(g, names[i], layerCard.X + 20.0f, y, 11.0f, C_WHITE, true);
-        drawText(g, percentText(gLayerVolumes[i]), layerCard.X + layerCard.Width - 20.0f,
-                 y, 11.0f, C_AMBER, true, Gdiplus::StringAlignmentFar);
-        drawButton(g, BtnLayerProgramBase + i,
-            RectF(layerCard.X + 20.0f, y + 15.0f, std::min(340.0f, layerCard.Width - 40.0f), 22.0f),
-            layerProgramName(i), false, false, 9.0f);
-        drawSlider(g, SliderLayer0 + i, layerCard.X + 20.0f, y + 43.0f,
-                   layerCard.Width - 40.0f, 0.0f, 1.0f, gLayerVolumes[i], L"");
+    const float bankY = layerCard.Y + 54.0f;
+    const float bankW = (layerCard.Width - 52.0f) * 0.5f;
+    drawButton(g, BtnLayerBankOne, RectF(layerCard.X + 18.0f, bankY, bankW, 30.0f),
+               L"BANCO 1 · 1–4", gSelectedMixerBank == 0, false, 9.0f);
+    drawButton(g, BtnLayerBankTwo, RectF(layerCard.X + 26.0f + bankW, bankY, bankW, 30.0f),
+               L"BANCO 2 · 5–8", gSelectedMixerBank == 1, false, 9.0f);
+    const float rowY = layerCard.Y + 96.0f;
+    const float rowStep = std::min(70.0f, (cardH - 108.0f) / 4.0f);
+    static constexpr const wchar_t* names[8] = {
+        L"PIANO ACÚSTICO", L"SYNTH / PAD", L"PIANO ELÉTRICO", L"BAIXO",
+        L"CORDAS", L"CORAL", L"ÓRGÃO", L"ATMOSFERA"
+    };
+    for (int slot = 0; slot < 4; ++slot) {
+        const int layer = std::clamp(gFaderLayerTargets[slot], 0, 7);
+        const float y = rowY + slot * rowStep;
+        drawText(g, names[layer], layerCard.X + 20.0f, y, 10.5f, C_WHITE, true);
+        drawText(g, percentText(gLayerVolumes[layer]), layerCard.X + layerCard.Width - 20.0f,
+                 y, 10.5f, C_AMBER, true, Gdiplus::StringAlignmentFar);
+        drawButton(g, BtnFaderTargetBase + slot,
+            RectF(layerCard.X + 18.0f, y + 13.0f, std::min(118.0f, layerCard.Width * 0.26f), 24.0f),
+            L"CAMADA " + std::to_wstring(layer + 1), false, false, 8.5f);
+        const float controlX = layerCard.X + 142.0f;
+        const float controlW = layerCard.Width - 162.0f;
+        drawButton(g, BtnLayerProgramBase + slot, RectF(controlX, y + 13.0f, controlW, 24.0f),
+                   layerProgramName(layer), false, false, 8.7f);
+        drawSlider(g, SliderLayer0 + slot, controlX, y + 44.0f, controlW, 0.0f, 1.0f, gLayerVolumes[layer], L"");
     }
-
     const float keyboardY = top + cardH + 30.0f;
     drawText(g, L"TECLADO VIRTUAL · 37 TECLAS", l.body.X + 4.0f, keyboardY - 20.0f, 10.0f, C_GRAY, true);
     RectF keyboard(l.body.X + 4.0f, keyboardY, l.body.Width - 8.0f,
@@ -923,7 +995,6 @@ void drawTimbresPage(Graphics& g, const Layout& l) {
     gLayout.keyboard = keyboard;
     drawVirtualKeyboard(g, keyboard);
 }
-
 const RgbModeItem* findRgbModeItem(RgbMode mode) {
     for (const auto& item : RgbModeItems) if (item.mode == mode) return &item;
     return &RgbModeItems[0];
@@ -1023,34 +1094,75 @@ void drawRgbPage(Graphics& g, const Layout& l) {
 }
 
 void drawEffectsPage(Graphics& g, const Layout& l) {
+    const float tabGap = 8.0f;
+    const float tabW = (l.body.Width - tabGap * 4.0f) / 5.0f;
+    for (int row = 0; row < 2; ++row) {
+        for (int col = 0; col < 4; ++col) {
+            const int layer = row * 4 + col;
+            drawButton(g, BtnFxLayerBase + layer,
+                RectF(l.body.X + col * (tabW + tabGap), l.body.Y + row * 38.0f, tabW, 32.0f),
+                L"CAMADA " + std::to_wstring(layer + 1),
+                !gFxMasterTab && gSelectedFxLayer == layer, false, 9.0f);
+        }
+    }
+    drawButton(g, BtnFxMaster,
+        RectF(l.body.X + 4.0f * (tabW + tabGap), l.body.Y + 38.0f, tabW, 32.0f),
+        L"FX MASTER", gFxMasterTab, false, 9.0f);
+
+    const float contentY = l.body.Y + 82.0f;
+    const float contentH = l.body.Height - 88.0f;
     const float gap = 12.0f;
     const float cardW = (l.body.Width - gap) / 2.0f;
-    const float cardH = (l.body.Height - gap) / 2.0f;
-    RectF eq(l.body.X, l.body.Y, cardW, cardH);
-    RectF delay(l.body.X + cardW + gap, l.body.Y, cardW, cardH);
-    RectF reverb(l.body.X, l.body.Y + cardH + gap, cardW, cardH);
-    RectF modulation(l.body.X + cardW + gap, l.body.Y + cardH + gap, cardW, cardH);
+    const float cardH = (contentH - gap) / 2.0f;
 
-    drawCard(g, eq, L"EQUALIZADOR", L"Controle de graves, médios e agudos");
-    drawSlider(g, SliderEqLow, eq.X + 20.0f, eq.Y + 64.0f, cardW - 40.0f, -12.0f, 12.0f, gEqLow, L"GRAVES", std::to_wstring(static_cast<int>(gEqLow)) + L" dB");
-    drawSlider(g, SliderEqMid, eq.X + 20.0f, eq.Y + 111.0f, cardW - 40.0f, -12.0f, 12.0f, gEqMid, L"MÉDIOS", std::to_wstring(static_cast<int>(gEqMid)) + L" dB");
-    drawSlider(g, SliderEqHigh, eq.X + 20.0f, eq.Y + 158.0f, cardW - 40.0f, -12.0f, 12.0f, gEqHigh, L"AGUDOS", std::to_wstring(static_cast<int>(gEqHigh)) + L" dB");
+    if (gFxMasterTab) {
+        RectF eq(l.body.X, contentY, cardW, cardH);
+        RectF delay(l.body.X + cardW + gap, contentY, cardW, cardH);
+        RectF reverb(l.body.X, contentY + cardH + gap, cardW, cardH);
+        RectF modulation(l.body.X + cardW + gap, contentY + cardH + gap, cardW, cardH);
+        drawCard(g, eq, L"MASTER · EQUALIZADOR", L"Processamento do bus principal");
+        drawSlider(g, SliderEqLow, eq.X + 20.0f, eq.Y + 64.0f, cardW - 40.0f, -12.0f, 12.0f, gEqLow, L"GRAVES", std::to_wstring(static_cast<int>(gEqLow)) + L" dB");
+        drawSlider(g, SliderEqMid, eq.X + 20.0f, eq.Y + 111.0f, cardW - 40.0f, -12.0f, 12.0f, gEqMid, L"MÉDIOS", std::to_wstring(static_cast<int>(gEqMid)) + L" dB");
+        drawSlider(g, SliderEqHigh, eq.X + 20.0f, eq.Y + 158.0f, cardW - 40.0f, -12.0f, 12.0f, gEqHigh, L"AGUDOS", std::to_wstring(static_cast<int>(gEqHigh)) + L" dB");
+        drawCard(g, delay, L"MASTER · DELAY", L"Bus geral");
+        drawSlider(g, SliderDelayMix, delay.X + 20.0f, delay.Y + 64.0f, cardW - 40.0f, 0.0f, 0.75f, gDelayMix, L"MIX", percentText(gDelayMix));
+        drawSlider(g, SliderDelayFeedback, delay.X + 20.0f, delay.Y + 111.0f, cardW - 40.0f, 0.0f, 0.82f, gDelayFeedback, L"FEEDBACK", percentText(gDelayFeedback));
+        drawSlider(g, SliderDelayTime, delay.X + 20.0f, delay.Y + 158.0f, cardW - 40.0f, 80.0f, 900.0f, gDelayTime, L"TEMPO", std::to_wstring(static_cast<int>(gDelayTime)) + L" ms");
+        drawCard(g, reverb, L"MASTER · REVERB", L"Espaço do bus principal");
+        drawSlider(g, SliderReverbMix, reverb.X + 20.0f, reverb.Y + 64.0f, cardW - 40.0f, 0.0f, 0.65f, gReverbMix, L"MIX", percentText(gReverbMix));
+        drawSlider(g, SliderReverbSize, reverb.X + 20.0f, reverb.Y + 111.0f, cardW - 40.0f, 0.0f, 1.0f, gReverbSize, L"TAMANHO", percentText(gReverbSize));
+        drawSlider(g, SliderReverbDamping, reverb.X + 20.0f, reverb.Y + 158.0f, cardW - 40.0f, 0.0f, 1.0f, gReverbDamping, L"AMORTECIMENTO", percentText(gReverbDamping));
+        drawCard(g, modulation, L"MASTER · MODULAÇÃO", L"Chorus e largura estéreo do bus");
+        drawSlider(g, SliderChorusMix, modulation.X + 20.0f, modulation.Y + 64.0f, cardW - 40.0f, 0.0f, 0.5f, gChorusMix, L"CHORUS", percentText(gChorusMix));
+        drawSlider(g, SliderChorusRate, modulation.X + 20.0f, modulation.Y + 111.0f, cardW - 40.0f, 0.05f, 4.0f, gChorusRate, L"VELOCIDADE", std::to_wstring(gChorusRate).substr(0,4));
+        drawSlider(g, SliderDrive, modulation.X + 20.0f, modulation.Y + 158.0f, cardW - 40.0f, 0.0f, 1.0f, gDrive, L"DRIVE", percentText(gDrive));
+        drawSlider(g, SliderStereoWidth, modulation.X + 20.0f, modulation.Y + 186.0f, cardW - 40.0f, 0.0f, 2.0f, gStereoWidth, L"LARGURA ESTÉREO", std::to_wstring(static_cast<int>(gStereoWidth * 100.0f)) + L"%");
+        return;
+    }
 
-    drawCard(g, delay, L"DELAY", L"Repetições estéreo com realimentação");
-    drawSlider(g, SliderDelayMix, delay.X + 20.0f, delay.Y + 64.0f, cardW - 40.0f, 0.0f, 0.75f, gDelayMix, L"MIX", percentText(gDelayMix));
-    drawSlider(g, SliderDelayFeedback, delay.X + 20.0f, delay.Y + 111.0f, cardW - 40.0f, 0.0f, 0.82f, gDelayFeedback, L"FEEDBACK", percentText(gDelayFeedback));
-    drawSlider(g, SliderDelayTime, delay.X + 20.0f, delay.Y + 158.0f, cardW - 40.0f, 80.0f, 900.0f, gDelayTime, L"TEMPO", std::to_wstring(static_cast<int>(gDelayTime)) + L" ms");
-
-    drawCard(g, reverb, L"REVERB", L"Tamanho e decaimento de sala");
-    drawSlider(g, SliderReverbMix, reverb.X + 20.0f, reverb.Y + 64.0f, cardW - 40.0f, 0.0f, 0.65f, gReverbMix, L"MIX", percentText(gReverbMix));
-    drawSlider(g, SliderReverbSize, reverb.X + 20.0f, reverb.Y + 111.0f, cardW - 40.0f, 0.0f, 1.0f, gReverbSize, L"TAMANHO", percentText(gReverbSize));
-    drawSlider(g, SliderReverbDamping, reverb.X + 20.0f, reverb.Y + 158.0f, cardW - 40.0f, 0.0f, 1.0f, gReverbDamping, L"AMORTECIMENTO", percentText(gReverbDamping));
-
-    drawCard(g, modulation, L"MODULAÇÃO E DINÂMICA", L"Chorus, drive e largura estéreo");
-    drawSlider(g, SliderChorusMix, modulation.X + 20.0f, modulation.Y + 64.0f, cardW - 40.0f, 0.0f, 0.5f, gChorusMix, L"CHORUS", percentText(gChorusMix));
-    drawSlider(g, SliderChorusRate, modulation.X + 20.0f, modulation.Y + 111.0f, cardW - 40.0f, 0.05f, 4.0f, gChorusRate, L"VELOCIDADE", std::to_wstring(gChorusRate).substr(0,4));
-    drawSlider(g, SliderDrive, modulation.X + 20.0f, modulation.Y + 158.0f, cardW - 40.0f, 0.0f, 1.0f, gDrive, L"DRIVE", percentText(gDrive));
-    drawSlider(g, SliderStereoWidth, modulation.X + 20.0f, modulation.Y + 203.0f, cardW - 40.0f, 0.0f, 2.0f, gStereoWidth, L"LARGURA ESTÉREO", std::to_wstring(static_cast<int>(gStereoWidth * 100.0f)) + L"%");
+    auto& fx = gLayerFx[static_cast<size_t>(gSelectedFxLayer)];
+    const std::wstring active = L"CAMADA " + std::to_wstring(gSelectedFxLayer + 1);
+    RectF delay(l.body.X, contentY, cardW, cardH);
+    RectF reverb(l.body.X + cardW + gap, contentY, cardW, cardH);
+    RectF motion(l.body.X, contentY + cardH + gap, cardW, cardH);
+    RectF tone(l.body.X + cardW + gap, contentY + cardH + gap, cardW, cardH);
+    drawCard(g, delay, active + L" · DELAY", L"Insert independente deste instrumento");
+    drawSlider(g, SliderFxLayerDelayMix, delay.X + 18.0f, delay.Y + 62.0f, cardW - 36.0f, 0.0f, 0.75f, fx.delayMix, L"MIX", percentText(fx.delayMix));
+    drawSlider(g, SliderFxLayerDelayFeedback, delay.X + 18.0f, delay.Y + 108.0f, cardW - 36.0f, 0.0f, 0.82f, fx.delayFeedback, L"FEEDBACK", percentText(fx.delayFeedback));
+    drawSlider(g, SliderFxLayerDelayTime, delay.X + 18.0f, delay.Y + 154.0f, cardW - 36.0f, 80.0f, 900.0f, fx.delayTime, L"TEMPO", std::to_wstring(static_cast<int>(fx.delayTime)) + L" ms");
+    drawCard(g, reverb, active + L" · REVERB", L"Cauda separada das outras camadas");
+    drawSlider(g, SliderFxLayerReverbMix, reverb.X + 18.0f, reverb.Y + 62.0f, cardW - 36.0f, 0.0f, 0.65f, fx.reverbMix, L"MIX", percentText(fx.reverbMix));
+    drawSlider(g, SliderFxLayerReverbSize, reverb.X + 18.0f, reverb.Y + 108.0f, cardW - 36.0f, 0.0f, 1.0f, fx.reverbSize, L"TAMANHO", percentText(fx.reverbSize));
+    drawSlider(g, SliderFxLayerReverbDamping, reverb.X + 18.0f, reverb.Y + 154.0f, cardW - 36.0f, 0.0f, 1.0f, fx.reverbDamping, L"AMORTECIMENTO", percentText(fx.reverbDamping));
+    drawCard(g, motion, active + L" · MOTION", L"Chorus, drive e largura estéreo");
+    drawSlider(g, SliderFxLayerChorusMix, motion.X + 18.0f, motion.Y + 62.0f, cardW - 36.0f, 0.0f, 0.5f, fx.chorusMix, L"CHORUS", percentText(fx.chorusMix));
+    drawSlider(g, SliderFxLayerChorusRate, motion.X + 18.0f, motion.Y + 108.0f, cardW - 36.0f, 0.10f, 2.50f, fx.chorusRate, L"VELOCIDADE", std::to_wstring(fx.chorusRate).substr(0,4));
+    drawSlider(g, SliderFxLayerDrive, motion.X + 18.0f, motion.Y + 154.0f, cardW - 36.0f, 0.0f, 0.75f, fx.drive, L"DRIVE", percentText(fx.drive));
+    drawSlider(g, SliderFxLayerStereoWidth, motion.X + 18.0f, motion.Y + 186.0f, cardW - 36.0f, 0.65f, 1.35f, fx.stereoWidth, L"STEREO", std::to_wstring(static_cast<int>(fx.stereoWidth * 100.0f)) + L"%");
+    drawCard(g, tone, active + L" · TONE", L"Equalização só deste instrumento");
+    drawSlider(g, SliderFxLayerEqLow, tone.X + 18.0f, tone.Y + 62.0f, cardW - 36.0f, -9.0f, 9.0f, fx.eqLow, L"GRAVES", std::to_wstring(static_cast<int>(fx.eqLow)) + L" dB");
+    drawSlider(g, SliderFxLayerEqMid, tone.X + 18.0f, tone.Y + 108.0f, cardW - 36.0f, -9.0f, 9.0f, fx.eqMid, L"MÉDIOS", std::to_wstring(static_cast<int>(fx.eqMid)) + L" dB");
+    drawSlider(g, SliderFxLayerEqHigh, tone.X + 18.0f, tone.Y + 154.0f, cardW - 36.0f, -9.0f, 9.0f, fx.eqHigh, L"AGUDOS", std::to_wstring(static_cast<int>(fx.eqHigh)) + L" dB");
 }
 
 UINT dpiForWindow(HWND window) {
@@ -1135,6 +1247,136 @@ void drawApp(HWND hwnd, HDC hdc) {
              9.0f, C_GRAY, false, Gdiplus::StringAlignmentFar);
 }
 
+void publishLayerFx(int layer) {
+    if (!gAudio || layer < 0 || layer >= 8) return;
+    const auto& fx = gLayerFx[static_cast<size_t>(layer)];
+    gAudio->setLayerEffects(layer, fx.delayMix, fx.delayFeedback, static_cast<int>(std::lround(fx.delayTime)),
+        fx.reverbMix, fx.reverbSize, fx.reverbDamping, fx.chorusMix, fx.chorusRate, fx.drive,
+        fx.stereoWidth, fx.eqLow, fx.eqMid, fx.eqHigh);
+}
+
+void saveLayerFxSettings(int layer) {
+    if (layer < 0 || layer >= 8) return;
+    const std::wstring ini = appDirectory() + L"\\SMK37Pro.ini";
+    const std::wstring section = L"LayerFX" + std::to_wstring(layer + 1);
+    const auto& fx = gLayerFx[static_cast<size_t>(layer)];
+    auto write = [&](const wchar_t* key, float value) {
+        const std::wstring text = std::to_wstring(value);
+        WritePrivateProfileStringW(section.c_str(), key, text.c_str(), ini.c_str());
+    };
+    write(L"DelayMix", fx.delayMix); write(L"DelayFeedback", fx.delayFeedback); write(L"DelayTime", fx.delayTime);
+    write(L"ReverbMix", fx.reverbMix); write(L"ReverbSize", fx.reverbSize); write(L"ReverbDamping", fx.reverbDamping);
+    write(L"ChorusMix", fx.chorusMix); write(L"ChorusRate", fx.chorusRate); write(L"Drive", fx.drive);
+    write(L"StereoWidth", fx.stereoWidth); write(L"EqLow", fx.eqLow); write(L"EqMid", fx.eqMid); write(L"EqHigh", fx.eqHigh);
+}
+
+void loadLayerFxSettings() {
+    const std::wstring ini = appDirectory() + L"\\SMK37Pro.ini";
+    for (int layer = 0; layer < 8; ++layer) {
+        const std::wstring section = L"LayerFX" + std::to_wstring(layer + 1);
+        auto read = [&](const wchar_t* key, float fallback) {
+            wchar_t buffer[64]{};
+            GetPrivateProfileStringW(section.c_str(), key, L"", buffer, static_cast<DWORD>(std::size(buffer)), ini.c_str());
+            if (!buffer[0]) return fallback;
+            wchar_t* end = nullptr;
+            const float value = std::wcstof(buffer, &end);
+            return end != buffer && std::isfinite(value) ? value : fallback;
+        };
+        auto& fx = gLayerFx[static_cast<size_t>(layer)];
+        fx.delayMix = std::clamp(read(L"DelayMix", fx.delayMix), 0.0f, 0.75f);
+        fx.delayFeedback = std::clamp(read(L"DelayFeedback", fx.delayFeedback), 0.0f, 0.82f);
+        fx.delayTime = std::clamp(read(L"DelayTime", fx.delayTime), 80.0f, 900.0f);
+        fx.reverbMix = std::clamp(read(L"ReverbMix", fx.reverbMix), 0.0f, 0.65f);
+        fx.reverbSize = std::clamp(read(L"ReverbSize", fx.reverbSize), 0.0f, 1.0f);
+        fx.reverbDamping = std::clamp(read(L"ReverbDamping", fx.reverbDamping), 0.0f, 1.0f);
+        fx.chorusMix = std::clamp(read(L"ChorusMix", fx.chorusMix), 0.0f, 0.5f);
+        fx.chorusRate = std::clamp(read(L"ChorusRate", fx.chorusRate), 0.10f, 2.50f);
+        fx.drive = std::clamp(read(L"Drive", fx.drive), 0.0f, 0.75f);
+        fx.stereoWidth = std::clamp(read(L"StereoWidth", fx.stereoWidth), 0.65f, 1.35f);
+        fx.eqLow = std::clamp(read(L"EqLow", fx.eqLow), -9.0f, 9.0f);
+        fx.eqMid = std::clamp(read(L"EqMid", fx.eqMid), -9.0f, 9.0f);
+        fx.eqHigh = std::clamp(read(L"EqHigh", fx.eqHigh), -9.0f, 9.0f);
+    }
+}
+
+void saveLayerMixerSettings() {
+    const std::wstring ini = appDirectory() + L"\\SMK37Pro.ini";
+    for (int layer = 0; layer < 8; ++layer) {
+        const std::wstring section = L"Layer" + std::to_wstring(layer + 1);
+        const std::wstring volume = std::to_wstring(static_cast<int>(std::lround(gLayerVolumes[layer] * 100.0f)));
+        const std::wstring pan = std::to_wstring(static_cast<int>(std::lround(gLayerPans[layer] * 100.0f)));
+        WritePrivateProfileStringW(section.c_str(), L"VolumePercent", volume.c_str(), ini.c_str());
+        WritePrivateProfileStringW(section.c_str(), L"PanPercent", pan.c_str(), ini.c_str());
+        WritePrivateProfileStringW(section.c_str(), L"Mute", gLayerMutes[layer] ? L"1" : L"0", ini.c_str());
+        WritePrivateProfileStringW(section.c_str(), L"Solo", gLayerSolos[layer] ? L"1" : L"0", ini.c_str());
+        WritePrivateProfileStringW(section.c_str(), L"Octave", std::to_wstring(gLayerOctaves[layer]).c_str(), ini.c_str());
+    }
+}
+
+void saveLayerMidiMappings() {
+    const std::wstring ini = appDirectory() + L"\\SMK37Pro.ini";
+    WritePrivateProfileStringW(L"Mixer", L"FaderBank", std::to_wstring(gSelectedMixerBank).c_str(), ini.c_str());
+    for (int slot = 0; slot < 4; ++slot) {
+        const std::wstring ccKey = L"Fader" + std::to_wstring(slot + 1) + L"CC";
+        const std::wstring layerKey = L"Fader" + std::to_wstring(slot + 1) + L"Layer";
+        WritePrivateProfileStringW(L"Controller", ccKey.c_str(), std::to_wstring(gFaderMidiCc[slot]).c_str(), ini.c_str());
+        WritePrivateProfileStringW(L"Controller", layerKey.c_str(), std::to_wstring(gFaderLayerTargets[slot]).c_str(), ini.c_str());
+    }
+}
+
+void loadLayerMixerSettings(const std::wstring& ini) {
+    gSelectedMixerBank = std::clamp(static_cast<int>(GetPrivateProfileIntW(L"Mixer", L"FaderBank", 0, ini.c_str())), 0, 1);
+    for (int layer = 0; layer < 8; ++layer) {
+        const std::wstring section = L"Layer" + std::to_wstring(layer + 1);
+        const int defaultVolume = layer == 0 ? 85 : 0;
+        gLayerVolumes[layer] = std::clamp(static_cast<float>(GetPrivateProfileIntW(section.c_str(), L"VolumePercent", defaultVolume, ini.c_str())) / 100.0f, 0.0f, 1.0f);
+        gLayerPans[layer] = std::clamp(static_cast<float>(GetPrivateProfileIntW(section.c_str(), L"PanPercent", 50, ini.c_str())) / 100.0f, 0.0f, 1.0f);
+        gLayerMutes[layer] = GetPrivateProfileIntW(section.c_str(), L"Mute", 0, ini.c_str()) != 0;
+        gLayerSolos[layer] = GetPrivateProfileIntW(section.c_str(), L"Solo", 0, ini.c_str()) != 0;
+        gLayerOctaves[layer] = std::clamp(static_cast<int>(GetPrivateProfileIntW(section.c_str(), L"Octave", 0, ini.c_str())), -2, 2);
+    }
+    for (int slot = 0; slot < 4; ++slot) {
+        const std::wstring keyLayer = L"Fader" + std::to_wstring(slot + 1) + L"Layer";
+        const std::wstring keyCc = L"Fader" + std::to_wstring(slot + 1) + L"CC";
+        const std::wstring legacyCc = L"Layer" + std::to_wstring(slot + 1) + L"CC";
+        gFaderLayerTargets[slot] = std::clamp(static_cast<int>(GetPrivateProfileIntW(L"Controller", keyLayer.c_str(), gSelectedMixerBank * 4 + slot, ini.c_str())), 0, 7);
+        gFaderMidiCc[slot] = static_cast<int>(GetPrivateProfileIntW(L"Controller", keyCc.c_str(),
+            GetPrivateProfileIntW(L"Controller", legacyCc.c_str(), -1, ini.c_str()), ini.c_str()));
+    }
+    for (int slot = 0; slot < 4; ++slot) {
+        for (int previous = 0; previous < slot; ++previous) {
+            if (gFaderLayerTargets[slot] == gFaderLayerTargets[previous])
+                gFaderLayerTargets[slot] = gSelectedMixerBank * 4 + slot;
+        }
+    }
+}
+
+void showFaderTargetMenu(HWND window, int x, int y, int slot) {
+    if (slot < 0 || slot >= 4) return;
+    static constexpr const wchar_t* names[8] = {
+        L"1 · Piano acústico", L"2 · Synth / Pad", L"3 · Piano elétrico", L"4 · Baixo",
+        L"5 · Cordas", L"6 · Coral", L"7 · Órgão", L"8 · Atmosfera"
+    };
+    HMENU menu = CreatePopupMenu();
+    for (int layer = 0; layer < 8; ++layer)
+        AppendMenuW(menu, MF_STRING | (gFaderLayerTargets[slot] == layer ? MF_CHECKED : 0), 13000u + static_cast<UINT>(layer), names[layer]);
+    POINT screenPoint{ x, y };
+    ClientToScreen(window, &screenPoint);
+    const UINT selected = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON,
+        screenPoint.x, screenPoint.y, 0, window, nullptr);
+    DestroyMenu(menu);
+    if (selected >= 13000u && selected < 13008u) {
+        const int target = static_cast<int>(selected - 13000u);
+        const int previousTarget = gFaderLayerTargets[slot];
+        const int displaced = static_cast<int>(std::find(gFaderLayerTargets.begin(), gFaderLayerTargets.end(), target) - gFaderLayerTargets.begin());
+        if (displaced >= 0 && displaced < 4 && displaced != slot) gFaderLayerTargets[displaced] = previousTarget;
+        gFaderLayerTargets[slot] = target;
+        saveLayerMidiMappings();
+        gStatusMessage = L"Fader " + std::to_wstring(slot + 1) + L" atribuído à camada " + std::to_wstring(target + 1);
+    }
+    InvalidateRect(window, nullptr, FALSE);
+}
+
 void saveRgbSettings();
 
 void applySlider(int id, float value) {
@@ -1142,9 +1384,37 @@ void applySlider(int id, float value) {
         gMasterVolume = value;
         if (gAudio) gAudio->setMasterVolume(value);
     } else if (id >= SliderLayer0 && id <= SliderLayer3) {
-        const int layer = id - SliderLayer0;
+        const int slot = id - SliderLayer0;
+        const int layer = std::clamp(gFaderLayerTargets[slot], 0, 7);
         gLayerVolumes[layer] = value;
         if (gAudio) gAudio->setLayerVolume(layer, value);
+        saveLayerMixerSettings();
+    } else if (id >= SliderLayerPan0 && id <= SliderLayerPan3) {
+        const int slot = id - SliderLayerPan0;
+        const int layer = std::clamp(gFaderLayerTargets[slot], 0, 7);
+        gLayerPans[layer] = value;
+        if (gAudio) gAudio->setLayerPan(layer, value);
+        saveLayerMixerSettings();
+    } else if (id >= SliderFxLayerDelayMix && id <= SliderFxLayerEqHigh) {
+        auto& fx = gLayerFx[static_cast<size_t>(gSelectedFxLayer)];
+        switch (id) {
+        case SliderFxLayerDelayMix: fx.delayMix = value; break;
+        case SliderFxLayerDelayFeedback: fx.delayFeedback = value; break;
+        case SliderFxLayerDelayTime: fx.delayTime = value; break;
+        case SliderFxLayerReverbMix: fx.reverbMix = value; break;
+        case SliderFxLayerReverbSize: fx.reverbSize = value; break;
+        case SliderFxLayerReverbDamping: fx.reverbDamping = value; break;
+        case SliderFxLayerChorusMix: fx.chorusMix = value; break;
+        case SliderFxLayerChorusRate: fx.chorusRate = value; break;
+        case SliderFxLayerDrive: fx.drive = value; break;
+        case SliderFxLayerStereoWidth: fx.stereoWidth = value; break;
+        case SliderFxLayerEqLow: fx.eqLow = value; break;
+        case SliderFxLayerEqMid: fx.eqMid = value; break;
+        case SliderFxLayerEqHigh: fx.eqHigh = value; break;
+        default: break;
+        }
+        publishLayerFx(gSelectedFxLayer);
+        saveLayerFxSettings(gSelectedFxLayer);
     } else {
         switch (id) {
         case SliderEqLow: gEqLow = value; break;
@@ -1165,16 +1435,6 @@ void applySlider(int id, float value) {
         }
         if (gAudio) {
             gAudio->setEqualizer(gEqLow, gEqMid, gEqHigh);
-        gAudio->setDelayMix(gDelayMix);
-        gAudio->setDelayFeedback(gDelayFeedback);
-        gAudio->setDelayTimeMs(static_cast<int>(gDelayTime));
-        gAudio->setReverbMix(gReverbMix);
-        gAudio->setReverbSize(gReverbSize);
-        gAudio->setReverbDamping(gReverbDamping);
-        gAudio->setChorusMix(gChorusMix);
-        gAudio->setChorusRate(gChorusRate);
-        gAudio->setDrive(gDrive);
-        gAudio->setStereoWidth(gStereoWidth);
             gAudio->setDelayMix(gDelayMix);
             gAudio->setDelayFeedback(gDelayFeedback);
             gAudio->setDelayTimeMs(static_cast<int>(std::round(gDelayTime)));
@@ -1188,7 +1448,6 @@ void applySlider(int id, float value) {
         }
     }
 }
-
 void updateSliderFromX(int id, float x) {
     auto it = std::find_if(gSliderHits.begin(), gSliderHits.end(),
         [id](const SliderHit& hit) { return hit.id == id; });
@@ -1342,53 +1601,66 @@ void showPresetMenu(HWND window, int x, int y) {
 }
 
 void showLayerProgramMenu(HWND window, int x, int y, int layer) {
+    if (layer < 0 || layer >= 8) return;
     HMENU menu = CreatePopupMenu();
     struct Tone { int program; const wchar_t* label; };
     static constexpr Tone layer0[] = {
         {-1, L"Preset principal do SoundFont"}, {0, L"Piano acústico · Grand"},
-        {1, L"Piano acústico · Bright"}, {2, L"Piano elétrico · Grand"},
-        {3, L"Piano Honky-Tonk"}
+        {1, L"Piano acústico · Bright"}, {2, L"Piano elétrico · Grand"}, {3, L"Piano Honky-Tonk"}
     };
     static constexpr Tone layer1[] = {
-        {88, L"Pad New Age"}, {89, L"Pad Warm"}, {90, L"Pad Polysynth"},
-        {91, L"Pad Choir"}, {92, L"Pad Bowed"}, {93, L"Pad Metallic"},
-        {94, L"Pad Halo"}, {95, L"Pad Sweep"}, {80, L"Lead Square"},
-        {81, L"Lead Sawtooth"}, {83, L"Lead Chiff"}
+        {88,L"Pad New Age"},{89,L"Pad Warm"},{90,L"Pad Polysynth"},{91,L"Pad Choir"},
+        {92,L"Pad Bowed"},{93,L"Pad Metallic"},{94,L"Pad Halo"},{95,L"Pad Sweep"},
+        {80,L"Lead Square"},{81,L"Lead Sawtooth"},{83,L"Lead Chiff"}
     };
     static constexpr Tone layer2[] = {
-        {4, L"Piano elétrico 1 · Rhodes"}, {5, L"Piano elétrico 2 · DX"},
-        {6, L"Cravo"}, {7, L"Clavinet"}, {88, L"Pad New Age"},
-        {89, L"Pad Warm"}
+        {4,L"Piano elétrico 1 · Rhodes"},{5,L"Piano elétrico 2 · DX"},
+        {6,L"Cravo"},{7,L"Clavinet"},{88,L"Pad New Age"},{89,L"Pad Warm"}
     };
     static constexpr Tone layer3[] = {
-        {32, L"Baixo acústico"}, {33, L"Baixo elétrico"},
-        {34, L"Baixo palhetado"}, {35, L"Baixo fretless"},
-        {36, L"Baixo slap 1"}, {37, L"Baixo slap 2"},
-        {38, L"Synth Bass 1"}, {39, L"Synth Bass 2"}
+        {32,L"Baixo acústico"},{33,L"Baixo elétrico"},{34,L"Baixo palhetado"},{35,L"Baixo fretless"},
+        {36,L"Baixo slap 1"},{37,L"Baixo slap 2"},{38,L"Synth Bass 1"},{39,L"Synth Bass 2"}
     };
-
+    static constexpr Tone layer4[] = {
+        {48,L"String Ensemble 1"},{49,L"String Ensemble 2"},{50,L"Synth Strings 1"},
+        {51,L"Synth Strings 2"},{44,L"Tremolo Strings"},{45,L"Pizzicato Strings"}
+    };
+    static constexpr Tone layer5[] = {
+        {52,L"Choir Aahs"},{53,L"Voice Oohs"},{54,L"Synth Voice"},{55,L"Orchestra Hit"}
+    };
+    static constexpr Tone layer6[] = {
+        {16,L"Drawbar Organ"},{17,L"Percussive Organ"},{18,L"Rock Organ"},{19,L"Church Organ"},
+        {20,L"Reed Organ"},{21,L"Accordion"},{22,L"Harmonica"},{23,L"Bandoneon"}
+    };
+    static constexpr Tone layer7[] = {
+        {88,L"Pad New Age"},{89,L"Pad Warm"},{90,L"Pad Polysynth"},{91,L"Pad Choir"},
+        {92,L"Pad Bowed"},{93,L"Pad Metallic"},{94,L"Pad Halo"},{95,L"Pad Sweep"},
+        {96,L"FX Rain"},{97,L"FX Soundtrack"},{98,L"FX Crystal"},{99,L"FX Atmosphere"},
+        {100,L"FX Brightness"},{101,L"FX Goblins"},{102,L"FX Echoes"},{103,L"FX Sci-Fi"}
+    };
     const Tone* tones = layer0;
     size_t count = std::size(layer0);
     if (layer == 1) { tones = layer1; count = std::size(layer1); }
     if (layer == 2) { tones = layer2; count = std::size(layer2); }
     if (layer == 3) { tones = layer3; count = std::size(layer3); }
-
+    if (layer == 4) { tones = layer4; count = std::size(layer4); }
+    if (layer == 5) { tones = layer5; count = std::size(layer5); }
+    if (layer == 6) { tones = layer6; count = std::size(layer6); }
+    if (layer == 7) { tones = layer7; count = std::size(layer7); }
     for (size_t i = 0; i < count; ++i) {
         const UINT id = 8000 + static_cast<UINT>(layer * 128 + (tones[i].program + 1));
         AppendMenuW(menu, MF_STRING | (gLayerPrograms[layer] == tones[i].program ? MF_CHECKED : 0),
                     id, tones[i].label);
     }
-    const UINT selected = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, x, y, 0, window, nullptr);
+    POINT screenPoint{ x, y };
+    ClientToScreen(window, &screenPoint);
+    const UINT selected = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON,
+        screenPoint.x, screenPoint.y, 0, window, nullptr);
     DestroyMenu(menu);
-    if (selected >= 8000 && selected < 8700) {
+    if (selected >= 8000 && selected < 9024) {
         const int value = static_cast<int>((selected - 8000) % 128) - 1;
-        if (layer == 0 && value == -1) {
-            gLayerPrograms[layer] = -1;
-            if (gAudio) gAudio->setLayerProgram(layer, -1);
-        } else {
-            gLayerPrograms[layer] = value;
-            if (gAudio) gAudio->setLayerProgram(layer, value);
-        }
+        gLayerPrograms[layer] = value;
+        if (gAudio) gAudio->setLayerProgram(layer, value);
     }
     InvalidateRect(window, nullptr, FALSE);
 }
@@ -1438,31 +1710,28 @@ void loadBundledSoundFont() {
     gSoundFontName = L"Nenhum SoundFont carregado";
 }
 
+void saveLayerMixerSettings();
+
 void applyStagePreset(bool liveBeat) {
     gActivePresetName = liveBeat ? L"Live Beat & Synth" : L"Stage Default";
     if (!gAudio) return;
     if (liveBeat) {
-        gLayerVolumes = {0.80f, 0.36f, 0.28f, 0.18f};
-        gLayerPrograms = {-1, 89, 4, 38};
-        gAudio->setLayerProgram(1, 89);
-        gAudio->setLayerProgram(2, 4);
-        gAudio->setLayerProgram(3, 38);
-        gDelayMix = 0.12f;
-        gReverbMix = 0.18f;
-        gAudio->setDelayMix(gDelayMix);
-        gAudio->setReverbMix(gReverbMix);
+        gLayerVolumes = {0.80f, 0.36f, 0.28f, 0.18f, 0.18f, 0.12f, 0.12f, 0.22f};
+        gLayerPrograms = {-1, 89, 4, 38, 48, 52, 19, 90};
     } else {
-        gLayerVolumes = {0.85f, 0.0f, 0.0f, 0.0f};
-        gLayerPrograms = {-1, 89, 4, 33};
-        gAudio->setLayerProgram(1, 89);
-        gAudio->setLayerProgram(2, 4);
-        gAudio->setLayerProgram(3, 33);
-        gDelayMix = 0.0f;
-        gReverbMix = 0.0f;
-        gAudio->setDelayMix(gDelayMix);
-        gAudio->setReverbMix(gReverbMix);
+        gLayerVolumes = {0.85f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
+        gLayerPrograms = {-1, 89, 4, 33, 48, 52, 19, 90};
     }
-    for (int i = 0; i < 4; ++i) gAudio->setLayerVolume(i, gLayerVolumes[i]);
+    for (int layer = 0; layer < 8; ++layer) {
+        gLayerMutes[layer] = false;
+        gLayerSolos[layer] = false;
+        gAudio->setLayerProgram(layer, gLayerPrograms[layer]);
+        gAudio->setLayerVolume(layer, gLayerVolumes[layer]);
+        gAudio->setLayerPan(layer, gLayerPans[layer]);
+        gAudio->setLayerMute(layer, false);
+        gAudio->setLayerSolo(layer, false);
+    }
+    saveLayerMixerSettings();
 }
 
 void setRgbMode(HWND hwnd, RgbMode mode);
@@ -1516,7 +1785,10 @@ void showMidiOutputMenu(HWND window, int x, int y) {
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(menu, MF_STRING, 6590, L"Atualizar saídas MIDI");
     AppendMenuW(menu, MF_STRING, 6591, L"Desconectar saída MIDI");
-    const UINT selected = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, x, y, 0, window, nullptr);
+    POINT screenPoint{ x, y };
+    ClientToScreen(window, &screenPoint);
+    const UINT selected = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON,
+        screenPoint.x, screenPoint.y, 0, window, nullptr);
     DestroyMenu(menu);
     if (selected >= 6500 && selected < 6590) {
         std::wstring error;
@@ -2069,7 +2341,10 @@ void showDrumKitMenu(HWND window, int x, int y) {
         AppendMenuW(menu, MF_STRING | (gSelectedDrumKit == index ? MF_CHECKED : 0),
                     id, DrumKitCatalog[static_cast<size_t>(index)].name);
     }
-    const UINT selected = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, x, y, 0, window, nullptr);
+    POINT screenPoint{ x, y };
+    ClientToScreen(window, &screenPoint);
+    const UINT selected = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON,
+        screenPoint.x, screenPoint.y, 0, window, nullptr);
     DestroyMenu(menu);
     if (selected == 12000u + 5u || selected == 12000u + 6u) {
         gSelectedDrumKit = static_cast<int>(selected - 12000u);
@@ -2083,20 +2358,42 @@ void showDrumKitMenu(HWND window, int x, int y) {
     InvalidateRect(window, nullptr, FALSE);
 }
 
-void saveLayerMidiMappings() {
-    const std::wstring ini = appDirectory() + L"\\SMK37Pro.ini";
-    for (int layer = 0; layer < 4; ++layer) {
-        const std::wstring key = L"Layer" + std::to_wstring(layer + 1) + L"CC";
-        const std::wstring value = std::to_wstring(gLayerMidiCc[layer]);
-        WritePrivateProfileStringW(L"Controller", key.c_str(), value.c_str(), ini.c_str());
-    }
-}
-
 void applyButton(HWND hwnd, int id, int x, int y) {
-    if (id == BtnDrumKitSelect) showDrumKitMenu(hwnd, x, y);
+    if (id == BtnLayerBankOne || id == BtnLayerBankTwo) {
+        gSelectedMixerBank = id == BtnLayerBankOne ? 0 : 1;
+        for (int slot = 0; slot < 4; ++slot)
+            gFaderLayerTargets[slot] = gSelectedMixerBank * 4 + slot;
+        saveLayerMidiMappings();
+        gStatusMessage = gSelectedMixerBank == 0 ? L"Banco 1–4 ativado" : L"Banco 5–8 ativado";
+    }
+    else if (id >= BtnFxLayerBase && id < BtnFxLayerBase + 8) {
+        gSelectedFxLayer = id - BtnFxLayerBase;
+        gFxMasterTab = false;
+    }
+    else if (id == BtnFxMaster) {
+        gFxMasterTab = true;
+    }
+    else if (id >= BtnFaderTargetBase && id < BtnFaderTargetBase + 4) {
+        showFaderTargetMenu(hwnd, x, y, id - BtnFaderTargetBase);
+    }
+    else if (id >= BtnLayerMuteBase && id < BtnLayerMuteBase + 4) {
+        const int slot = id - BtnLayerMuteBase;
+        const int layer = std::clamp(gFaderLayerTargets[slot], 0, 7);
+        gLayerMutes[layer] = !gLayerMutes[layer];
+        if (gAudio) gAudio->setLayerMute(layer, gLayerMutes[layer]);
+        saveLayerMixerSettings();
+    }
+    else if (id >= BtnLayerSoloBase && id < BtnLayerSoloBase + 4) {
+        const int slot = id - BtnLayerSoloBase;
+        const int layer = std::clamp(gFaderLayerTargets[slot], 0, 7);
+        gLayerSolos[layer] = !gLayerSolos[layer];
+        if (gAudio) gAudio->setLayerSolo(layer, gLayerSolos[layer]);
+        saveLayerMixerSettings();
+    }
+    else if (id == BtnDrumKitSelect) showDrumKitMenu(hwnd, x, y);
     else if (id >= BtnLayerMidiLearnBase && id < BtnLayerMidiLearnBase + 4) {
-        gMidiLearnLayer = id - BtnLayerMidiLearnBase;
-        gStatusMessage = L"Aprendendo Fader " + std::to_wstring(gMidiLearnLayer + 1) + L" · mova o controle físico do SMK-37.";
+        gMidiLearnFader = id - BtnLayerMidiLearnBase;
+        gStatusMessage = L"Aprendendo Fader " + std::to_wstring(gMidiLearnFader + 1) + L" · mova o controle físico do SMK-37.";
     }
     else if (id == BtnMidi) showMidiMenu(hwnd, x, y);
     else if (id == BtnAudio) showAudioMenu(hwnd, x, y);
@@ -2182,15 +2479,17 @@ void applyButton(HWND hwnd, int id, int x, int y) {
     else if (id == BtnLiveBeat) applyStagePreset(true);
     else if (id >= BtnPadBase && id < BtnPadBase + 16) triggerPad(hwnd, id - BtnPadBase);
     else if (id >= BtnLayerProgramBase && id < BtnLayerProgramBase + 4)
-        showLayerProgramMenu(hwnd, x, y, id - BtnLayerProgramBase);
+        showLayerProgramMenu(hwnd, x, y, std::clamp(gFaderLayerTargets[id - BtnLayerProgramBase], 0, 7));
     else if (id >= BtnLayerOctMinusBase && id < BtnLayerOctMinusBase + 4) {
-        const int layer = id - BtnLayerOctMinusBase;
+        const int layer = std::clamp(gFaderLayerTargets[id - BtnLayerOctMinusBase], 0, 7);
         gLayerOctaves[layer] = std::max(-2, gLayerOctaves[layer] - 1);
         if (gAudio) gAudio->setLayerOctaveShift(layer, gLayerOctaves[layer]);
+        saveLayerMixerSettings();
     } else if (id >= BtnLayerOctPlusBase && id < BtnLayerOctPlusBase + 4) {
-        const int layer = id - BtnLayerOctPlusBase;
+        const int layer = std::clamp(gFaderLayerTargets[id - BtnLayerOctPlusBase], 0, 7);
         gLayerOctaves[layer] = std::min(2, gLayerOctaves[layer] + 1);
         if (gAudio) gAudio->setLayerOctaveShift(layer, gLayerOctaves[layer]);
+        saveLayerMixerSettings();
     } else if (id == BtnMasterOctMinus) {
         gMasterOctave = std::max(-3, gMasterOctave - 1);
         if (gAudio) gAudio->setOctaveShift(gMasterOctave);
@@ -2285,25 +2584,32 @@ LRESULT CALLBACK windowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPara
         const int channel = status & 0x0Fu;
         if (controlChange) {
             const int cc = data1;
-            if (gMidiLearnLayer >= 0 && gMidiLearnLayer < 4) {
-                const int target = gMidiLearnLayer;
+            if (gMidiLearnFader >= 0 && gMidiLearnFader < 4) {
+                const int slot = gMidiLearnFader;
+                const int target = std::clamp(gFaderLayerTargets[slot], 0, 7);
                 if (cc <= 119 && cc != 64) {
-                    for (int i = 0; i < 4; ++i) if (i != target && gLayerMidiCc[i] == cc) gLayerMidiCc[i] = -1;
-                    gLayerMidiCc[target] = cc;
-                    gMidiLearnLayer = -1;
+                    for (int i = 0; i < 4; ++i) {
+                        if (i != slot && gFaderMidiCc[i] == cc) gFaderMidiCc[i] = -1;
+                    }
+                    gFaderMidiCc[slot] = cc;
+                    gMidiLearnFader = -1;
                     gLayerVolumes[target] = static_cast<float>(data2) / 127.0f;
                     if (gAudio) gAudio->setLayerVolume(target, gLayerVolumes[target]);
                     saveLayerMidiMappings();
-                    gStatusMessage = L"Fader vinculado · CC " + std::to_wstring(cc) + L" → Camada " + std::to_wstring(target + 1);
+                    saveLayerMixerSettings();
+                    gStatusMessage = L"Fader " + std::to_wstring(slot + 1) + L" vinculado · CC " +
+                        std::to_wstring(cc) + L" → Camada " + std::to_wstring(target + 1);
                 } else {
                     gStatusMessage = L"CC não permitido para fader. Mova um controle configurado como CC de 0 a 119 (exceto sustain).";
                 }
             } else {
-                for (int i = 0; i < 4; ++i) {
-                    if (gLayerMidiCc[i] == cc) {
-                        gLayerVolumes[i] = static_cast<float>(data2) / 127.0f;
-                        if (gAudio) gAudio->setLayerVolume(i, gLayerVolumes[i]);
-                        gStatusMessage = L"Camada " + std::to_wstring(i + 1) + L" · CC " + std::to_wstring(cc) + L" · " + std::to_wstring(data2) + L"/127";
+                for (int slot = 0; slot < 4; ++slot) {
+                    if (gFaderMidiCc[slot] == cc) {
+                        const int target = std::clamp(gFaderLayerTargets[slot], 0, 7);
+                        gLayerVolumes[target] = static_cast<float>(data2) / 127.0f;
+                        if (gAudio) gAudio->setLayerVolume(target, gLayerVolumes[target]);
+                        gStatusMessage = L"Camada " + std::to_wstring(target + 1) + L" · Fader " +
+                            std::to_wstring(slot + 1) + L" · CC " + std::to_wstring(cc);
                     }
                 }
             }
@@ -2334,10 +2640,8 @@ LRESULT CALLBACK windowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPara
         const int savedKit = std::clamp(static_cast<int>(GetPrivateProfileIntW(L"DrumPads", L"SelectedKit", 6, ini.c_str())), 0, 22);
         // This performance workspace is intentionally dedicated to worship FX, not conventional drum kits.
         gSelectedDrumKit = (savedKit == 5 || savedKit == 6) ? savedKit : 6;
-        for (int i = 0; i < 4; ++i) {
-            const std::wstring key = L"Layer" + std::to_wstring(i + 1) + L"CC";
-            gLayerMidiCc[i] = GetPrivateProfileIntW(L"Controller", key.c_str(), -1, ini.c_str());
-        }
+        loadLayerMixerSettings(ini);
+        loadLayerFxSettings();
         gStartupSoundEnabled = GetPrivateProfileIntW(L"General", L"StartupSoundEnabled", 1, ini.c_str()) != 0;
         std::wstring chimeError;
         gAudio->loadStartupChime(appDirectory() + L"\\assets\\smk37_startup.wav", chimeError);
@@ -2360,9 +2664,15 @@ LRESULT CALLBACK windowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPara
         setRgbMode(hwnd, gRgbMode);
         gAudio->setMasterVolume(gMasterVolume);
         if (gStartupSoundEnabled) gAudio->triggerStartupChime();
-        for (int i = 0; i < 4; ++i) {
-            gAudio->setLayerVolume(i, gLayerVolumes[i]);
-            if (gLayerPrograms[i] >= 0) gAudio->setLayerProgram(i, gLayerPrograms[i]);
+        for (int layer = 0; layer < 8; ++layer) {
+            gAudio->setLayerVolume(layer, gLayerVolumes[layer]);
+            gAudio->setLayerPan(layer, gLayerPans[layer]);
+            gAudio->setLayerMute(layer, gLayerMutes[layer]);
+            gAudio->setLayerSolo(layer, gLayerSolos[layer]);
+            gAudio->setLayerOctaveShift(layer, gLayerOctaves[layer]);
+            if (gLayerPrograms[layer] >= 0 || layer == 0)
+                gAudio->setLayerProgram(layer, gLayerPrograms[layer]);
+            publishLayerFx(layer);
         }
         gAudio->setEqualizer(gEqLow, gEqMid, gEqHigh);
         SetTimer(hwnd, StatusTimer, 500, nullptr);

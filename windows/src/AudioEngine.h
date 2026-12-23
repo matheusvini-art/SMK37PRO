@@ -21,6 +21,7 @@ struct AudioOutput {
 
 class AudioEngine {
 public:
+    static constexpr int LayerCount = 8;
     AudioEngine();
     ~AudioEngine();
 
@@ -39,6 +40,13 @@ public:
     void selectPreset(int index);
     void setMasterVolume(float volume);
     void setLayerVolume(int layer, float volume);
+    void setLayerPan(int layer, float pan);
+    void setLayerMute(int layer, bool muted);
+    void setLayerSolo(int layer, bool solo);
+    void setLayerEffects(int layer, float delayMix, float delayFeedback, int delayTimeMs,
+                         float reverbMix, float reverbSize, float reverbDamping,
+                         float chorusMix, float chorusRate, float drive, float stereoWidth,
+                         float eqLowDb, float eqMidDb, float eqHighDb);
     void setLayerProgram(int layer, int program);
     bool loadDrumSamplePack(int sampleBank, const std::wstring& directory, std::wstring& error);
     bool loadFactoryPadKit(int sampleBank, int nativeKitId, std::wstring& error);
@@ -69,6 +77,35 @@ public:
     void programChange(int program, int channel = 0);
 
 private:
+    struct LayerFxState {
+        std::atomic<float> delayMix{0.0f};
+        std::atomic<float> delayFeedback{0.28f};
+        std::atomic<int> delayTimeMs{360};
+        std::atomic<float> reverbMix{0.0f};
+        std::atomic<float> reverbSize{0.55f};
+        std::atomic<float> reverbDamping{0.45f};
+        std::atomic<float> chorusMix{0.0f};
+        std::atomic<float> chorusRate{0.65f};
+        std::atomic<float> drive{0.0f};
+        std::atomic<float> stereoWidth{1.0f};
+        std::atomic<float> eqLowDb{0.0f};
+        std::atomic<float> eqMidDb{0.0f};
+        std::atomic<float> eqHighDb{0.0f};
+        std::vector<float> delayBuffer;
+        std::vector<float> reverbBuffer;
+        std::vector<float> chorusBuffer;
+        size_t delayWriteFrame = 0;
+        size_t reverbWriteFrame = 0;
+        size_t chorusWriteFrame = 0;
+        double chorusPhase = 0.0;
+        std::array<std::array<float, 2>, 4> reverbFilterState{};
+        std::array<float, 2> eqLowState{};
+        std::array<float, 2> eqUpperState{};
+        float eqLowGainCurrent = 1.0f;
+        float eqMidGainCurrent = 1.0f;
+        float eqHighGainCurrent = 1.0f;
+    };
+
     struct QueuedEvent { uint32_t message = 0; };
     struct PadSampleVoice { bool active = false; int bank = -1; int pad = -1; size_t cursor = 0; float gain = 0.0f; };
     struct Voice {
@@ -85,6 +122,8 @@ private:
     static void audioCallback(ma_device* device, void* output, const void* input, ma_uint32 frameCount);
     void render(float* output, ma_uint32 frameCount);
     void applyEffects(float* output, ma_uint32 frameCount);
+    void applyLayerEffects(int layer, float* stereo, ma_uint32 frameCount);
+    float effectiveLayerVolume(int layer) const;
     void drainEvents();
     void applyMidi(uint32_t message);
     void startPadSampleVoice(int bank, int pad, int velocity);
@@ -109,6 +148,9 @@ private:
     SRWLOCK queueLock_ = SRWLOCK_INIT;
 
     std::atomic<tsf*> activeSynth_{nullptr};
+    std::array<std::atomic<tsf*>, LayerCount> layerSynths_{};
+    std::array<std::vector<float>, LayerCount> layerRenderBuffers_{};
+    std::array<LayerFxState, LayerCount> layerFx_{};
     std::atomic<uint64_t> midiMessages_{0};
     std::atomic<uint64_t> noteOns_{0};
     std::atomic<uint64_t> audioCallbacks_{0};
@@ -121,10 +163,13 @@ private:
     size_t startupChimeReadFrame_ = 0;
     std::atomic<float> masterVolume_{0.8f};
     std::atomic<int> octaveShift_{0};
-    std::array<std::atomic<float>, 4> layerVolumes_{};
-    std::array<std::atomic<int>, 4> layerPrograms_{};
-    std::array<std::atomic<int>, 4> layerOctaveShifts_{};
-    std::array<std::array<int, 128>, 4> layerLastNotes_{};
+    std::array<std::atomic<float>, LayerCount> layerVolumes_{};
+    std::array<std::atomic<float>, LayerCount> layerPans_{};
+    std::array<std::atomic<bool>, LayerCount> layerMutes_{};
+    std::array<std::atomic<bool>, LayerCount> layerSolos_{};
+    std::array<std::atomic<int>, LayerCount> layerPrograms_{};
+    std::array<std::atomic<int>, LayerCount> layerOctaveShifts_{};
+    std::array<std::array<int, 128>, LayerCount> layerLastNotes_{};
     std::atomic<int> currentPresetIndex_{0};
     std::atomic<float> delayMix_{0.0f};
     std::atomic<float> delayFeedback_{0.28f};

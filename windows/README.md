@@ -1,6 +1,6 @@
 # SMK37 STUDIO — WINDOWS 10 / 11
 
-Versão para Windows do SMK37 Companion Pro. Desenvolvida para o M-VAVE SMK-37 Pro conectado por um único cabo USB-C.
+Aplicativo SMK37 Studio para Windows 10/11, parte do projeto SMK37 Companion Pro e desenvolvido para o controlador M-VAVE SMK-37 Pro. O nome identifica este projeto de software; não declara endosso comercial ou certificação da fabricante.
 
 ## Interface — mesma experiência do aplicativo mobile
 
@@ -13,8 +13,8 @@ As sete áreas oficiais são:
 - **PALCO:** cena ativa, som principal, atalhos para os módulos, volume master, teste/parada e teclado virtual de 37 teclas.
 - **TIMBRES:** banco SoundFont, seleção do timbre, transposição e teclado virtual.
 - **PADS:** matriz de 16 pads, kit ativo, samples e efeitos de transição.
-- **MIXER:** quatro canais de som disponíveis nesta versão Windows, com volume e MIDI Learn de faders.
-- **EFEITOS:** equalizador, delay, reverb, chorus, drive e largura estéreo.
+- **MIXER:** oito camadas reais de instrumento, com volume, pan, mute/solo, oitava, bancos 1–4/5–8 e quatro faders físicos mapeáveis.
+- **EFEITOS:** insert independente por camada (delay, reverb, chorus, drive, largura estéreo e EQ) e barramento Master separado.
 - **RGB:** preview físico 2×8, cor individual por pad, catálogo de animações, BPM e envio MIDI SysEx.
 - **SISTEMA:** estado da conexão MIDI, seleção/teste da saída de áudio e preferências locais.
 
@@ -24,10 +24,11 @@ A paleta, as cores dos 16 pads e os estados selecionados seguem os tokens do tem
 
 A equivalência visual não deve esconder recursos que ainda não foram portados:
 
-- O Android possui oito camadas de performance; esta versão Windows oferece quatro camadas independentes.
+- O motor Windows agora implementa oito sintetizadores/camadas independentes e insert FX por instrumento; a validação automática de compilação está em andamento e o teste físico de áudio/MIDI ainda é necessário.
 - O Studio de gravação de vídeo + áudio interno e o backup/importação completos ainda não estão disponíveis no Windows.
 - O importador de packs WAV por pasta também não está disponível; os kits que já acompanham o ZIP continuam utilizáveis.
-- Os sons e efeitos construídos apenas no motor Android não estão todos disponíveis na versão Windows.
+- O catálogo completo de packs/favoritos SoundFont e todos os timbres/geradores exclusivos do Android ainda não foram portados integralmente.
+- O editor avançado de pads, importação WAV por pasta e os fluxos de gravação/backup ainda não possuem equivalência completa no Windows.
 
 Esses itens são lacunas funcionais, não mudanças de layout. Não devem aparecer como controles ativos até serem implementados e validados.
 
@@ -35,13 +36,13 @@ Esses itens são lacunas funcionais, não mudanças de layout. Não devem aparec
 
 A tela **PADS** agora oferece os 23 nomes de kits do catálogo Android, com seleção persistente no arquivo SMK37Pro.ini, rótulos específicos nos 16 pads e a mesma entrada MIDI do canal 10. A seleção também altera o banco/programa de percussão do SoundFont.
 
-Os seguintes bancos acompanham o pacote Windows: **Virtuosity Jazz — Live**, **Urban 808 — CC0** e **House Core — CC0**, com 16 WAVs cada. Além deles, **Worship Atmos** e **Booms & Transitions Pro** agora usam os geradores de efeitos longos portados do aplicativo Android: booms cinematográficos, thunder, risers, reverse hits, swells, shimmer, build rolls e crash cymbal com cauda longa. O kit Worship Atmos oferece o **Eagle Call** e a versão **Eagle Echo** nos pads 11 e 12, e o **Wide Crash** no pad 15. Booms & Transitions também oferece o Eagle Call no pad 11 e o crash de abertura no pad 12. Os efeitos são disparados diretamente pelos pads virtuais ou físicos e não alteram o timbre dos quatro camadas de teclado.
+Os seguintes bancos acompanham o pacote Windows: **Virtuosity Jazz — Live**, **Urban 808 — CC0** e **House Core — CC0**, com 16 WAVs cada. Além deles, **Worship Atmos** e **Booms & Transitions Pro** agora usam os geradores de efeitos longos portados do aplicativo Android: booms cinematográficos, thunder, risers, reverse hits, swells, shimmer, build rolls e crash cymbal com cauda longa. O kit Worship Atmos oferece o **Eagle Call** e a versão **Eagle Echo** nos pads 11 e 12, e o **Wide Crash** no pad 15. Booms & Transitions também oferece o Eagle Call no pad 11 e o crash de abertura no pad 12. Os efeitos são disparados diretamente pelos pads virtuais ou físicos e não alteram o timbre das oito camadas de teclado.
 
 Os kits **Worship FX**, **Trap 808**, **Stage Drums Pro**, **Chromatic Pads** e **Booms & Transitions Pro** aparecem no catálogo e usam o fallback de percussão SoundFont no Windows nesta versão. Os sons sintetizados internamente pelo motor Android ainda não foram portados integralmente para o Windows. **Worship · Morada WAV Pack** e **Estações · Dunamis WAVs** aparecem como slots de catálogo; os WAVs personalizados desses packs precisam ser adicionados pelo usuário e ainda não existe importador de pastas dedicado na versão Windows.
 
 ## Layers e MIDI Learn físico
 
-As quatro camadas são independentes: **Piano Principal**, **Pad / Ambiência**, **Piano Elétrico** e **Baixo / Camada**. Na tela **MIXER**, selecione o botão de instrumento de cada layer para escolher seu preset. O áudio das teclas físicas é enviado às quatro camadas, com volumes, oitavas e timbres independentes.
+As oito camadas são independentes: **Piano Principal**, **Pad / Ambiência**, **Piano Elétrico**, **Baixo**, **Cordas**, **Coral**, **Órgão** e **Atmosfera**. Cada uma tem sintetizador, timbre/programa, volume, pan, mute/solo, oitava e insert FX próprios. Na tela **MIXER**, use os bancos **1–4** e **5–8**. Os quatro faders físicos podem ser vinculados a qualquer camada, com mapeamento MIDI CC persistido.
 
 Para vincular um fader físico do SMK-37 a um layer:
 
@@ -57,8 +58,8 @@ Um mesmo CC não fica atribuído a dois layers simultaneamente. A captura usa CC
 - Entrada MIDI USB por WinMM.
 - Saída de áudio USB por WASAPI compartilhado.
 - Configuração inicial de 48 kHz com pedido de buffer de 128 frames; o Windows e o endpoint definem o período efetivo.
-- Quatro camadas independentes de timbre para cada nota do teclado.
-- Sustain, pitch bend, modulação e mensagens CC encaminhados às camadas.
+- Oito camadas independentes de timbre para cada nota do teclado, renderizadas em sintetizadores isolados.
+- Sustain, pitch bend, modulação e mensagens CC encaminhados às oito camadas; volume/pan, mute/solo e FX insert permanecem independentes por instrumento.
 - Pads no canal MIDI 10, com mapeamento General MIDI de 16 posições.
 - Indicadores inferiores de atividade MIDI e áudio.
 - Botão **TESTAR ÁUDIO** para emitir um tom de referência sem depender das teclas.
@@ -83,7 +84,7 @@ O **GeneralUser GS SoundFont** já acompanha o pacote e é carregado automaticam
 
 **O tom de teste funciona, mas as teclas não tocam:** confira se a entrada MIDI está conectada e observe o contador MIDI no rodapé. Se ele permanecer parado, atualize a lista de dispositivos e conecte a entrada correta.
 
-**O contador MIDI aumenta, mas não há som:** confirme que o SoundFont foi carregado (por padrão, GeneralUser GS), que o volume geral e a camada MAIN PIANO não estão zerados e que a saída selecionada é a do SMK-37 Pro.
+**O contador MIDI aumenta, mas não há som:** confirme que o SoundFont foi carregado (por padrão, GeneralUser GS), que o volume geral e a camada Piano Principal não está zerada e que a saída selecionada é a do SMK-37 Pro.
 
 ## RGB e compatibilidade do protocolo
 
