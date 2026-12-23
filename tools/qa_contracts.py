@@ -90,6 +90,11 @@ class Smk37SourceContracts(unittest.TestCase):
         self.assertIn("onExportDiagnostics = {", activity)
         self.assertIn("EXPORTAR RELATÓRIO DE DIAGNÓSTICO", diagnostics)
         self.assertIn("TESTE DOS FADERS", diagnostics)
+        self.assertIn("audioOutputRoutes", diagnostics)
+        self.assertIn("Automática · SMK USB / Android", diagnostics)
+        self.assertIn("fun selectOutputRoute(deviceId: Int?)", read("audio/InstrumentAudioFocus.kt"))
+        self.assertIn("manualRouteType", read("audio/InstrumentAudioFocus.kt"))
+        self.assertIn("onSelectAudioRoute = audioFocus::selectOutputRoute", activity)
 
     def test_performance_controls_are_wired_end_to_end(self):
         vm = read("ui/MainViewModel.kt")
