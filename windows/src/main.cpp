@@ -972,6 +972,92 @@ void drawMixerPage(Graphics& g, const Layout& l) {
     }
 }
 
+struct PresetStylePack {
+    const wchar_t* name;
+    const wchar_t* description;
+    std::array<const wchar_t*, 9> terms;
+};
+
+const std::array<const wchar_t*, 7> PresetCategories{
+    L"Todos", L"Piano", L"Baixo", L"Teclados", L"Strings", L"Synths / Pads", L"Efeitos"
+};
+
+const std::array<PresetStylePack, 8> PresetStylePacks{{
+    {L"Worship / Gospel", L"Pianos, órgãos, cordas, coral e pads de ambiência.",
+        {L"piano",L"pad",L"choir",L"church",L"string",L"organ",L"warm",L"atmosphere",nullptr}},
+    {L"Jazz", L"Pianos elétricos, baixos, metais, órgãos e instrumentos acústicos.",
+        {L"jazz",L"piano",L"bass",L"sax",L"trumpet",L"muted",L"vibes",L"organ",nullptr}},
+    {L"Pop", L"Timbres versáteis para teclas, synths, cordas e bases.",
+        {L"piano",L"electric",L"pad",L"string",L"synth",L"bass",L"choir",L"organ",nullptr}},
+    {L"Rock", L"Órgãos, guitarras, baixos e synths de presença.",
+        {L"rock",L"organ",L"guitar",L"distortion",L"power",L"synth",L"bass",L"lead",nullptr}},
+    {L"Trap / Hip-Hop", L"Synth bass, leads, pads e timbres eletrônicos.",
+        {L"synth bass",L"bass",L"808",L"lead",L"sweep",L"fx",L"pad",L"sub",nullptr}},
+    {L"Electronic", L"Leads, basses, synths e texturas digitais.",
+        {L"synth",L"lead",L"bass",L"square",L"saw",L"fx",L"pad",L"sequence",nullptr}},
+    {L"Ambient", L"Pads, vozes, texturas longas e camadas atmosféricas.",
+        {L"pad",L"atmosphere",L"choir",L"warm",L"sweep",L"string",L"rain",L"crystal",nullptr}},
+    {L"Cinematic", L"Orquestra, coral, pads e efeitos de trilha.",
+        {L"string",L"choir",L"orchestra",L"pad",L"impact",L"soundtrack",L"fx",L"halo",nullptr}}
+}};
+
+std::wstring lowerPresetText(std::wstring text) {
+    std::transform(text.begin(), text.end(), text.begin(),
+        [](wchar_t ch) { return static_cast<wchar_t>(towlower(ch)); });
+    return text;
+}
+
+bool presetContainsAny(const std::wstring& name, std::initializer_list<const wchar_t*> terms) {
+    const std::wstring lower = lowerPresetText(name);
+    for (const wchar_t* term : terms) {
+        if (term && lower.find(term) != std::wstring::npos) return true;
+    }
+    return false;
+}
+
+bool presetMatchesCategory(const std::wstring& name, int category) {
+    switch (category) {
+    case 1: return presetContainsAny(name, {L"piano",L"grand",L"bright",L"honky",L"celesta",L"harpsi"});
+    case 2: return presetContainsAny(name, {L"bass",L"baixo",L"sub"});
+    case 3: return presetContainsAny(name, {L"organ",L"órgão",L"clav",L"accordion",L"harmonica",L"harpsi",L"electric piano"});
+    case 4: return presetContainsAny(name, {L"string",L"violin",L"viola",L"cello",L"harp",L"pizz",L"tremolo",L"orchestra"});
+    case 5: return presetContainsAny(name, {L"synth",L"pad",L"lead",L"square",L"saw",L"sweep",L"polysynth"});
+    case 6: return presetContainsAny(name, {L"fx",L"rain",L"echo",L"soundtrack",L"crystal",L"goblins",L"sci-fi",L"brightness"});
+    default: return true;
+    }
+}
+
+bool presetMatchesPack(const std::wstring& name, int packIndex) {
+    if (packIndex < 0 || packIndex >= static_cast<int>(PresetStylePacks.size())) return true;
+    const std::wstring lower = lowerPresetText(name);
+    for (const wchar_t* term : PresetStylePacks[static_cast<size_t>(packIndex)].terms) {
+        if (term && lower.find(term) != std::wstring::npos) return true;
+    }
+    return false;
+}
+
+bool presetMatchesCurrentFilter(int index, const std::wstring& name) {
+    if (gPresetFavoritesOnly && gFavoritePresetIndices.find(index) == gFavoritePresetIndices.end()) return false;
+    if (gPresetWorkspaceTab == 0 && !presetMatchesCategory(name, gPresetCategoryIndex)) return false;
+    if (gPresetWorkspaceTab == 1 && !presetMatchesPack(name, gPresetPackIndex)) return false;
+    if (!gPresetSearchQuery.empty()) {
+        const std::wstring lowerQuery = lowerPresetText(gPresetSearchQuery);
+        if (lowerPresetText(name).find(lowerQuery) == std::wstring::npos) return false;
+    }
+    return true;
+}
+
+int countMatchingPresets() {
+    if (!gAudio) return 0;
+    const int count = std::clamp(gAudio->presetCount(), 0, 8192);
+    int matches = 0;
+    for (int i = 0; i < count; ++i) {
+        if (presetMatchesCurrentFilter(i, gAudio->presetName(i))) ++matches;
+    }
+    return matches;
+}
+
+
 void drawTimbresPage(Graphics& g, const Layout& l) {
     const float tabGap = 8.0f;
     const float tabW = (l.body.Width - tabGap * 2.0f) / 3.0f;
@@ -1005,9 +1091,10 @@ void drawTimbresPage(Graphics& g, const Layout& l) {
         gPresetSearchRect = RectF(sx, soundCard.Y + 163.0f, sw, 28.0f);
         fillRound(g, gPresetSearchRect, C_CARD_ALT, C_BORDER, 6.0f, 1.0f);
         gPresetSearchControlVisible = true;
+        const int categoryIndex = std::clamp(gPresetCategoryIndex, 0,
+            static_cast<int>(PresetCategories.size()) - 1);
         drawButton(g, BtnPresetCategory, RectF(sx, soundCard.Y + 200.0f, sw, 28.0f),
-            L"CATEGORIA · " + std::wstring(PresetCategories[static_cast<size_t>(
-                std::clamp(gPresetCategoryIndex, 0, static_cast<int>(PresetCategories.size()) - 1))]),
+            L"CATEGORIA · " + std::wstring(PresetCategories[static_cast<size_t>(categoryIndex)]),
             false, false, 9.0f);
         drawButton(g, BtnPresetFavoriteFilter, RectF(sx, soundCard.Y + 236.0f, sw, 28.0f),
             gPresetFavoritesOnly ? L"★ MOSTRANDO FAVORITOS" : L"☆ FILTRAR FAVORITOS",
@@ -1021,8 +1108,9 @@ void drawTimbresPage(Graphics& g, const Layout& l) {
             favorite ? L"★ REMOVER DOS FAVORITOS" : L"☆ ADICIONAR AOS FAVORITOS",
             favorite, false, 8.5f);
     } else if (gPresetWorkspaceTab == 1) {
-        const auto& pack = PresetStylePacks[static_cast<size_t>(
-            std::clamp(gPresetPackIndex, 0, static_cast<int>(PresetStylePacks.size()) - 1))];
+        const int packIndex = std::clamp(gPresetPackIndex, 0,
+            static_cast<int>(PresetStylePacks.size()) - 1);
+        const auto& pack = PresetStylePacks[static_cast<size_t>(packIndex)];
         drawText(g, L"SOUNDFONT CARREGADO", sx, soundCard.Y + 66.0f, 9.5f, C_GRAY, true);
         drawTextBox(g, gSoundFontName, RectF(sx, soundCard.Y + 80.0f, sw, 20.0f),
                     12.0f, C_WHITE, true, Gdiplus::StringAlignmentNear);
@@ -1031,7 +1119,7 @@ void drawTimbresPage(Graphics& g, const Layout& l) {
         drawText(g, L"PACK DE ESTILO", sx, soundCard.Y + 148.0f, 9.5f, C_GRAY, true);
         drawButton(g, BtnPresetPack, RectF(sx, soundCard.Y + 166.0f, sw, 32.0f),
                    pack.name, true, false, 10.0f);
-        drawTextBox(g, pack.description, RectF(sx, soundCard.Y + 207.0f, sw, 42.0f),
+        drawTextBox(g, std::wstring(pack.description), RectF(sx, soundCard.Y + 207.0f, sw, 42.0f),
                     9.5f, C_GRAY, false, Gdiplus::StringAlignmentNear);
         drawButton(g, BtnPresetFavoriteFilter, RectF(sx, soundCard.Y + 254.0f, sw, 28.0f),
             gPresetFavoritesOnly ? L"★ MOSTRANDO FAVORITOS" : L"☆ FILTRAR FAVORITOS",
@@ -1703,91 +1791,6 @@ void showAudioMenu(HWND window, int x, int y) {
         gAudio->refreshOutputs();
     }
     InvalidateRect(window, nullptr, FALSE);
-}
-
-struct PresetStylePack {
-    const wchar_t* name;
-    const wchar_t* description;
-    std::array<const wchar_t*, 9> terms;
-};
-
-const std::array<const wchar_t*, 7> PresetCategories{
-    L"Todos", L"Piano", L"Baixo", L"Teclados", L"Strings", L"Synths / Pads", L"Efeitos"
-};
-
-const std::array<PresetStylePack, 8> PresetStylePacks{{
-    {L"Worship / Gospel", L"Pianos, órgãos, cordas, coral e pads de ambiência.",
-        {L"piano",L"pad",L"choir",L"church",L"string",L"organ",L"warm",L"atmosphere",nullptr}},
-    {L"Jazz", L"Pianos elétricos, baixos, metais, órgãos e instrumentos acústicos.",
-        {L"jazz",L"piano",L"bass",L"sax",L"trumpet",L"muted",L"vibes",L"organ",nullptr}},
-    {L"Pop", L"Timbres versáteis para teclas, synths, cordas e bases.",
-        {L"piano",L"electric",L"pad",L"string",L"synth",L"bass",L"choir",L"organ",nullptr}},
-    {L"Rock", L"Órgãos, guitarras, baixos e synths de presença.",
-        {L"rock",L"organ",L"guitar",L"distortion",L"power",L"synth",L"bass",L"lead",nullptr}},
-    {L"Trap / Hip-Hop", L"Synth bass, leads, pads e timbres eletrônicos.",
-        {L"synth bass",L"bass",L"808",L"lead",L"sweep",L"fx",L"pad",L"sub",nullptr}},
-    {L"Electronic", L"Leads, basses, synths e texturas digitais.",
-        {L"synth",L"lead",L"bass",L"square",L"saw",L"fx",L"pad",L"sequence",nullptr}},
-    {L"Ambient", L"Pads, vozes, texturas longas e camadas atmosféricas.",
-        {L"pad",L"atmosphere",L"choir",L"warm",L"sweep",L"string",L"rain",L"crystal",nullptr}},
-    {L"Cinematic", L"Orquestra, coral, pads e efeitos de trilha.",
-        {L"string",L"choir",L"orchestra",L"pad",L"impact",L"soundtrack",L"fx",L"halo",nullptr}}
-}};
-
-std::wstring lowerPresetText(std::wstring text) {
-    std::transform(text.begin(), text.end(), text.begin(),
-        [](wchar_t ch) { return static_cast<wchar_t>(towlower(ch)); });
-    return text;
-}
-
-bool presetContainsAny(const std::wstring& name, std::initializer_list<const wchar_t*> terms) {
-    const std::wstring lower = lowerPresetText(name);
-    for (const wchar_t* term : terms) {
-        if (term && lower.find(term) != std::wstring::npos) return true;
-    }
-    return false;
-}
-
-bool presetMatchesCategory(const std::wstring& name, int category) {
-    switch (category) {
-    case 1: return presetContainsAny(name, {L"piano",L"grand",L"bright",L"honky",L"celesta",L"harpsi"});
-    case 2: return presetContainsAny(name, {L"bass",L"baixo",L"sub"});
-    case 3: return presetContainsAny(name, {L"organ",L"órgão",L"clav",L"accordion",L"harmonica",L"harpsi",L"electric piano"});
-    case 4: return presetContainsAny(name, {L"string",L"violin",L"viola",L"cello",L"harp",L"pizz",L"tremolo",L"orchestra"});
-    case 5: return presetContainsAny(name, {L"synth",L"pad",L"lead",L"square",L"saw",L"sweep",L"polysynth"});
-    case 6: return presetContainsAny(name, {L"fx",L"rain",L"echo",L"soundtrack",L"crystal",L"goblins",L"sci-fi",L"brightness"});
-    default: return true;
-    }
-}
-
-bool presetMatchesPack(const std::wstring& name, int packIndex) {
-    if (packIndex < 0 || packIndex >= static_cast<int>(PresetStylePacks.size())) return true;
-    const std::wstring lower = lowerPresetText(name);
-    for (const wchar_t* term : PresetStylePacks[static_cast<size_t>(packIndex)].terms) {
-        if (term && lower.find(term) != std::wstring::npos) return true;
-    }
-    return false;
-}
-
-bool presetMatchesCurrentFilter(int index, const std::wstring& name) {
-    if (gPresetFavoritesOnly && gFavoritePresetIndices.find(index) == gFavoritePresetIndices.end()) return false;
-    if (gPresetWorkspaceTab == 0 && !presetMatchesCategory(name, gPresetCategoryIndex)) return false;
-    if (gPresetWorkspaceTab == 1 && !presetMatchesPack(name, gPresetPackIndex)) return false;
-    if (!gPresetSearchQuery.empty()) {
-        const std::wstring lowerQuery = lowerPresetText(gPresetSearchQuery);
-        if (lowerPresetText(name).find(lowerQuery) == std::wstring::npos) return false;
-    }
-    return true;
-}
-
-int countMatchingPresets() {
-    if (!gAudio) return 0;
-    const int count = std::clamp(gAudio->presetCount(), 0, 8192);
-    int matches = 0;
-    for (int i = 0; i < count; ++i) {
-        if (presetMatchesCurrentFilter(i, gAudio->presetName(i))) ++matches;
-    }
-    return matches;
 }
 
 void loadPresetFavorites() {
