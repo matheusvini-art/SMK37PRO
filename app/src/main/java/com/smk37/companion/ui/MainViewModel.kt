@@ -415,6 +415,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun selectPreset(presetId: String) {
         val current = _uiState.value
         if (current.presets.none { it.id == presetId }) return
+        if (current.activePresetId != presetId) {
+            stopAppArpeggiator(clearHeld = true)
+            sequencerJob?.cancel()
+            sequencerJob = null
+            chordNotesByInput.values.flatten().forEach { note -> audioEngine.noteOff(0, note) }
+            chordNotesByInput.clear()
+            _uiState.update { it.copy(sequencerPlaying = false, sequencerStep = -1, activeNotes = emptySet()) }
+        }
         _uiState.update { it.copy(activePresetId = presetId) }
         persistCurrentState()
         applyPresetToEngine(_uiState.value.activePreset)
@@ -624,8 +632,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     _uiState.update { it.copy(activeNotes = it.activeNotes + current.note) }
                     val division = if (preset.arpeggiatorEnabled) preset.arpeggiatorDivision else preset.noteRepeatDivision
                     val baseDelay = PerformanceNoteProcessor.stepDurationMs(preset.bpm, division)
-                    val swingDelay = if (cursor % 2 == 1) baseDelay * preset.arpeggiatorSwing / 100 else 0L
-                    delay(baseDelay + swingDelay)
+                    val swingOffset = baseDelay * preset.arpeggiatorSwing.coerceIn(0, 50) / 100
+                    val swungDelay = if (cursor % 2 == 0) baseDelay + swingOffset else baseDelay - swingOffset
+                    delay(swungDelay.coerceAtLeast(20L))
                     cursor++
                 }
             } finally {
@@ -686,6 +695,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Creates an independent copy of the current performance, including pads and effects. */
     fun duplicateActivePreset() {
+        stopAppArpeggiator(clearHeld = true)
+        sequencerJob?.cancel()
+        sequencerJob = null
         val source = _uiState.value.activePreset
         val baseName = "${source.name} (cópia)"
         val existingNames = _uiState.value.presets.map { it.name }.toSet()
