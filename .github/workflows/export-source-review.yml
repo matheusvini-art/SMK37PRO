@@ -34,7 +34,7 @@ jobs:
           find source-snapshot -maxdepth 3 -type d | head -80
           SRC="$(find source-snapshot -type f -path '*/app/src/main/AndroidManifest.xml' -print -quit | xargs -r dirname)"
           test -n "$SRC"
-          APP_ROOT="$(dirname "$(dirname "$(dirname "$SRC")")")"
+          APP_ROOT="$(dirname "$(dirname "$SRC")")"
           ROOT="$(dirname "$APP_ROOT")"
           mkdir -p review
           {
