@@ -1370,11 +1370,13 @@ void applySlider(int id, float value) {
         const int layer = std::clamp(gFaderLayerTargets[slot], 0, 7);
         gLayerVolumes[layer] = value;
         if (gAudio) gAudio->setLayerVolume(layer, value);
+        saveLayerMixerSettings();
     } else if (id >= SliderLayerPan0 && id <= SliderLayerPan3) {
         const int slot = id - SliderLayerPan0;
         const int layer = std::clamp(gFaderLayerTargets[slot], 0, 7);
         gLayerPans[layer] = value;
         if (gAudio) gAudio->setLayerPan(layer, value);
+        saveLayerMixerSettings();
     } else if (id >= SliderFxLayerDelayMix && id <= SliderFxLayerEqHigh) {
         auto& fx = gLayerFx[static_cast<size_t>(gSelectedFxLayer)];
         switch (id) {
@@ -2565,24 +2567,31 @@ LRESULT CALLBACK windowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPara
         if (controlChange) {
             const int cc = data1;
             if (gMidiLearnFader >= 0 && gMidiLearnFader < 4) {
-                const int target = gMidiLearnFader;
+                const int slot = gMidiLearnFader;
+                const int target = std::clamp(gFaderLayerTargets[slot], 0, 7);
                 if (cc <= 119 && cc != 64) {
-                    for (int i = 0; i < 4; ++i) if (i != target && gFaderMidiCc[i] == cc) gFaderMidiCc[i] = -1;
-                    gFaderMidiCc[target] = cc;
+                    for (int i = 0; i < 4; ++i) {
+                        if (i != slot && gFaderMidiCc[i] == cc) gFaderMidiCc[i] = -1;
+                    }
+                    gFaderMidiCc[slot] = cc;
                     gMidiLearnFader = -1;
                     gLayerVolumes[target] = static_cast<float>(data2) / 127.0f;
                     if (gAudio) gAudio->setLayerVolume(target, gLayerVolumes[target]);
                     saveLayerMidiMappings();
-                    gStatusMessage = L"Fader vinculado · CC " + std::to_wstring(cc) + L" → Camada " + std::to_wstring(target + 1);
+                    saveLayerMixerSettings();
+                    gStatusMessage = L"Fader " + std::to_wstring(slot + 1) + L" vinculado · CC " +
+                        std::to_wstring(cc) + L" → Camada " + std::to_wstring(target + 1);
                 } else {
                     gStatusMessage = L"CC não permitido para fader. Mova um controle configurado como CC de 0 a 119 (exceto sustain).";
                 }
             } else {
-                for (int i = 0; i < 4; ++i) {
-                    if (gFaderMidiCc[i] == cc) {
-                        gLayerVolumes[i] = static_cast<float>(data2) / 127.0f;
-                        if (gAudio) gAudio->setLayerVolume(i, gLayerVolumes[i]);
-                        gStatusMessage = L"Camada " + std::to_wstring(i + 1) + L" · CC " + std::to_wstring(cc) + L" · " + std::to_wstring(data2) + L"/127";
+                for (int slot = 0; slot < 4; ++slot) {
+                    if (gFaderMidiCc[slot] == cc) {
+                        const int target = std::clamp(gFaderLayerTargets[slot], 0, 7);
+                        gLayerVolumes[target] = static_cast<float>(data2) / 127.0f;
+                        if (gAudio) gAudio->setLayerVolume(target, gLayerVolumes[target]);
+                        gStatusMessage = L"Camada " + std::to_wstring(target + 1) + L" · Fader " +
+                            std::to_wstring(slot + 1) + L" · CC " + std::to_wstring(cc);
                     }
                 }
             }
@@ -2613,10 +2622,8 @@ LRESULT CALLBACK windowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPara
         const int savedKit = std::clamp(static_cast<int>(GetPrivateProfileIntW(L"DrumPads", L"SelectedKit", 6, ini.c_str())), 0, 22);
         // This performance workspace is intentionally dedicated to worship FX, not conventional drum kits.
         gSelectedDrumKit = (savedKit == 5 || savedKit == 6) ? savedKit : 6;
-        for (int i = 0; i < 4; ++i) {
-            const std::wstring key = L"Layer" + std::to_wstring(i + 1) + L"CC";
-            gFaderMidiCc[i] = GetPrivateProfileIntW(L"Controller", key.c_str(), -1, ini.c_str());
-        }
+        loadLayerMixerSettings(ini);
+        loadLayerFxSettings();
         gStartupSoundEnabled = GetPrivateProfileIntW(L"General", L"StartupSoundEnabled", 1, ini.c_str()) != 0;
         std::wstring chimeError;
         gAudio->loadStartupChime(appDirectory() + L"\\assets\\smk37_startup.wav", chimeError);
@@ -2639,9 +2646,15 @@ LRESULT CALLBACK windowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPara
         setRgbMode(hwnd, gRgbMode);
         gAudio->setMasterVolume(gMasterVolume);
         if (gStartupSoundEnabled) gAudio->triggerStartupChime();
-        for (int i = 0; i < 4; ++i) {
-            gAudio->setLayerVolume(i, gLayerVolumes[i]);
-            if (gLayerPrograms[i] >= 0) gAudio->setLayerProgram(i, gLayerPrograms[i]);
+        for (int layer = 0; layer < 8; ++layer) {
+            gAudio->setLayerVolume(layer, gLayerVolumes[layer]);
+            gAudio->setLayerPan(layer, gLayerPans[layer]);
+            gAudio->setLayerMute(layer, gLayerMutes[layer]);
+            gAudio->setLayerSolo(layer, gLayerSolos[layer]);
+            gAudio->setLayerOctaveShift(layer, gLayerOctaves[layer]);
+            if (gLayerPrograms[layer] >= 0 || layer == 0)
+                gAudio->setLayerProgram(layer, gLayerPrograms[layer]);
+            publishLayerFx(layer);
         }
         gAudio->setEqualizer(gEqLow, gEqMid, gEqHigh);
         SetTimer(hwnd, StatusTimer, 500, nullptr);
