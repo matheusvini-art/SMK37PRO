@@ -922,6 +922,19 @@ jobs:
         with:
           gradle-version: "8.11.1"
 
+      - name: Apply SMK37 Companion 4.0.0 source update
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat .smk37-update-v52/part-*.b64 > "$RUNNER_TEMP/smk37-4.0.patch.b64"
+          echo "61678cdb4ec2965c2dce602ed1b79d5b6b6d9a19286a9a293b46ead9c0258d0c  $RUNNER_TEMP/smk37-4.0.patch.b64" | sha256sum --check
+          base64 --decode "$RUNNER_TEMP/smk37-4.0.patch.b64" > "$RUNNER_TEMP/smk37-4.0.patch.gz"
+          echo "f155c4190d3698edd57a1e3ec2aadd38e1c0426bb83a9156f45719efff4d1444  $RUNNER_TEMP/smk37-4.0.patch.gz" | sha256sum --check
+          gzip --test "$RUNNER_TEMP/smk37-4.0.patch.gz"
+          gzip --decompress --stdout "$RUNNER_TEMP/smk37-4.0.patch.gz" > "$RUNNER_TEMP/smk37-4.0.patch"
+          echo "73ea3128d65c838bb2a01979f8be5cfaf3d9bc38729a1fefd36018ee94f98643  $RUNNER_TEMP/smk37-4.0.patch" | sha256sum --check
+          (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-4.0.patch")
+
       - name: Build Debug APK
         shell: bash
         run: |
@@ -956,6 +969,72 @@ jobs:
               fi
             done <<< "$alignments"
           done
+
+      - name: Detect production signing secrets
+        id: release-signing
+        shell: bash
+        env:
+          SMK37_RELEASE_KEYSTORE_BASE64: ${{ secrets.SMK37_RELEASE_KEYSTORE_BASE64 }}
+          SMK37_RELEASE_STORE_PASSWORD: ${{ secrets.SMK37_RELEASE_STORE_PASSWORD }}
+          SMK37_RELEASE_KEY_ALIAS: ${{ secrets.SMK37_RELEASE_KEY_ALIAS }}
+          SMK37_RELEASE_KEY_PASSWORD: ${{ secrets.SMK37_RELEASE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [[ -n "${SMK37_RELEASE_KEYSTORE_BASE64:-}" && -n "${SMK37_RELEASE_STORE_PASSWORD:-}" && -n "${SMK37_RELEASE_KEY_ALIAS:-}" && -n "${SMK37_RELEASE_KEY_PASSWORD:-}" ]]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+            echo "Release signing secrets are configured."
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::No release key configured. This is a validation-only unsigned release."
+          fi
+
+      - name: Build Release APK and AAB with R8
+        shell: bash
+        env:
+          SMK37_RELEASE_KEYSTORE_BASE64: ${{ secrets.SMK37_RELEASE_KEYSTORE_BASE64 }}
+          SMK37_RELEASE_STORE_PASSWORD: ${{ secrets.SMK37_RELEASE_STORE_PASSWORD }}
+          SMK37_RELEASE_KEY_ALIAS: ${{ secrets.SMK37_RELEASE_KEY_ALIAS }}
+          SMK37_RELEASE_KEY_PASSWORD: ${{ secrets.SMK37_RELEASE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          cd "$PROJECT_DIR"
+          if ! gradle --no-daemon assembleRelease bundleRelease --stacktrace > "$RUNNER_TEMP/gradle-release.log" 2>&1; then
+            cat "$RUNNER_TEMP/gradle-release.log"
+            exit 1
+          fi
+          RELEASE_APK="$(find "$PROJECT_DIR/app/build/outputs/apk/release" -maxdepth 1 -type f -name '*.apk' -print -quit)"
+          RELEASE_AAB="$(find "$PROJECT_DIR/app/build/outputs/bundle/release" -maxdepth 1 -type f -name '*.aab' -print -quit)"
+          test -n "$RELEASE_APK" && test -s "$RELEASE_APK"
+          test -n "$RELEASE_AAB" && test -s "$RELEASE_AAB"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" manifest debuggable "$RELEASE_APK" | grep -Fx "false"
+          "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 -v 4 "$RELEASE_APK" > "$RUNNER_TEMP/release-zipalign.log"
+          if [[ -n "${SMK37_RELEASE_KEYSTORE_BASE64:-}" && -n "${SMK37_RELEASE_STORE_PASSWORD:-}" && -n "${SMK37_RELEASE_KEY_ALIAS:-}" && -n "${SMK37_RELEASE_KEY_PASSWORD:-}" ]]; then
+            "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "$RELEASE_APK"
+            jarsigner -verify "$RELEASE_AAB" >/dev/null
+          fi
+          mkdir -p "$RUNNER_TEMP/smk37-release-output"
+          cp "$RELEASE_APK" "$RUNNER_TEMP/smk37-release-output/SMK37-Companion-4.0.0-release.apk"
+          cp "$RELEASE_AAB" "$RUNNER_TEMP/smk37-release-output/SMK37-Companion-4.0.0-release.aab"
+
+      - name: Upload signed production Release APK and AAB
+        if: steps.release-signing.outputs.configured == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: SMK37-Companion-4.0.0-Release-Signed
+          path: |
+            ${{ runner.temp }}/smk37-release-output/SMK37-Companion-4.0.0-release.apk
+            ${{ runner.temp }}/smk37-release-output/SMK37-Companion-4.0.0-release.aab
+          if-no-files-found: error
+
+      - name: Upload unsigned Release validation outputs (not for installation)
+        if: steps.release-signing.outputs.configured != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: SMK37-Companion-4.0.0-Release-Unsigned-Validation-Only
+          path: |
+            ${{ runner.temp }}/smk37-release-output/SMK37-Companion-4.0.0-release.apk
+            ${{ runner.temp }}/smk37-release-output/SMK37-Companion-4.0.0-release.aab
+          if-no-files-found: error
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
