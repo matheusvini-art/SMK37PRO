@@ -80,6 +80,7 @@ constexpr int BtnFxMaster = 568;
 constexpr int BtnLayerMuteBase = 570;
 constexpr int BtnLayerSoloBase = 580;
 constexpr int BtnDrumKitSelect = 470;
+constexpr int BtnImportPadWav = 471;
 constexpr int BtnMasterOctPlus = 241;
 
 enum class Section { Stage, Timbres, Pads, Mixer, Effects, Rgb, System };
@@ -292,6 +293,10 @@ std::wstring gSoundFontName = L"GeneralUser GS";
 std::array<int, 4> gFaderMidiCc{-1, -1, -1, -1};
 int gMidiLearnFader = -1;
 int gSelectedDrumKit = 6;
+bool gCustomPadPackLoaded = false;
+bool gCustomPadPackActive = false;
+std::wstring gCustomPadPackDirectory;
+std::wstring gCustomPadPackName;
 struct DrumKitInfo { const wchar_t* name; int nativeKitId; int sampleBank; };
 const std::array<DrumKitInfo, 23> DrumKitCatalog{{
     {L"SoundFont GM", 0, -1}, {L"Worship FX", 1, -1}, {L"Trap 808", 2, -1},
@@ -306,6 +311,10 @@ const std::array<DrumKitInfo, 23> DrumKitCatalog{{
 }};
 
 std::wstring drumPadLabel(int kitIndex, int padIndex) {
+    if (gCustomPadPackActive && padIndex >= 0 && padIndex < 16) {
+        const std::wstring number = padIndex + 1 < 10 ? L"0" + std::to_wstring(padIndex + 1) : std::to_wstring(padIndex + 1);
+        return L"WAV · PAD " + number;
+    }
     static constexpr const wchar_t* gm[16] = {L"KICK",L"RIM",L"SNARE",L"CLAP",L"SNARE 2",L"LOW TOM",L"CLOSED HAT",L"FLOOR TOM",L"PEDAL HAT",L"TOM 2",L"OPEN HAT",L"MID TOM",L"MID TOM 2",L"CRASH",L"HIGH TOM",L"RIDE"};
     static constexpr const wchar_t* worship[16] = {L"KICK WARM",L"KICK DEEP",L"SNARE WIDE",L"CLAP ARENA",L"FLOOR TOM",L"HIGH TOM",L"RIM CLICK",L"CRASH WASH",L"OPEN HAT",L"SHAKER",L"TAMBORIM",L"CHIME",L"IMPACT",L"REVERSE",L"WHOOSH",L"SNARE ROLL"};
     static constexpr const wchar_t* trap[16] = {L"808 SHORT",L"808 LONG",L"KICK PUNCH",L"SNARE TRAP",L"CLAP",L"RIMSHOT",L"CLOSED HAT",L"OPEN HAT",L"PERC CLICK",L"COWBELL",L"SHAKER",L"HAT ROLL",L"SUB DROP",L"CRASH",L"LASER FX",L"PERC FILL"};
@@ -851,12 +860,13 @@ void drawPadPage(Graphics& g, const Layout& l) {
 
     const float rx = infoCard.X + 20.0f;
     const float rw = infoCard.Width - 40.0f;
-    const std::wstring activeKit = gSelectedDrumKit >= 0 && gSelectedDrumKit < static_cast<int>(DrumKitCatalog.size())
-        ? DrumKitCatalog[static_cast<size_t>(gSelectedDrumKit)].name : L"Worship Atmos";
+    const std::wstring activeKit = gCustomPadPackActive ? (L"Meu Pack WAV · " + gCustomPadPackName) :
+        (gSelectedDrumKit >= 0 && gSelectedDrumKit < static_cast<int>(DrumKitCatalog.size())
+            ? DrumKitCatalog[static_cast<size_t>(gSelectedDrumKit)].name : L"Worship Atmos");
     drawText(g, L"BANCO ATIVO", rx, infoCard.Y + 76.0f, 9.5f, C_GRAY, true);
     drawButton(g, BtnDrumKitSelect,
         RectF(rx, infoCard.Y + 96.0f, rw, 42.0f), activeKit + L"  ▾", true, false, 10.5f);
-    drawTextBox(g, L"2 coleções dedicadas a efeitos de worship",
+    drawTextBox(g, gCustomPadPackActive ? L"Pack próprio · 16 arquivos WAV carregados" : L"2 coleções dedicadas a efeitos de worship",
         RectF(rx, infoCard.Y + 142.0f, rw, 22.0f), 9.5f, C_GRAY, false, Gdiplus::StringAlignmentNear);
 
     drawText(g, L"EFEITO SELECIONADO", rx, infoCard.Y + 190.0f, 9.5f, C_GRAY, true);
@@ -865,9 +875,14 @@ void drawPadPage(Graphics& g, const Layout& l) {
     drawTextBox(g, drumPadLabel(gSelectedDrumKit, gSelectedPad),
                 RectF(rx, infoCard.Y + 240.0f, rw, 38.0f), 17.0f, C_WHITE, true,
                 Gdiplus::StringAlignmentNear);
-    drawTextBox(g, L"Toque no pad para disparar o efeito. O pad físico e a matriz virtual usam o mesmo mapeamento MIDI.",
-                RectF(rx, infoCard.Y + 286.0f, rw, 62.0f), 10.0f, C_GRAY, false,
-                Gdiplus::StringAlignmentNear);
+    drawTextBox(g, gCustomPadPackActive
+        ? L"Cada arquivo pad01.wav até pad16.wav é carregado no pad correspondente. Toque para testar a resposta do kit."
+        : L"Toque no pad para disparar o efeito. O pad físico e a matriz virtual usam o mesmo mapeamento MIDI.",
+        RectF(rx, infoCard.Y + 286.0f, rw, 62.0f), 10.0f, C_GRAY, false,
+        Gdiplus::StringAlignmentNear);
+    drawButton(g, BtnImportPadWav, RectF(rx, infoCard.Y + 350.0f, rw, 32.0f),
+        gCustomPadPackLoaded ? L"SUBSTITUIR PACK WAV" : L"IMPORTAR PACK WAV · 16 PADS",
+        false, gCustomPadPackLoaded, 9.0f);
 
     const float statusY = infoCard.Y + bodyH - 94.0f;
     fillRound(g, RectF(rx, statusY, rw, 74.0f), C_CARD, C_BORDER, 9.0f, 0.8f);
@@ -1689,6 +1704,60 @@ void openSoundFont(HWND window) {
     InvalidateRect(window, nullptr, FALSE);
 }
 
+void saveCustomPadPackSettings() {
+    const std::wstring ini = appDirectory() + L"\SMK37Pro.ini";
+    WritePrivateProfileStringW(L"DrumPads", L"CustomPackDirectory", gCustomPadPackDirectory.c_str(), ini.c_str());
+    WritePrivateProfileStringW(L"DrumPads", L"CustomPackName", gCustomPadPackName.c_str(), ini.c_str());
+    WritePrivateProfileStringW(L"DrumPads", L"CustomPackActive", gCustomPadPackActive ? L"1" : L"0", ini.c_str());
+}
+
+void openCustomPadPack(HWND window) {
+    wchar_t path[MAX_PATH]{};
+    OPENFILENAMEW ofn{};
+    static constexpr wchar_t filter[] = L"Arquivo obrigatório pad01.wav\0pad01.wav\0Arquivos WAV (*.wav)\0*.wav\0Todos os arquivos (*.*)\0*.*\0";
+    ofn.lStructSize = sizeof(ofn);
+    ofn.hwndOwner = window;
+    ofn.lpstrFilter = filter;
+    ofn.lpstrFile = path;
+    ofn.nMaxFile = MAX_PATH;
+    ofn.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_EXPLORER;
+    ofn.lpstrTitle = L"Selecione pad01.wav da pasta que contém pad01.wav até pad16.wav";
+    if (!GetOpenFileNameW(&ofn)) return;
+
+    std::wstring selectedFile(path);
+    const size_t slash = selectedFile.find_last_of(L"\/");
+    const std::wstring fileName = slash == std::wstring::npos ? selectedFile : selectedFile.substr(slash + 1);
+    std::wstring normalizedName = fileName;
+    std::transform(normalizedName.begin(), normalizedName.end(), normalizedName.begin(),
+        [](wchar_t c) { return static_cast<wchar_t>(towlower(c)); });
+    if (normalizedName != L"pad01.wav" || slash == std::wstring::npos) {
+        MessageBoxW(window, L"Escolha exatamente o arquivo pad01.wav. A pasta precisa conter os 16 arquivos pad01.wav até pad16.wav em PCM WAV 16-bit.", L"Importar pack de pads", MB_ICONINFORMATION | MB_OK);
+        return;
+    }
+
+    std::wstring directory = selectedFile.substr(0, slash);
+    std::wstring error;
+    if (!gAudio || !gAudio->loadDrumSamplePack(2, directory, error)) {
+        const std::wstring message = error.empty() ? L"Motor de áudio indisponível." : error;
+        MessageBoxW(window, message.c_str(), L"Não foi possível importar o pack WAV", MB_ICONERROR | MB_OK);
+        return;
+    }
+
+    gCustomPadPackDirectory = directory;
+    const size_t nameSlash = directory.find_last_of(L"\/");
+    gCustomPadPackName = nameSlash == std::wstring::npos ? directory : directory.substr(nameSlash + 1);
+    if (gCustomPadPackName.empty()) gCustomPadPackName = L"Meu Pack WAV";
+    gCustomPadPackLoaded = true;
+    gCustomPadPackActive = true;
+    gSelectedDrumKit = 20;
+    gAudio->setDrumKit(gSelectedDrumKit, 13, 2);
+    const std::wstring ini = appDirectory() + L"\SMK37Pro.ini";
+    WritePrivateProfileStringW(L"DrumPads", L"SelectedKit", L"20", ini.c_str());
+    saveCustomPadPackSettings();
+    gStatusMessage = L"Pack WAV importado: " + gCustomPadPackName + L" · 16 pads";
+    InvalidateRect(window, nullptr, FALSE);
+}
+
 void loadBundledSoundFont() {
     if (!gAudio) return;
     const std::wstring base = appDirectory();
@@ -2334,13 +2403,18 @@ void flashRgbPad(HWND hwnd, int pad) {
 
 void showDrumKitMenu(HWND window, int x, int y) {
     HMENU menu = CreatePopupMenu();
-    // Keep this screen focused on effect collections; acoustic and electronic drum kits are not offered here.
     const std::array<int, 2> worshipCollections{5, 6};
     for (const int index : worshipCollections) {
         const UINT id = 12000u + static_cast<UINT>(index);
-        AppendMenuW(menu, MF_STRING | (gSelectedDrumKit == index ? MF_CHECKED : 0),
+        AppendMenuW(menu, MF_STRING | (!gCustomPadPackActive && gSelectedDrumKit == index ? MF_CHECKED : 0),
                     id, DrumKitCatalog[static_cast<size_t>(index)].name);
     }
+    if (gCustomPadPackLoaded) {
+        const std::wstring label = L"Meu Pack WAV · " + gCustomPadPackName;
+        AppendMenuW(menu, MF_STRING | (gCustomPadPackActive ? MF_CHECKED : 0), 12007u, label.c_str());
+    }
+    AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(menu, MF_STRING, 12050u, L"Importar pack WAV · 16 arquivos");
     POINT screenPoint{ x, y };
     ClientToScreen(window, &screenPoint);
     const UINT selected = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON,
@@ -2348,12 +2422,22 @@ void showDrumKitMenu(HWND window, int x, int y) {
     DestroyMenu(menu);
     if (selected == 12000u + 5u || selected == 12000u + 6u) {
         gSelectedDrumKit = static_cast<int>(selected - 12000u);
+        gCustomPadPackActive = false;
         const auto& kit = DrumKitCatalog[static_cast<size_t>(gSelectedDrumKit)];
         if (gAudio) gAudio->setDrumKit(gSelectedDrumKit, kit.nativeKitId, kit.sampleBank);
-        const std::wstring ini = appDirectory() + L"\\SMK37Pro.ini";
+        const std::wstring ini = appDirectory() + L"\SMK37Pro.ini";
         const std::wstring kitValue = std::to_wstring(gSelectedDrumKit);
         WritePrivateProfileStringW(L"DrumPads", L"SelectedKit", kitValue.c_str(), ini.c_str());
+        saveCustomPadPackSettings();
         gStatusMessage = L"Kit carregado: " + std::wstring(kit.name);
+    } else if (selected == 12007u && gCustomPadPackLoaded) {
+        gSelectedDrumKit = 20;
+        gCustomPadPackActive = true;
+        if (gAudio) gAudio->setDrumKit(20, 13, 2);
+        saveCustomPadPackSettings();
+        gStatusMessage = L"Pack ativado: " + gCustomPadPackName;
+    } else if (selected == 12050u) {
+        openCustomPadPack(window);
     }
     InvalidateRect(window, nullptr, FALSE);
 }
@@ -2391,6 +2475,7 @@ void applyButton(HWND hwnd, int id, int x, int y) {
         saveLayerMixerSettings();
     }
     else if (id == BtnDrumKitSelect) showDrumKitMenu(hwnd, x, y);
+    else if (id == BtnImportPadWav) openCustomPadPack(hwnd);
     else if (id >= BtnLayerMidiLearnBase && id < BtnLayerMidiLearnBase + 4) {
         gMidiLearnFader = id - BtnLayerMidiLearnBase;
         gStatusMessage = L"Aprendendo Fader " + std::to_wstring(gMidiLearnFader + 1) + L" · mova o controle físico do SMK-37.";
@@ -2651,6 +2736,21 @@ LRESULT CALLBACK windowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPara
         gAudio->loadDrumSamplePack(0, assets + L"jazz_live", drumError);
         gAudio->loadDrumSamplePack(1, assets + L"urban_808", drumError);
         gAudio->loadDrumSamplePack(2, assets + L"house_core", drumError);
+        wchar_t customPackPath[MAX_PATH]{};
+        wchar_t customPackName[MAX_PATH]{};
+        GetPrivateProfileStringW(L"DrumPads", L"CustomPackDirectory", L"", customPackPath,
+            static_cast<DWORD>(std::size(customPackPath)), ini.c_str());
+        GetPrivateProfileStringW(L"DrumPads", L"CustomPackName", L"", customPackName,
+            static_cast<DWORD>(std::size(customPackName)), ini.c_str());
+        if (customPackPath[0] && GetPrivateProfileIntW(L"DrumPads", L"CustomPackActive", 0, ini.c_str()) != 0) {
+            if (gAudio->loadDrumSamplePack(2, customPackPath, drumError)) {
+                gCustomPadPackDirectory = customPackPath;
+                gCustomPadPackName = customPackName[0] ? customPackName : L"Meu Pack WAV";
+                gCustomPadPackLoaded = true;
+                gCustomPadPackActive = true;
+                gSelectedDrumKit = 20;
+            }
+        }
         gAudio->loadFactoryPadKit(3, 3, drumError); // Worship Atmos: long impacts, transitions and cymbal wash.
         gAudio->loadFactoryPadKit(4, 6, drumError); // Booms & Transitions: stage effects and crash.
         gAudio->loadWorshipAtmosSamples(appDirectory() + L"\\assets\\drumkits\\eagle_call.wav",
@@ -2659,8 +2759,12 @@ LRESULT CALLBACK windowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPara
         gMidi->refresh();
         connectBestMidiDevice();
         loadBundledSoundFont();
-        const auto& selectedKit = DrumKitCatalog[static_cast<size_t>(gSelectedDrumKit)];
-        gAudio->setDrumKit(gSelectedDrumKit, selectedKit.nativeKitId, selectedKit.sampleBank);
+        if (gCustomPadPackActive) {
+            gAudio->setDrumKit(20, 13, 2);
+        } else {
+            const auto& selectedKit = DrumKitCatalog[static_cast<size_t>(gSelectedDrumKit)];
+            gAudio->setDrumKit(gSelectedDrumKit, selectedKit.nativeKitId, selectedKit.sampleBank);
+        }
         setRgbMode(hwnd, gRgbMode);
         gAudio->setMasterVolume(gMasterVolume);
         if (gStartupSoundEnabled) gAudio->triggerStartupChime();
