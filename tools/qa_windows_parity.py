@@ -33,7 +33,7 @@ checks = {
     "WAV importer uses the actual engine sample-bank loader": "gAudio->loadDrumSamplePack(2, directory, error)" in ui and "BtnImportPadWav" in ui,
     "Custom kit directory and active selection persist": "CustomPackDirectory" in ui and "CustomPackActive" in ui and "gAudio->setDrumKit(20, 13, 2)" in ui,
     "Sample banks are atomically replaceable during playback": "std::array<std::shared_ptr<const PadSampleBank>, 5> padSampleBanks_" in header and "std::atomic_store_explicit(&padSampleBanks_" in engine,
-    "Active pad voices retain their immutable sample source": "std::shared_ptr<const PadSampleBank> samples" in header and "voice.samples.reset()" in engine,
+    "Active pad voices retain old immutable banks until shutdown": "std::shared_ptr<const PadSampleBank> samples" in header and "retiredPadSampleBanks_" in header and "retiredPadSampleBanks_.push_back" in engine and "voice.samples" in engine,
     "Legacy four-layer MIDI mapping saver is not duplicated": ui.count("void saveLayerMidiMappings() {") == 1,
     "Android launcher is branded SMK37 Studio": '<string name="app_name">SMK37 Studio</string>' in app_strings,
 }
