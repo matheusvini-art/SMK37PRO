@@ -1,49 +1,109 @@
-# SMK37 Companion 4.0.2
+# SMK37 Studio
 
-> **Estado atual: build de avaliação técnica. Ainda não é uma Release comercial.**
+**Estação musical digital para o controlador M-VAVE SMK-37 Pro.**
 
-O código-fonte e as compilações ficam no repositório. O APK de teste mais recente pode ser encontrado no artefato **SMK37-Companion-4.0.2-APK-Test** da execução de CI:
+O SMK37 Studio transforma o SMK-37 Pro em um controlador MIDI para tocar instrumentos, camadas, efeitos e pads gerados pelo aplicativo. O projeto reúne o aplicativo Android, o motor de áudio nativo e a documentação de instalação e validação.
 
-[⬇️ ABRIR COMPILAÇÕES E BAIXAR O APK DE TESTE](https://github.com/matheusvini-art/SMK37PRO/actions)
+[![Android CI](https://github.com/matheusvini-art/SMK37PRO/actions/workflows/android.yml/badge.svg?branch=main)](https://github.com/matheusvini-art/SMK37PRO/actions/workflows/android.yml)
+[![Windows Build](https://github.com/matheusvini-art/SMK37PRO/actions/workflows/build-windows.yml/badge.svg?branch=main)](https://github.com/matheusvini-art/SMK37PRO/actions/workflows/build-windows.yml)
 
-A página de Releases só deve ser anunciada quando existir um APK assinado com a chave estável de produção e os testes físicos essenciais tiverem sido concluídos.
+---
 
-## Instalação de avaliação
+## Baixar o aplicativo
 
-1. Abra a aba **Actions** no link acima.
-2. Escolha a execução mais recente concluída com sucesso.
-3. Na seção **Artifacts**, baixe **SMK37-Companion-4.0.2-APK-Test**.
-4. Extraia o APK e abra-o no Android. Autorize a instalação pelo navegador/gerenciador de arquivos, se o sistema solicitar.
-5. Conecte o SMK-37 Pro por USB para MIDI e áudio. A rota USB é priorizada quando o Android identifica um dispositivo compatível; a saída P2 e o fallback após desconexão precisam ser confirmados no aparelho utilizado.
+<details open>
+<summary><strong>Android — APK de avaliação</strong></summary>
 
-## Sobre esta versão
+**[ABRIR COMPILAÇÕES ANDROID E BAIXAR O APK](https://github.com/matheusvini-art/SMK37PRO/actions/workflows/android.yml?query=branch%3Amain)**
 
-- **Versão:** 4.0.2
-- **Version code:** 38
-- **Pacote Android:** com.smk37.companion
-- **Tecnologia:** Kotlin, Jetpack Compose, C++/NDK e Oboe.
-- **Projeto:** aplicativo independente para usar o SMK-37 Pro como controlador MIDI.
+1. Abra o link e selecione a execução mais recente da branch `main` com resultado **Success**.
+2. Na página da execução, localize a área **Artifacts**.
+3. Baixe o arquivo com o nome `SMK37-Companion-<versão>-APK-Test`.
+4. Abra o arquivo `.apk` no Android e autorize a instalação quando o sistema solicitar.
 
-## Assinatura de teste e produção
+O artefato de avaliação é gerado pelo GitHub Actions e fica disponível por **30 dias**. Ele é assinado com uma chave de depuração temporária do ambiente de compilação. Não é uma versão comercial nem um pacote para a Play Store. Como a chave temporária pode mudar entre compilações, talvez seja necessário remover uma instalação de teste anterior antes de instalar outra. Faça backup dos dados locais antes de desinstalar.
 
-O APK de avaliação é assinado com a chave de depuração do GitHub Actions. Ele serve para testes, mas não é adequado à Play Store. Uma futura versão assinada com outra chave pode exigir desinstalar o APK anterior e poderá apagar os dados locais.
+</details>
 
-Para gerar APK/AAB de produção, configure em **Settings → Secrets and variables → Actions**:
+<details>
+<summary><strong>Versão oficial — quando publicada</strong></summary>
 
-- KEYSTORE_BASE64
-- KEYSTORE_PASSWORD
-- KEY_ALIAS
-- KEY_PASSWORD
+**[ABRIR A PÁGINA DE RELEASES](https://github.com/matheusvini-art/SMK37PRO/releases/latest)**
 
-Nunca envie o arquivo de chave nem as senhas para o repositório.
+Uma versão oficial só será anunciada depois da configuração da chave permanente de assinatura e da confirmação dos testes físicos essenciais. A página de Releases é o local indicado para baixar versões estáveis, com notas de versão e um APK de nome fixo.
 
-## Estado de validação
+</details>
 
-Consulte [PROGRESSO.md](PROGRESSO.md) para distinguir recursos presentes no código, verificações automatizadas e testes que ainda exigem o SMK-37 Pro e aparelhos Android reais. Latência, compatibilidade física, fluidez e sessões longas não são declaradas como comprovadas sem medição no equipamento.
+**Estado do código na branch `main`:** versão Android `4.1.8` · `versionCode 48`. O número do pacote pode mudar conforme novas compilações.
+
+Para instruções com imagens de tela do GitHub, instalação, atualização e solução de problemas, consulte [Guia de downloads](docs/DOWNLOADS.md).
+
+## O que o projeto oferece
+
+- **Timbres:** biblioteca de instrumentos SoundFont, categorias, favoritos e teclado virtual.
+- **Performance:** oito camadas independentes e controle de volume, oitava e atribuição de faders.
+- **Pads:** matriz 4×4 com 16 pads, kits, samples WAV e ajustes individuais.
+- **Mixer e efeitos:** controles por camada e processamento master.
+- **MIDI e hardware:** conexão USB, aprendizado de controles e comunicação com os LEDs RGB do controlador.
+- **Áudio:** motor nativo C++/NDK com Oboe, seleção de saída e recuperação da sessão.
+- **Studio:** recursos de gravação de mídia integrados ao aplicativo.
+
+A presença de uma tela ou de uma rotina no código não significa que a função já foi aprovada em todos os aparelhos. Compatibilidade USB, saída P2 do controlador, latência, reconexão e comportamento em apresentações precisam ser validados no hardware real.
+
+## Compatibilidade e tecnologia
+
+| Item | Informação |
+|---|---|
+| Plataforma principal | Android |
+| Android mínimo declarado | 7.0 (API 24) |
+| Pacote | `com.smk37.companion` |
+| Arquitetura | Kotlin, Jetpack Compose e Material 3 |
+| Áudio nativo | C++/NDK e Oboe |
+| ABIs configuradas | `arm64-v8a` e `x86_64` |
+| Build Android | GitHub Actions |
+
+O SMK-37 Pro é tratado como controlador MIDI. O aplicativo gera os sons. Quando conectado, o sistema tenta utilizar a saída de áudio USB compatível; a rota efetiva e a saída P2 precisam ser conferidas no próprio aparelho.
+
+## Teste antes de usar ao vivo
+
+Use o [checklist de validação física](docs/TESTE-FISICO-SMK37.md) para testar separadamente:
+
+- teclas, notas simultâneas e ausência de notas duplicadas;
+- faders, knobs, MIDI Learn e oito camadas;
+- áudio USB, saída P2, reconexão e fallback para o Android;
+- os 16 pads, kits e samples personalizados;
+- efeitos e iluminação RGB;
+- gravação, salvamento e sincronismo de áudio/vídeo;
+- celular em retrato e tablet em retrato e paisagem.
+
+Consulte também [PROGRESSO.md](PROGRESSO.md) para distinguir recursos implementados, verificações automatizadas e validações ainda pendentes.
+
+## Desenvolvimento e qualidade
+
+O fluxo Android executa verificações de contratos do projeto, testes unitários, lint, compilação do APK instalável e validações do pacote nativo. O fluxo Windows é separado. Um build verde comprova a execução das verificações automatizadas daquele commit — não substitui o teste com teclado, cabo, celular ou tablet.
+
+Antes de publicar uma versão comercial:
+
+1. conclua o checklist físico;
+2. configure os quatro segredos de assinatura em **Settings → Secrets and variables → Actions**: `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS` e `KEY_PASSWORD`;
+3. execute o workflow Android manualmente e solicite a publicação somente depois de confirmar os testes físicos.
+
+**Nunca** envie keystores, senhas ou certificados privados para o repositório.
 
 ## Documentação
 
-- [Relatório de progresso e validação](PROGRESSO.md)
+- [Guia de downloads e instalação](docs/DOWNLOADS.md)
+- [Checklist de validação física](docs/TESTE-FISICO-SMK37.md)
+- [Relatório de progresso](PROGRESSO.md)
+- [Especificação de UX/UI](DESIGN-SPEC-SMK37-STUDIO.md)
+- [Refinamento de experiência](UX-REFINEMENT-SMK37-STUDIO.md)
 - [Licenças e créditos de áudio](LICENSES.md)
+- [Política de privacidade — PT-BR](docs/PRIVACY-POLICY-PT-BR.md)
 - [Checklist de publicação na Play Store](docs/PLAY-STORE-RELEASE-CHECKLIST.md)
-- [Política de privacidade](docs/PRIVACY-POLICY-PT-BR.md)
+
+## Problemas, sugestões e contribuições
+
+Relate falhas com o modelo do aparelho, versão Android, versão do aplicativo, forma de conexão e etapas para reproduzir. Não publique dados pessoais, arquivos privados ou chaves de assinatura em issues.
+
+- [Abrir uma issue](https://github.com/matheusvini-art/SMK37PRO/issues)
+- [Ver o código-fonte](https://github.com/matheusvini-art/SMK37PRO)

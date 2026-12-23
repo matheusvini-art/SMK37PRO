@@ -4,6 +4,9 @@ on:
   push:
     branches: [ "main" ]
     paths:
+      - ".github/workflows/**"
+      - "README.md"
+      - "docs/**"
       - "app/**"
       - "gradle/**"
       - "gradlew"
@@ -15,6 +18,11 @@ on:
     inputs:
       publish_release:
         description: "Publish the final APK/AAB after the physical SMK-37 QA is complete"
+        required: false
+        default: false
+        type: boolean
+      physical_hardware_qa_confirmed:
+        description: "Confirm that the SMK-37, USB audio, MIDI, pads, RGB and phone/tablet checks were completed on real hardware"
         required: false
         default: false
         type: boolean
@@ -292,8 +300,15 @@ jobs:
           echo "::error::A publicação comercial exige os quatro secrets de assinatura permanente: KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS e KEY_PASSWORD."
           exit 1
 
+      - name: Require physical hardware QA confirmation
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_release == true && inputs.physical_hardware_qa_confirmed != true
+        shell: bash
+        run: |
+          echo "::error::A publicação exige confirmação manual de testes físicos concluídos no SMK-37 Pro, em telefone e tablet."
+          exit 1
+
       - name: Prepare the single public download
-        if: github.event_name == 'workflow_dispatch' && inputs.publish_release == true && steps.release-signing.outputs.configured == 'true'
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_release == true && inputs.physical_hardware_qa_confirmed == true && steps.release-signing.outputs.configured == 'true'
         id: public-apk
         shell: bash
         run: |
@@ -326,7 +341,7 @@ jobs:
           test -s "$RUNNER_TEMP/smk37-public-release/SMK37-Companion.apk"
 
       - name: Publish the single SMK37 download
-        if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.publish_release == true && steps.release-signing.outputs.configured == 'true'
+        if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.publish_release == true && inputs.physical_hardware_qa_confirmed == true && steps.release-signing.outputs.configured == 'true'
         uses: softprops/action-gh-release@v2
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
