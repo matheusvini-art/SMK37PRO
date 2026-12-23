@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.smk37.companion.data.CompanionPreset
 import com.smk37.companion.ui.components.DrumPadGrid
+import com.smk37.companion.ui.components.DiagnosticsSection
 import com.smk37.companion.ui.components.EffectsSection
 import com.smk37.companion.ui.components.FaderLayerMixerSection
 import com.smk37.companion.ui.components.GlobalKnobControlSection
@@ -181,6 +182,9 @@ fun StageScreen(
     onToggleSequencerStep: (Int, Int) -> Unit,
     onClearSequencerPattern: () -> Unit,
     onToggleSequencerPlayback: () -> Unit,
+    onTestAudioOutput: () -> Unit,
+    onTestLedOutput: () -> Unit,
+    onExportDiagnostics: () -> Unit,
     modifier: Modifier = Modifier,
     section: WorkspaceSection = WorkspaceSection.TOCAR,
     onNavigate: (WorkspaceSection) -> Unit = {}
@@ -365,6 +369,15 @@ fun StageScreen(
                         }
                     }
                     WorkspaceSection.AJUSTES -> {
+                        item {
+                            DiagnosticsSection(
+                                uiState = uiState,
+                                onTestAudio = onTestAudioOutput,
+                                onTestLed = onTestLedOutput,
+                                onTestFader = onTestFader,
+                                onExportReport = onExportDiagnostics
+                            )
+                        }
                         item {
                             SectionIntro("MIDI E CONTROLES", "Aprenda knobs e faders com o teclado conectado. O CC aprendido fica reservado ao controle selecionado.")
                             FaderLayerMixerSection(
