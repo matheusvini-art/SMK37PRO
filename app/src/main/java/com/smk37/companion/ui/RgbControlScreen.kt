@@ -159,9 +159,9 @@ fun RgbControlScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(GraphiteCard, RoundedCornerShape(12.dp))
-                    .border(1.dp, GraphiteBorder, RoundedCornerShape(12.dp))
-                    .padding(12.dp),
+                    .background(GraphiteCard, RoundedCornerShape(20.dp))
+                    .border(1.dp, GraphiteBorder, RoundedCornerShape(20.dp))
+                    .padding(horizontal = 18.dp, vertical = 18.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Row(
@@ -326,9 +326,9 @@ fun RgbControlScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(GraphiteCard, RoundedCornerShape(12.dp))
-                    .border(1.dp, GraphiteBorder, RoundedCornerShape(12.dp))
-                    .padding(12.dp),
+                    .background(GraphiteCard, RoundedCornerShape(20.dp))
+                    .border(1.dp, GraphiteBorder, RoundedCornerShape(20.dp))
+                    .padding(horizontal = 18.dp, vertical = 18.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
@@ -337,13 +337,13 @@ fun RgbControlScreen(
                     color = PureWhite
                 )
 
-                for (row in 0 until 2) {
+                for (row in 0 until 4) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        for (col in 0 until 8) {
-                            val idx = row * 8 + col
+                        for (col in 0 until 4) {
+                            val idx = row * 4 + col
                             val pad = preset.pads.firstOrNull { it.padIndex == idx }
                             val c = Color(pad?.colorHex ?: 0xFFF2B968)
                             val isSelected = selectedPadIndex == idx
@@ -351,7 +351,7 @@ fun RgbControlScreen(
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(44.dp)
+                                    .height(52.dp)
                                     .background(c.copy(alpha = 0.25f), RoundedCornerShape(8.dp))
                                     .border(
                                         width = if (isSelected) 2.5.dp else 1.dp,
