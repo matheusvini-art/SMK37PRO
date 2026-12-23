@@ -24,6 +24,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Piano
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Button
@@ -833,10 +834,23 @@ private fun PerformanceHome(
             Text(selectedTimbre.substringAfter(':', selectedTimbre).trim(), color = PureWhite, style = if (phone) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text("Banco principal  ·  ${preset.soundFontLabel}", color = LimeAccent, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    HomeAction("Sons", "Biblioteca", Icons.Default.Piano, Modifier.weight(1f)) { onNavigate(WorkspaceSection.SONS) }
-                    HomeAction("Mixer e FX", "Camadas", Icons.Default.Tune, Modifier.weight(1f)) { onNavigate(WorkspaceSection.MIXER_E_FX) }
-                    HomeAction("Ajustes", "MIDI e RGB", Icons.Default.GridView, Modifier.weight(1f)) { onNavigate(WorkspaceSection.AJUSTES) }
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        HomeAction("Timbres", "Biblioteca de instrumentos", Icons.Default.Piano, Modifier.weight(1f)) {
+                            onNavigate(WorkspaceSection.SONS)
+                        }
+                        HomeAction("Drum Pads", "Kits e samples", Icons.Default.GridView, Modifier.weight(1f)) {
+                            onNavigate(WorkspaceSection.PADS)
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        HomeAction("Mixer", "Oito camadas independentes", Icons.Default.Tune, Modifier.weight(1f)) {
+                            onNavigate(WorkspaceSection.MIXER_E_FX)
+                        }
+                        HomeAction("Efeitos", "Insert e processamento master", Icons.Default.GraphicEq, Modifier.weight(1f)) {
+                            onNavigate(WorkspaceSection.EFEITOS)
+                        }
+                    }
                 }
             }
         }
@@ -926,22 +940,24 @@ private fun HomeAction(
     onClick: () -> Unit
 ) {
     Surface(
-        modifier = modifier.heightIn(min = 72.dp).clickable(onClick = onClick),
+        modifier = modifier.heightIn(min = 84.dp).clickable(onClick = onClick),
         color = GraphiteSurface,
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(16.dp),
         border = androidx.compose.foundation.BorderStroke(1.dp, GraphiteBorder)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Icon(
-                imageVector = icon,
+            Surface(color = LimeAccent.copy(alpha = 0.12f), shape = RoundedCornerShape(11.dp)) {
+                Icon(
+                    imageVector = icon,
                 contentDescription = null,
                 tint = LimeAccent,
-                modifier = Modifier.size(20.dp)
-            )
+                    modifier = Modifier.padding(9.dp).size(21.dp)
+                )
+            }
             Column(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(2.dp)
@@ -957,8 +973,8 @@ private fun HomeAction(
                 Text(
                     subtitle,
                     color = SoftGray,
-                    style = MaterialTheme.typography.labelSmall,
-                    maxLines = 1,
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
             }
