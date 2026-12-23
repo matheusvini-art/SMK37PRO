@@ -112,30 +112,13 @@ jobs:
         with:
           path: app/.cxx
           key: smk37-cxx-v1-${{ runner.os }}-ndk28-${{ hashFiles('app/src/main/cpp/**', 'app/build.gradle.kts') }}
-      - name: Detect affected QA checks
-        id: qa-scope
+      - name: Run the complete QA suite
         shell: bash
-        env:
-          EVENT_BEFORE: ${{ github.event.before }}
         run: |
           set -euo pipefail
-          RUN_TESTS=false
-          RUN_LINT=false
-          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" || -z "${EVENT_BEFORE:-}" || "$EVENT_BEFORE" == "0000000000000000000000000000000000000000" ]]; then
-            RUN_TESTS=true
-            RUN_LINT=true
-          else
-            CHANGED="$(git diff --name-only "$EVENT_BEFORE" "$GITHUB_SHA")"
-            if printf '%s\n' "$CHANGED" | grep -Eq '^(app/src/(main|test)/.*\.kt|tools/.*|gradle/.*|gradlew|gradle\.properties|build\.gradle\.kts|settings\.gradle\.kts)$'; then
-              RUN_TESTS=true
-            fi
-            if printf '%s\n' "$CHANGED" | grep -Eq '^app/src/main/(java/.*/ui/|res/|AndroidManifest\.xml)|^app/src/main/java/.*/ui/|^app/src/main/AndroidManifest\.xml|^app/build\.gradle\.kts$|^gradle/|^settings\.gradle\.kts$|^build\.gradle\.kts$'; then
-              RUN_LINT=true
-            fi
-          fi
-          echo "RUN_TESTS=$RUN_TESTS" >> "$GITHUB_ENV"
-          echo "RUN_LINT=$RUN_LINT" >> "$GITHUB_ENV"
-          echo "Affected checks: unit-tests=$RUN_TESTS lint=$RUN_LINT"
+          echo "RUN_TESTS=true" >> "$GITHUB_ENV"
+          echo "RUN_LINT=true" >> "$GITHUB_ENV"
+          echo "Full QA enabled: unit tests and lint run on every package build."
       - name: Verify source-level MIDI, audio and performance contracts
         shell: bash
         run: |
@@ -241,13 +224,14 @@ jobs:
           fi
 
       - name: Build optimized Release APK and Play Store AAB
-        if: github.event_name == 'workflow_dispatch' && inputs.publish_release == true
+        if: success()
         shell: bash
         env:
           SMK37_RELEASE_KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           SMK37_RELEASE_STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           SMK37_RELEASE_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           SMK37_RELEASE_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          SIGNING_CONFIGURED: ${{ steps.release-signing.outputs.configured }}
         run: |
           set -euo pipefail
           cd "$PROJECT_DIR"
@@ -263,15 +247,51 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" manifest debuggable "$RELEASE_APK" | grep -Fx "false"
           "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 -v 4 "$RELEASE_APK" > "$RUNNER_TEMP/release-zipalign.log"
 
-          if [[ -n "${SMK37_RELEASE_KEYSTORE_BASE64:-}" && -n "${SMK37_RELEASE_STORE_PASSWORD:-}" && -n "${SMK37_RELEASE_KEY_ALIAS:-}" && -n "${SMK37_RELEASE_KEY_PASSWORD:-}" ]]; then
+          mkdir -p "$PROJECT_DIR/dist/release"
+          if [[ "$SIGNING_CONFIGURED" == "true" ]]; then
             "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "$RELEASE_APK"
             jarsigner -verify "$RELEASE_AAB" >/dev/null
-            echo "SIGNED_RELEASE_APK=$RELEASE_APK" >> "$GITHUB_ENV"
-            echo "SIGNED_RELEASE_AAB=$RELEASE_AAB" >> "$GITHUB_ENV"
+            suffix=""
+            echo "Release APK and Play Store AAB are signed with the configured production key."
+          else
+            suffix="-UNSIGNED"
+            echo "::warning::Release APK/AAB were built but are unsigned. Configure the permanent production keystore before Play Store distribution."
           fi
 
+          cp "$RELEASE_APK" "$PROJECT_DIR/dist/release/SMK37-Companion-${APP_VERSION_NAME}-Release${suffix}.apk"
+          cp "$RELEASE_AAB" "$PROJECT_DIR/dist/release/SMK37-Companion-${APP_VERSION_NAME}-PlayStore${suffix}.aab"
+          {
+            echo "SMK37 Companion ${APP_VERSION_NAME}"
+            echo "versionCode: ${APP_VERSION_CODE}"
+            echo "Release build: successful"
+            echo "Production signed: ${SIGNING_CONFIGURED}"
+            echo "Debug APK: app/build/outputs/apk/debug/app-debug.apk"
+            echo "Release APK: $(basename "$PROJECT_DIR"/dist/release/*.apk)"
+            echo "Play Store AAB: $(basename "$PROJECT_DIR"/dist/release/*.aab)"
+            if [[ "$SIGNING_CONFIGURED" != "true" ]]; then
+              echo "The APK/AAB are UNSIGNED and are evaluation packages only, not Play Store upload files."
+            fi
+            echo "Physical SMK-37/M34 verification is not performed by cloud CI."
+          } > "$PROJECT_DIR/dist/release/BUILD-INFO.txt"
+
+      - name: Upload optimized Release APK and Play Store AAB
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: SMK37-Companion-${{ env.APP_VERSION_NAME }}-Release-APK-AAB
+          path: ${{ env.PROJECT_DIR }}/dist/release/*
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Refuse public release without permanent signing key
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_release == true && steps.release-signing.outputs.configured != 'true'
+        shell: bash
+        run: |
+          echo "::error::A publicação comercial exige os quatro secrets de assinatura permanente: KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS e KEY_PASSWORD."
+          exit 1
+
       - name: Prepare the single public download
-        if: github.event_name == 'workflow_dispatch' && inputs.publish_release == true
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_release == true && steps.release-signing.outputs.configured == 'true'
         id: public-apk
         shell: bash
         run: |
@@ -304,7 +324,7 @@ jobs:
           test -s "$RUNNER_TEMP/smk37-public-release/SMK37-Companion.apk"
 
       - name: Publish the single SMK37 download
-        if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.publish_release == true
+        if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.publish_release == true && steps.release-signing.outputs.configured == 'true'
         uses: softprops/action-gh-release@v2
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
@@ -320,7 +340,7 @@ jobs:
           fail_on_unmatched_files: true
 
       - name: Upload signed Play Store AAB (internal build artifact)
-        if: steps.release-signing.outputs.configured == 'true' && github.event_name == 'workflow_dispatch' && inputs.publish_release == true
+        if: steps.release-signing.outputs.configured == 'true' && success()
         uses: actions/upload-artifact@v4
         with:
           name: SMK37-Play-Store-AAB-${{ env.APP_VERSION_NAME }}
