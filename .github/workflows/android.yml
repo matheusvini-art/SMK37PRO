@@ -508,7 +508,7 @@ jobs:
                   store = read("data/PresetDataStore.kt")
                   self.assertIn("ignoreUnknownKeys = true", store)
                   self.assertIn("json.decodeFromString<List<CompanionPreset>>(raw)", store)
-                  self.assertIn("json.encodeToString(presets)", store)
+                  self.assertIn("json.encodeToString(presets.map(PresetLayerMigration::normalize))", store)
                   self.assertIn('stringPreferencesKey("presets_json")', store)
 
               def test_usb_audio_recovery_contract_exists(self):
