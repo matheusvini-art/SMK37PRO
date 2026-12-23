@@ -26,6 +26,21 @@ O artefato de avaliação é gerado pelo GitHub Actions e fica disponível por *
 </details>
 
 <details>
+<summary><strong>Windows 10/11 — pacote x64</strong></summary>
+
+**[ABRIR COMPILAÇÕES WINDOWS E BAIXAR O ZIP](https://github.com/matheusvini-art/SMK37PRO/actions/workflows/build-windows.yml?query=branch%3Amain)**
+
+1. Abra a execução mais recente da branch `main` com resultado **Success**.
+2. Em **Artifacts**, baixe `SMK37Pro-Windows-x64`.
+3. Extraia o ZIP inteiro para uma pasta.
+4. Mantenha a pasta `assets` ao lado do executável.
+5. Abra `SMK37Pro.exe`.
+
+O pacote é destinado ao Windows 10/11 x64 e fica disponível por 30 dias como artefato do GitHub Actions. Consulte o [guia de downloads](docs/DOWNLOADS.md) para os primeiros passos e diagnóstico.
+
+</details>
+
+<details>
 <summary><strong>Versão oficial — quando publicada</strong></summary>
 
 **[ABRIR A PÁGINA DE RELEASES](https://github.com/matheusvini-art/SMK37PRO/releases/latest)**

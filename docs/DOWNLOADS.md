@@ -14,6 +14,17 @@
 
 A assinatura de depuração do ambiente de compilação pode ser diferente entre duas execuções. Por isso, uma atualização de teste pode não instalar por cima da versão anterior. Antes de desinstalar, exporte ou faça backup dos timbres, cenas e configurações que deseja preservar.
 
+## Windows 10/11 x64: baixar o pacote ZIP
+
+1. Acesse [Compilações Windows no GitHub Actions](https://github.com/matheusvini-art/SMK37PRO/actions/workflows/build-windows.yml?query=branch%3Amain).
+2. Abra a execução mais recente da branch `main) com resultado **Success**.
+3. Em **Artifacts**, baixe `SMK37Pro-Windows-x64`.
+4. Extraia o ZIP para uma pasta. Não execute o aplicativo dentro do arquivo compactado.
+5. Confira se `SMK37Pro.exe` e a pasta `assets` estão lado a lado.
+6. Abra `SMK37Pro.exe`.
+
+O pacote contém o executável, SoundFont e licença, áudio de inicialização, kits de bateria, créditos e avisos de terceiros. O artefato é mantido pelo GitHub por 30 dias.
+
 ## Versão oficial
 
 Quando houver uma versão estável publicada, ela estará em [Releases](https://github.com/matheusvini-art/SMK37PRO/releases/latest). A página deverá apresentar:
