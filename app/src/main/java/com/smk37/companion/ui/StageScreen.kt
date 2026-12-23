@@ -1,0 +1,698 @@
+package com.smk37.companion.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.Piano
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.smk37.companion.data.CompanionPreset
+import com.smk37.companion.ui.components.DrumPadGrid
+import com.smk37.companion.ui.components.EffectsSection
+import com.smk37.companion.ui.components.FaderLayerMixerSection
+import com.smk37.companion.ui.components.GlobalKnobControlSection
+import com.smk37.companion.ui.components.PianoKeyboardPreview
+import com.smk37.companion.ui.components.PadKitLibrarySection
+import com.smk37.companion.ui.components.SynthSection
+import com.smk37.companion.ui.theme.CyanAccent
+import com.smk37.companion.ui.theme.GraphiteBorder
+import com.smk37.companion.ui.theme.GraphiteCard
+import com.smk37.companion.ui.theme.GraphiteSurface
+import com.smk37.companion.ui.theme.LimeAccent
+import com.smk37.companion.ui.theme.LimeDarkText
+import com.smk37.companion.ui.theme.MidiOnline
+import com.smk37.companion.ui.theme.PureWhite
+import com.smk37.companion.ui.theme.SoftGray
+import kotlin.math.roundToInt
+
+@Composable
+fun StageScreen(
+    uiState: MainUiState,
+    onPickSoundFont: () -> Unit,
+    onSelectSoundFontPreset: (Int) -> Unit,
+    onToggleSoundFontFavorite: (Int) -> Unit,
+    onMasterVolumeChange: (Float) -> Unit,
+    onOctaveChange: (Int) -> Unit,
+    onKeyDown: (Int) -> Unit,
+    onKeyUp: (Int) -> Unit,
+    onTriggerPad: (Int) -> Unit,
+    onReleasePad: (Int) -> Unit,
+    onUpdatePadSettings: (Int, String, Float, Float, Boolean) -> Unit,
+    onPickWavForPad: (Int) -> Unit,
+    onImportWavPack: () -> Unit,
+    onPadVolumeChange: (Int, Float) -> Unit,
+    onLoadOptionalEagleSample: (Int) -> Unit,
+    onClearFaderMapping: (Int) -> Unit,
+    onClearGlobalControl: (Int) -> Unit,
+    onSelectPreset: (String) -> Unit,
+    onToggleFavorite: () -> Unit,
+    onBpmChange: (Int) -> Unit,
+    onPanicStop: () -> Unit,
+    onRestartAudio: () -> Unit,
+    onDelaySyncChange: (Boolean) -> Unit,
+    onDelayDivisionChange: (String) -> Unit,
+    padMidiChannel: Int,
+    padBaseNote: Int,
+    onSelectPadKit: (String) -> Unit,
+    onSelectRhythmPack: (String) -> Unit,
+    onPadMidiChannelChange: (Int) -> Unit,
+    onPadBaseNoteChange: (Int) -> Unit,
+    delayMix: Float,
+    delayFeedback: Float,
+    delayTimeMs: Int,
+    eqLowDb: Float,
+    eqMidDb: Float,
+    eqHighDb: Float,
+    reverbMix: Float,
+    reverbSize: Float,
+    reverbDamping: Float,
+    chorusMix: Float,
+    chorusRate: Float,
+    drive: Float,
+    stereoWidth: Float,
+    effectSceneId: String,
+    onDelayChange: (Float) -> Unit,
+    onDelayFeedbackChange: (Float) -> Unit,
+    onDelayTimeChange: (Int) -> Unit,
+    onEqLowChange: (Float) -> Unit,
+    onEqMidChange: (Float) -> Unit,
+    onEqHighChange: (Float) -> Unit,
+    onReverbChange: (Float) -> Unit,
+    onReverbSizeChange: (Float) -> Unit,
+    onReverbDampingChange: (Float) -> Unit,
+    onChorusChange: (Float) -> Unit,
+    onChorusRateChange: (Float) -> Unit,
+    onDriveChange: (Float) -> Unit,
+    onStereoWidthChange: (Float) -> Unit,
+    onApplyEffectScene: (String) -> Unit,
+    faderCcNumbers: List<Int?>,
+    faderLayerTargets: List<Int>,
+    faderVolumes: List<Float>,
+    learningFaderIndex: Int?,
+    testingFaderIndex: Int?,
+    onLearnFader: (Int) -> Unit,
+    onTestFader: (Int) -> Unit,
+    onSelectFaderLayer: (Int, Int) -> Unit,
+    onSelectLayerProgram: (Int, Int) -> Unit,
+    onSelectLayerOctave: (Int, Int) -> Unit,
+    modulationEnabled: Boolean,
+    modulationCcNumber: Int,
+    modulationValue: Int,
+    learningModulation: Boolean,
+    onLearnModulation: () -> Unit,
+    onModulationEnabledChange: (Boolean) -> Unit,
+    patchModeEnabled: Boolean,
+    patchTargetLayer: Int,
+    lastPatchProgram: Int?,
+    onPatchModeEnabledChange: (Boolean) -> Unit,
+    onPatchTargetLayerChange: (Int) -> Unit,
+    globalMidiBindings: List<String?>,
+    learningGlobalControlIndex: Int?,
+    onLearnGlobalControl: (Int) -> Unit,
+    ambienceEnabled: Boolean,
+    onAmbienceEnabledChange: (Boolean) -> Unit,
+    onSelectRgbMode: (com.smk37.companion.midi.RgbLightingMode) -> Unit,
+    onToggleRgbFavorite: (com.smk37.companion.midi.RgbLightingMode) -> Unit,
+    rgbFavoriteModeIds: Set<String>,
+    onSelectPadColor: (Int, Color) -> Unit,
+    onApplyColorToAll: (Color) -> Unit,
+    onPushRgbNow: () -> Unit,
+    onStartupSoundEnabledChange: (Boolean) -> Unit,
+    onExportBackup: () -> Unit,
+    onImportBackup: () -> Unit,
+    onOpenStudio: () -> Unit,
+    modifier: Modifier = Modifier,
+    section: WorkspaceSection = WorkspaceSection.TOCAR,
+    onNavigate: (WorkspaceSection) -> Unit = {}
+) {
+    val preset = uiState.activePreset
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val phone = maxWidth < 600.dp
+        val landscapeLayout = maxWidth > maxHeight
+        val horizontalInset = if (phone) 12.dp else 22.dp
+        val contentWidth = if (phone) maxWidth else 1280.dp
+        val padHeight = (maxHeight * 0.54f).coerceIn(250.dp, 480.dp)
+        Column(
+            modifier = Modifier.fillMaxSize().padding(horizontal = horizontalInset, vertical = if (phone) 8.dp else 16.dp),
+            verticalArrangement = Arrangement.spacedBy(if (phone) 10.dp else 16.dp)
+        ) {
+            ScreenHeading(section = section, phone = phone)
+            LazyColumn(
+                modifier = Modifier.fillMaxWidth().widthIn(max = contentWidth).align(Alignment.CenterHorizontally),
+                contentPadding = PaddingValues(bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(if (phone) 12.dp else 18.dp)
+            ) {
+                when (section) {
+                    WorkspaceSection.TOCAR -> {
+                        item {
+                            PerformanceHome(
+                                uiState = uiState,
+                                onKeyDown = onKeyDown,
+                                onKeyUp = onKeyUp,
+                                onBpmChange = onBpmChange,
+                                onMasterVolumeChange = onMasterVolumeChange,
+                                onPanicStop = onPanicStop,
+                                onRestartAudio = onRestartAudio,
+                                onNavigate = onNavigate,
+                                onOpenStudio = onOpenStudio,
+                                phone = phone
+                            )
+                        }
+                        item {
+                            Surface(
+                                modifier = Modifier.fillMaxWidth().height(padHeight),
+                                color = GraphiteSurface,
+                                shape = RoundedCornerShape(22.dp),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, GraphiteBorder)
+                            ) {
+                                DrumPadGrid(
+                                    landscapeLayout = landscapeLayout,
+                                    showKitManagement = false,
+                                    pads = preset.pads,
+                                    lastTriggeredPad = uiState.lastTriggeredPad,
+                                    activePadFlashes = uiState.activePadFlashes,
+                                    animatedPadIndex = uiState.animatedPadIndex,
+                                    padMidiChannel = padMidiChannel,
+                                    padBaseNote = padBaseNote,
+                                    padKitId = preset.padKitId,
+                                    padPackLabels = preset.padPackSamples.filter { it.kitId == preset.padKitId }.associate { it.padIndex to it.label },
+                                    loadedPackSampleCount = preset.padPackSamples.count { it.kitId == preset.padKitId },
+                                    onSelectPadKit = onSelectPadKit,
+                                    onPadMidiChannelChange = onPadMidiChannelChange,
+                                    onPadBaseNoteChange = onPadBaseNoteChange,
+                                    onTriggerPad = onTriggerPad,
+                                    onReleasePad = onReleasePad,
+                                    onUpdatePadSettings = onUpdatePadSettings,
+                                    onPickWavForPad = onPickWavForPad,
+                                    onImportWavPack = onImportWavPack,
+                                    onPadVolumeChange = onPadVolumeChange,
+                                    modifier = Modifier.fillMaxSize().padding(8.dp)
+                                )
+                            }
+                        }
+                    }
+                    WorkspaceSection.SONS -> {
+                        item {
+                            SynthSection(
+                                preset = preset,
+                                soundFontPresets = uiState.soundFontPresets,
+                                activeNotes = uiState.activeNotes,
+                                onPickSoundFont = onPickSoundFont,
+                                onSelectSoundFontPreset = onSelectSoundFontPreset,
+                                onToggleFavorite = onToggleSoundFontFavorite,
+                                onOctaveChange = onOctaveChange,
+                                onKeyDown = onKeyDown,
+                                onKeyUp = onKeyUp,
+                                onSelectRhythmPack = onSelectRhythmPack
+                            )
+                        }
+                        item {
+                            PadKitLibrarySection(
+                                selectedKitId = preset.padKitId,
+                                loadedSampleCount = preset.padPackSamples.count { it.kitId == preset.padKitId },
+                                onSelectKit = onSelectPadKit,
+                                onImportPack = onImportWavPack,
+                                onImportPad = onPickWavForPad,
+                                onLoadOptionalEagle = onLoadOptionalEagleSample
+                            )
+                        }
+                    }
+                    WorkspaceSection.MIXER_E_FX -> {
+                        item {
+                            SectionIntro("MIXER DAS CAMADAS", "Os quatro faders controlam piano acústico, synth/pad, piano elétrico e baixo.")
+                            FaderLayerMixerSection(
+                                ccNumbers = faderCcNumbers,
+                                isMidiConnected = uiState.isMidiConnected,
+                                faderLayerTargets = faderLayerTargets,
+                                volumes = faderVolumes,
+                                programs = preset.layerPrograms,
+                                octaveShifts = preset.layerOctaves,
+                                learningIndex = learningFaderIndex,
+                                testingIndex = testingFaderIndex,
+                                onLearn = onLearnFader,
+                                onTest = onTestFader,
+                                onClearMapping = onClearFaderMapping,
+                                onSelectFaderLayer = onSelectFaderLayer,
+                                onSelectProgram = onSelectLayerProgram,
+                                onSelectOctave = onSelectLayerOctave,
+                                modulationEnabled = modulationEnabled,
+                                modulationCcNumber = modulationCcNumber,
+                                modulationValue = modulationValue,
+                                learningModulation = learningModulation,
+                                onLearnModulation = onLearnModulation,
+                                onModulationEnabledChange = onModulationEnabledChange,
+                                patchModeEnabled = patchModeEnabled,
+                                patchTargetLayer = patchTargetLayer,
+                                lastPatchProgram = lastPatchProgram,
+                                onPatchModeEnabledChange = onPatchModeEnabledChange,
+                                onPatchTargetLayerChange = onPatchTargetLayerChange,
+                                showControllerSections = false
+                            )
+                        }
+                        item {
+                            SectionIntro("EFEITOS E CENAS", "Ajuste a ambiência geral e salve o resultado em uma cena.")
+                            EffectsSection(
+                                delayMix = delayMix, delayFeedback = delayFeedback, delayTimeMs = delayTimeMs,
+                                eqLowDb = eqLowDb, eqMidDb = eqMidDb, eqHighDb = eqHighDb,
+                                bpm = preset.bpm, delaySyncEnabled = preset.delaySyncEnabled, delayDivision = preset.delayDivision,
+                                reverbMix = reverbMix, reverbSize = reverbSize, reverbDamping = reverbDamping,
+                                chorusMix = chorusMix, chorusRate = chorusRate, drive = drive, stereoWidth = stereoWidth,
+                                sceneId = effectSceneId,
+                                onDelayChange = onDelayChange, onDelayFeedbackChange = onDelayFeedbackChange,
+                                onDelayTimeChange = onDelayTimeChange, onEqLowChange = onEqLowChange,
+                                onEqMidChange = onEqMidChange, onEqHighChange = onEqHighChange,
+                                onDelaySyncChange = onDelaySyncChange, onDelayDivisionChange = onDelayDivisionChange,
+                                onReverbChange = onReverbChange, onReverbSizeChange = onReverbSizeChange,
+                                onReverbDampingChange = onReverbDampingChange, onChorusChange = onChorusChange,
+                                onChorusRateChange = onChorusRateChange, onDriveChange = onDriveChange,
+                                onStereoWidthChange = onStereoWidthChange, onApplyScene = onApplyEffectScene
+                            )
+                        }
+                    }
+                    WorkspaceSection.AJUSTES -> {
+                        item {
+                            SectionIntro("MIDI E CONTROLES", "Aprenda knobs e faders com o teclado conectado. O CC aprendido fica reservado ao controle selecionado.")
+                            FaderLayerMixerSection(
+                                ccNumbers = faderCcNumbers,
+                                isMidiConnected = uiState.isMidiConnected,
+                                faderLayerTargets = faderLayerTargets,
+                                volumes = faderVolumes,
+                                programs = preset.layerPrograms,
+                                octaveShifts = preset.layerOctaves,
+                                learningIndex = learningFaderIndex,
+                                testingIndex = testingFaderIndex,
+                                onLearn = onLearnFader,
+                                onTest = onTestFader,
+                                onClearMapping = onClearFaderMapping,
+                                onSelectFaderLayer = onSelectFaderLayer,
+                                onSelectProgram = onSelectLayerProgram,
+                                onSelectOctave = onSelectLayerOctave,
+                                modulationEnabled = modulationEnabled,
+                                modulationCcNumber = modulationCcNumber,
+                                modulationValue = modulationValue,
+                                learningModulation = learningModulation,
+                                onLearnModulation = onLearnModulation,
+                                onModulationEnabledChange = onModulationEnabledChange,
+                                patchModeEnabled = patchModeEnabled,
+                                patchTargetLayer = patchTargetLayer,
+                                lastPatchProgram = lastPatchProgram,
+                                onPatchModeEnabledChange = onPatchModeEnabledChange,
+                                onPatchTargetLayerChange = onPatchTargetLayerChange,
+                                settingsOnly = true,
+                                showControllerSections = true
+                            )
+                        }
+                        item {
+                            GlobalKnobControlSection(
+                                midiBindings = globalMidiBindings,
+                                masterVolume = preset.masterVolume,
+                                reverbMix = reverbMix,
+                                delayMix = delayMix,
+                                faderVolumes = faderVolumes,
+                                ambienceEnabled = ambienceEnabled,
+                                lastMidiInputMessage = uiState.lastMidiInputMessage,
+                                learningIndex = learningGlobalControlIndex,
+                                onLearn = onLearnGlobalControl,
+                                onClear = onClearGlobalControl,
+                                onAmbienceChange = onAmbienceEnabledChange
+                            )
+                        }
+                        item {
+                            PadRoutingSettings(
+                                channel = padMidiChannel,
+                                baseNote = padBaseNote,
+                                onChannelChange = onPadMidiChannelChange,
+                                onBaseNoteChange = onPadBaseNoteChange
+                            )
+                        }
+                        item {
+                            SectionIntro("ILUMINAÇÃO E PREFERÊNCIAS", "Escolha animações, ajuste as cores físicas e ative o som de abertura somente quando desejar.")
+                            RgbControlScreen(
+                                uiState = uiState,
+                                onSelectMode = onSelectRgbMode,
+                                favoriteModeIds = rgbFavoriteModeIds,
+                                onToggleFavorite = onToggleRgbFavorite,
+                                onBpmChange = onBpmChange,
+                                onSelectPadColor = onSelectPadColor,
+                                onApplyColorToAll = onApplyColorToAll,
+                                onPushRgbNow = onPushRgbNow,
+                                onStartupSoundEnabledChange = onStartupSoundEnabledChange,
+                                modifier = Modifier.fillMaxWidth().height(if (phone) 620.dp else 760.dp)
+                            )
+                        }
+                        item {
+                            PresetBackupSection(onExport = onExportBackup, onImport = onImportBackup)
+                        }
+                        item { LicenseInfoSection() }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PadRoutingSettings(
+    channel: Int,
+    baseNote: Int,
+    onChannelChange: (Int) -> Unit,
+    onBaseNoteChange: (Int) -> Unit
+) {
+    var channelMenu by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    var noteMenu by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    Surface(color = GraphiteCard, shape = RoundedCornerShape(14.dp), border = androidx.compose.foundation.BorderStroke(1.dp, GraphiteBorder)) {
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("ROTEAMENTO DOS PADS", color = PureWhite, fontWeight = FontWeight.Bold)
+            Text("Canal e nota-base enviados pelo teclado controlador.", color = SoftGray, style = MaterialTheme.typography.bodySmall)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box {
+                    Button(onClick = { channelMenu = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Canal MIDI $channel") }
+                    androidx.compose.material3.DropdownMenu(expanded = channelMenu, onDismissRequest = { channelMenu = false }) {
+                        (1..16).forEach { value -> androidx.compose.material3.DropdownMenuItem(text = { Text("Canal $value") }, onClick = { channelMenu = false; onChannelChange(value) }) }
+                    }
+                }
+                Box {
+                    Button(onClick = { noteMenu = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Nota base $baseNote") }
+                    androidx.compose.material3.DropdownMenu(expanded = noteMenu, onDismissRequest = { noteMenu = false }) {
+                        (0..112).forEach { value -> androidx.compose.material3.DropdownMenuItem(text = { Text("Nota $value") }, onClick = { noteMenu = false; onBaseNoteChange(value) }) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun PresetBackupSection(onExport: () -> Unit, onImport: () -> Unit) {
+    Surface(color = GraphiteCard, shape = RoundedCornerShape(14.dp), border = androidx.compose.foundation.BorderStroke(1.dp, GraphiteBorder)) {
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("BACKUP DE PRESETS", color = LimeAccent, fontWeight = FontWeight.Bold)
+            Text("Guarda presets, mapeamentos e configurações. O arquivo não inclui os WAVs e SoundFonts externos: mantenha esses arquivos e suas permissões originais.", color = SoftGray, style = MaterialTheme.typography.bodySmall)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = onExport, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Exportar") }
+                androidx.compose.material3.OutlinedButton(onClick = onImport, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Importar") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LicenseInfoSection() {
+    var showLicenses by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    Surface(color = GraphiteCard, shape = RoundedCornerShape(14.dp), border = androidx.compose.foundation.BorderStroke(1.dp, GraphiteBorder)) {
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("LICENÇAS", color = LimeAccent, fontWeight = FontWeight.Bold)
+            Text("Consulte as atribuições e os termos dos bancos de sons distribuídos com o aplicativo.", color = SoftGray, style = MaterialTheme.typography.bodySmall)
+            androidx.compose.material3.OutlinedButton(
+                onClick = { showLicenses = true },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            ) { Text("Ver licenças e créditos") }
+        }
+    }
+    if (showLicenses) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showLicenses = false },
+            title = { Text("Licenças e créditos") },
+            text = {
+                Column(
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text("GeneralUser GS", fontWeight = FontWeight.Bold, color = LimeAccent)
+                    Text("SoundFont de S. Christian Collins. Os termos de uso e a licença acompanham o arquivo GeneralUser-GS.sf2 distribuído no aplicativo.", style = MaterialTheme.typography.bodySmall)
+                    Text("Kits de bateria", fontWeight = FontWeight.Bold, color = LimeAccent)
+                    Text("Os kits marcados como CC0 são identificados nos arquivos SOURCES.txt de cada pacote, com os dados de origem disponíveis no próprio app.", style = MaterialTheme.typography.bodySmall)
+                    Text("Sample opcional de águia", fontWeight = FontWeight.Bold, color = LimeAccent)
+                    Text("Golden eagle.ogg — autor Bubulcus — Creative Commons Attribution 3.0 (CC BY 3.0). Atribuição: https://commons.wikimedia.org/wiki/File:Golden_eagle.ogg. O áudio convertido em WAV é opcional e não integra o kit principal.", style = MaterialTheme.typography.bodySmall)
+                }
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = { showLicenses = false }) { Text("Fechar") }
+            }
+        )
+    }
+}
+
+@Composable
+private fun ScreenHeading(section: WorkspaceSection, phone: Boolean) {
+    val title = when (section) {
+        WorkspaceSection.TOCAR -> "Tocar"
+        WorkspaceSection.SONS -> "Sons"
+        WorkspaceSection.MIXER_E_FX -> "Mixer e FX"
+        WorkspaceSection.AJUSTES -> "Ajustes"
+    }
+    val subtitle = when (section) {
+        WorkspaceSection.TOCAR -> "Pads, conexão e controle de performance."
+        WorkspaceSection.SONS -> "Timbres, kits, samples e favoritos."
+        WorkspaceSection.MIXER_E_FX -> "Camadas, níveis e processamento de áudio."
+        WorkspaceSection.AJUSTES -> "MIDI, controles físicos, iluminação e licenças."
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text("SMK37 COMPANION", color = LimeAccent, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+        Text(title, color = PureWhite, style = if (phone) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(subtitle, color = SoftGray, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+private fun SectionIntro(title: String, description: String) {
+    Column(modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Text(title, color = LimeAccent, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Text(description, color = SoftGray, style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+@Composable
+private fun PerformanceHome(
+    uiState: MainUiState,
+    onKeyDown: (Int) -> Unit,
+    onKeyUp: (Int) -> Unit,
+    onBpmChange: (Int) -> Unit,
+    onMasterVolumeChange: (Float) -> Unit,
+    onPanicStop: () -> Unit,
+    onRestartAudio: () -> Unit,
+    onNavigate: (WorkspaceSection) -> Unit,
+    onOpenStudio: () -> Unit,
+    phone: Boolean
+) {
+    val preset = uiState.activePreset
+    val selectedTimbre = uiState.soundFontPresets.getOrNull(preset.soundFontPresetIndex) ?: "Nenhum timbre selecionado"
+    val connectionLabel = when {
+        uiState.isMidiConnected -> "Conectado · ${uiState.connectedDeviceName ?: "SMK-37"}"
+        uiState.usbMidiEnabled -> "Procurando teclado MIDI"
+        else -> "Teclado MIDI desconectado"
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(if (phone) 12.dp else 16.dp)) {
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = GraphiteCard,
+            shape = RoundedCornerShape(12.dp),
+            border = androidx.compose.foundation.BorderStroke(1.dp, GraphiteBorder)
+        ) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                Surface(color = if (uiState.isMidiConnected) LimeAccent.copy(alpha = 0.14f) else GraphiteSurface, shape = RoundedCornerShape(99.dp)) {
+                    Text(if (uiState.isMidiConnected) "●" else "○", color = if (uiState.isMidiConnected) LimeAccent else SoftGray, modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp))
+                }
+                Text(connectionLabel, color = if (uiState.isMidiConnected) LimeAccent else SoftGray, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(start = 8.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = GraphiteSurface,
+            shape = RoundedCornerShape(24.dp),
+            border = androidx.compose.foundation.BorderStroke(1.dp, GraphiteBorder)
+        ) {
+            Column(modifier = Modifier.padding(if (phone) 16.dp else 22.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("PAINEL DE PERFORMANCE", color = SoftGray, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+            Spacer(Modifier.weight(1f))
+            Surface(
+                color = if (uiState.audioEngineRunning) LimeAccent.copy(alpha = 0.13f) else GraphiteCard,
+                shape = RoundedCornerShape(99.dp)
+            ) {
+                Text(
+                    if (uiState.audioEngineRunning) "ÁUDIO PRONTO" else "ÁUDIO INICIANDO",
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                    color = if (uiState.audioEngineRunning) LimeAccent else SoftGray,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text("TIMBRE SELECIONADO", color = SoftGray, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+            Text(selectedTimbre.substringAfter(':', selectedTimbre).trim(), color = PureWhite, style = if (phone) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text("Banco principal  ·  ${preset.soundFontLabel}", color = LimeAccent, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    HomeAction("Sons", "Biblioteca", Icons.Default.Piano, Modifier.weight(1f)) { onNavigate(WorkspaceSection.SONS) }
+                    HomeAction("Mixer e FX", "Camadas", Icons.Default.Tune, Modifier.weight(1f)) { onNavigate(WorkspaceSection.MIXER_E_FX) }
+                    HomeAction("Ajustes", "MIDI e RGB", Icons.Default.GridView, Modifier.weight(1f)) { onNavigate(WorkspaceSection.AJUSTES) }
+                }
+            }
+        }
+
+        Surface(color = GraphiteCard, shape = RoundedCornerShape(18.dp), border = androidx.compose.foundation.BorderStroke(1.dp, GraphiteBorder)) {
+            Column(Modifier.fillMaxWidth().padding(if (phone) 12.dp else 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).pointerInput(Unit) {
+                        detectTapGestures(onDoubleTap = { onMasterVolumeChange(0.8f) })
+                    },
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("VOLUME MASTER", color = PureWhite, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    Text("${(preset.masterVolume * 100).roundToInt()}%", color = LimeAccent, fontWeight = FontWeight.Bold)
+                }
+                Slider(value = preset.masterVolume.coerceIn(0f, 1.5f), onValueChange = onMasterVolumeChange, valueRange = 0f..1.5f)
+                Button(onClick = onOpenStudio, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = GraphiteSurface, contentColor = LimeAccent), shape = RoundedCornerShape(12.dp)) {
+                    Text("Gravar vídeo + áudio interno")
+                }
+            }
+        }
+
+        PerformanceTransport(
+            bpm = preset.bpm,
+            audioRunning = uiState.audioEngineRunning,
+            onBpmChange = onBpmChange,
+            onPanicStop = onPanicStop,
+            onRestartAudio = onRestartAudio
+        )
+
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = GraphiteCard,
+            shape = RoundedCornerShape(22.dp),
+            border = androidx.compose.foundation.BorderStroke(1.dp, GraphiteBorder)
+        ) {
+            Column(modifier = Modifier.padding(if (phone) 12.dp else 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("TECLADO VIRTUAL", color = PureWhite, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Text("Toque para testar o timbre selecionado", color = SoftGray, style = MaterialTheme.typography.bodySmall)
+                    }
+                    Text("37 teclas", color = LimeAccent, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                }
+                PianoKeyboardPreview(
+                    baseMidiNote = 48 + (preset.octaveShift * 12),
+                    activeNotes = uiState.activeNotes,
+                    onKeyDown = onKeyDown,
+                    onKeyUp = onKeyUp
+                )
+            }
+        }
+
+
+    }
+}
+
+@Composable
+private fun PerformanceTransport(
+    bpm: Int,
+    audioRunning: Boolean,
+    onBpmChange: (Int) -> Unit,
+    onPanicStop: () -> Unit,
+    onRestartAudio: () -> Unit
+) {
+    Surface(color = GraphiteSurface, shape = RoundedCornerShape(20.dp), border = androidx.compose.foundation.BorderStroke(1.dp, GraphiteBorder)) {
+        Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("TEMPO", color = SoftGray, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                Text("$bpm BPM", color = PureWhite, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            }
+            Button(onClick = { onBpmChange((bpm - 1).coerceAtLeast(40)) }, colors = ButtonDefaults.buttonColors(containerColor = GraphiteCard, contentColor = PureWhite), contentPadding = PaddingValues(horizontal = 13.dp, vertical = 8.dp)) { Text("−") }
+            Button(onClick = { onBpmChange((bpm + 1).coerceAtMost(240)) }, colors = ButtonDefaults.buttonColors(containerColor = GraphiteCard, contentColor = PureWhite), contentPadding = PaddingValues(horizontal = 13.dp, vertical = 8.dp)) { Text("+") }
+            Button(onClick = onPanicStop, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF6F3036), contentColor = PureWhite), contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)) { Text("STOP") }
+            Button(onClick = onRestartAudio, colors = ButtonDefaults.buttonColors(containerColor = GraphiteCard, contentColor = if (audioRunning) LimeAccent else SoftGray), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)) { Text("ÁUDIO") }
+        }
+    }
+}
+
+
+@Composable
+private fun HomeAction(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Surface(
+        modifier = modifier.heightIn(min = 72.dp).clickable(onClick = onClick),
+        color = GraphiteSurface,
+        shape = RoundedCornerShape(14.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, GraphiteBorder)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = LimeAccent,
+                modifier = Modifier.size(20.dp)
+            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    title,
+                    color = PureWhite,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    subtitle,
+                    color = SoftGray,
+                    style = MaterialTheme.typography.labelSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
