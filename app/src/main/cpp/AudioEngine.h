@@ -51,6 +51,9 @@ public:
     // Master volume & octave offset (-3 to +3 octaves)
     void setMasterVolume(float volume);
     void setLayerVolume(int layerIndex, float volume);
+    void setLayerPan(int layerIndex, float pan);
+    void setLayerMute(int layerIndex, bool muted);
+    void setLayerSolo(int layerIndex, bool solo);
     bool setLayerProgram(int layerIndex, int programNumber);
     void setLayerOctaveShift(int layerIndex, int octaves);
     float getMasterVolume() const { return mMasterVolume.load(); }
@@ -111,6 +114,7 @@ private:
     void triggerPad(int padIndex, int velocity);
     void applyPadDrumProgramLocked(int channel);
     void applyPerformanceLayerPresetsLocked();
+    float effectiveLayerVolume(int layerIndex) const;
     void renderPadVoices(float* stereoOut, int32_t numFrames);
     void enqueueRecordingSamples(const float* samples, int32_t sampleCount);
     void recordingWriterLoop();
@@ -133,6 +137,11 @@ private:
 
     std::atomic<float> mMasterVolume{0.8f};
     std::array<std::atomic<float>, 4> mLayerVolumes;
+    std::array<std::atomic<float>, 4> mLayerPans;
+    std::array<std::atomic<bool>, 4> mLayerMuted;
+    std::array<std::atomic<bool>, 4> mLayerSolo;
+    std::array<float, 4> mLayerAppliedVolumes{};
+    std::array<float, 4> mLayerAppliedPans{{0.5f, 0.5f, 0.5f, 0.5f}};
     std::array<int, 4> mLayerPrograms{{-1, 89, 4, 33}};
     std::array<std::atomic<int>, 4> mLayerOctaveShifts;
     std::array<std::array<int, 128>, 4> mLayerLastNotes{};

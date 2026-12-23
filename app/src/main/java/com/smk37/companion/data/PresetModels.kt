@@ -78,6 +78,10 @@ data class CompanionPreset(
     val layerPrograms: List<Int> = listOf(-1, 89, 4, 33),
     val layerOctaves: List<Int> = listOf(0, 0, 0, 0),
     val layerVolumes: List<Float> = listOf(0.85f, 0f, 0f, 0f),
+    /** 0.0 = left, 0.5 = centre, 1.0 = right. */
+    val layerPans: List<Float> = listOf(0.5f, 0.5f, 0.5f, 0.5f),
+    val layerMutes: List<Boolean> = listOf(false, false, false, false),
+    val layerSolos: List<Boolean> = listOf(false, false, false, false),
     val delaySyncEnabled: Boolean = false,
     val delayDivision: String = "1/4",
     val eqLowDb: Float = 0f,

@@ -449,8 +449,15 @@ WavSampleBuffer synthesizeFactoryPad(int kitId, int padIndex, uint32_t sampleRat
 
 AudioEngine::AudioEngine() {
     mLayerVolumes[0].store(0.85f);
-    for (int layer = 1; layer < 4; ++layer) mLayerVolumes[layer].store(0.0f);
+    mLayerAppliedVolumes[0] = 0.85f;
+    for (int layer = 1; layer < 4; ++layer) {
+        mLayerVolumes[layer].store(0.0f);
+        mLayerAppliedVolumes[layer] = 0.0f;
+    }
     for (int layer = 0; layer < 4; ++layer) {
+        mLayerPans[layer].store(0.5f);
+        mLayerMuted[layer].store(false);
+        mLayerSolo[layer].store(false);
         mLayerOctaveShifts[layer].store(0);
         mLayerLastNotes[layer].fill(-1);
     }
@@ -691,7 +698,12 @@ void AudioEngine::applyPerformanceLayerPresetsLocked() {
             // Custom SoundFonts may omit a GM program. Fall back safely.
             tsf_channel_set_presetindex(mTsf, layer, mCurrentPresetIndex);
         }
-        tsf_channel_set_volume(mTsf, layer, mLayerVolumes[layer].load());
+        const float layerVolume = effectiveLayerVolume(layer);
+        const float layerPan = std::clamp(mLayerPans[layer].load(), 0.0f, 1.0f);
+        tsf_channel_set_volume(mTsf, layer, layerVolume);
+        tsf_channel_set_pan(mTsf, layer, layerPan);
+        mLayerAppliedVolumes[layer] = layerVolume;
+        mLayerAppliedPans[layer] = layerPan;
         // Keep the modulation wheel musical: up to +/- 25 cents of vibrato.
         tsf_channel_set_pitchrange(mTsf, layer, 0.25f);
     }
@@ -833,12 +845,34 @@ void AudioEngine::setMasterVolume(float volume) {
     mMasterVolume.store(std::clamp(volume, 0.0f, 1.5f));
 }
 
+float AudioEngine::effectiveLayerVolume(int layerIndex) const {
+    if (layerIndex < 0 || layerIndex >= 4) return 0.0f;
+    bool anySolo = false;
+    for (int layer = 0; layer < 4; ++layer) anySolo = anySolo || mLayerSolo[layer].load(std::memory_order_relaxed);
+    const bool muted = mLayerMuted[layerIndex].load(std::memory_order_relaxed);
+    const bool solo = mLayerSolo[layerIndex].load(std::memory_order_relaxed);
+    if (muted || (anySolo && !solo)) return 0.0f;
+    return std::clamp(mLayerVolumes[layerIndex].load(std::memory_order_relaxed), 0.0f, 1.0f);
+}
+
 void AudioEngine::setLayerVolume(int layerIndex, float volume) {
     if (layerIndex < 0 || layerIndex >= 4) return;
-    const float safeVolume = std::clamp(volume, 0.0f, 1.0f);
-    mLayerVolumes[layerIndex].store(safeVolume);
-    std::lock_guard<std::mutex> lock(mSynthMutex);
-    if (mTsf) tsf_channel_set_volume(mTsf, layerIndex, safeVolume);
+    mLayerVolumes[layerIndex].store(std::clamp(volume, 0.0f, 1.0f), std::memory_order_release);
+}
+
+void AudioEngine::setLayerPan(int layerIndex, float pan) {
+    if (layerIndex < 0 || layerIndex >= 4) return;
+    mLayerPans[layerIndex].store(std::clamp(pan, 0.0f, 1.0f), std::memory_order_release);
+}
+
+void AudioEngine::setLayerMute(int layerIndex, bool muted) {
+    if (layerIndex < 0 || layerIndex >= 4) return;
+    mLayerMuted[layerIndex].store(muted, std::memory_order_release);
+}
+
+void AudioEngine::setLayerSolo(int layerIndex, bool solo) {
+    if (layerIndex < 0 || layerIndex >= 4) return;
+    mLayerSolo[layerIndex].store(solo, std::memory_order_release);
 }
 
 bool AudioEngine::setLayerProgram(int layerIndex, int programNumber) {
@@ -851,7 +885,8 @@ bool AudioEngine::setLayerProgram(int layerIndex, int programNumber) {
         } else if (!tsf_channel_set_presetnumber(mTsf, layerIndex, programNumber, 0)) {
             return false;
         }
-        tsf_channel_set_volume(mTsf, layerIndex, mLayerVolumes[layerIndex].load());
+        tsf_channel_set_volume(mTsf, layerIndex, effectiveLayerVolume(layerIndex));
+        tsf_channel_set_pan(mTsf, layerIndex, mLayerPans[layerIndex].load());
     }
     mLayerPrograms[layerIndex] = programNumber;
     return true;
@@ -1360,6 +1395,21 @@ oboe::DataCallbackResult AudioEngine::onAudioReady(
                 // Always recenter when the wheel returns to zero, without a pitch offset.
                 for (int layer = 0; layer < 4; ++layer) {
                     tsf_channel_set_pitchwheel(mTsf, layer, 8192);
+                }
+            }
+            const float smoothing = std::min(1.0f, static_cast<float>(numFrames) /
+                std::max(1.0f, static_cast<float>(mSampleRate) * 0.030f));
+            for (int layer = 0; layer < 4; ++layer) {
+                const float targetVolume = effectiveLayerVolume(layer);
+                float appliedVolume = mLayerAppliedVolumes[layer];
+                appliedVolume += (targetVolume - appliedVolume) * smoothing;
+                if (std::abs(targetVolume - appliedVolume) < 0.0005f) appliedVolume = targetVolume;
+                mLayerAppliedVolumes[layer] = appliedVolume;
+                tsf_channel_set_volume(mTsf, layer, appliedVolume);
+                const float targetPan = std::clamp(mLayerPans[layer].load(std::memory_order_relaxed), 0.0f, 1.0f);
+                if (std::abs(targetPan - mLayerAppliedPans[layer]) > 0.0005f) {
+                    tsf_channel_set_pan(mTsf, layer, targetPan);
+                    mLayerAppliedPans[layer] = targetPan;
                 }
             }
             tsf_render_float(mTsf, out, numFrames, 0);

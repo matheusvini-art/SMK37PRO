@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -51,6 +52,13 @@ fun FaderLayerMixerSection(
     isMidiConnected: Boolean,
     faderLayerTargets: List<Int>,
     volumes: List<Float>,
+    pans: List<Float>,
+    mutes: List<Boolean>,
+    solos: List<Boolean>,
+    onLayerVolumeChange: (Int, Float) -> Unit,
+    onLayerPanChange: (Int, Float) -> Unit,
+    onLayerMuteChange: (Int, Boolean) -> Unit,
+    onLayerSoloChange: (Int, Boolean) -> Unit,
     programs: List<Int>,
     octaveShifts: List<Int>,
     learningIndex: Int?,
@@ -110,6 +118,9 @@ fun FaderLayerMixerSection(
                 val targetLayer = faderLayerTargets.getOrNull(faderIndex)?.coerceIn(0, 3) ?: listOf(0, 1, 2, 3)[faderIndex]
                 val layerAccent = PerformanceLayerColors[targetLayer]
                 val volume = volumes.getOrNull(targetLayer)?.coerceIn(0f, 1f) ?: 0f
+                val pan = com.smk37.companion.data.LayerMixerRules.normalizePan(pans.getOrNull(targetLayer) ?: 0.5f)
+                val muted = mutes.getOrNull(targetLayer) ?: false
+                val solo = solos.getOrNull(targetLayer) ?: false
                 val cc = ccNumbers.getOrNull(faderIndex)
                 val program = programs.getOrNull(targetLayer) ?: PerformanceLayerCatalog.defaultPrograms[targetLayer]
                 val octave = octaveShifts.getOrNull(targetLayer) ?: 0
@@ -213,13 +224,24 @@ fun FaderLayerMixerSection(
                         }
                     }
                     if (!settingsOnly) {
-                        LinearProgressIndicator(
-                            progress = volume,
-                            modifier = Modifier.fillMaxWidth().height(5.dp),
-                            color = layerAccent,
-                            trackColor = GraphiteBorder
-                        )
-                        Text("NÍVEL DO INSTRUMENTO · ${(volume * 100).toInt()}%", color = SoftGray, fontSize = 12.sp)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("VOLUME", color = SoftGray, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                            Text("${(volume * 100).toInt()}%", color = LimeAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
+                        Slider(value = volume, onValueChange = { onLayerVolumeChange(targetLayer, it) }, valueRange = 0f..1f, modifier = Modifier.fillMaxWidth())
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("PAN", color = SoftGray, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                            Text(com.smk37.companion.data.LayerMixerRules.panLabel(pan), color = LimeAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
+                        Slider(value = pan, onValueChange = { onLayerPanChange(targetLayer, it) }, valueRange = 0f..1f, modifier = Modifier.fillMaxWidth())
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(onClick = { onLayerMuteChange(targetLayer, !muted) }, modifier = Modifier.weight(1f).heightIn(min = 44.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp)) {
+                                Text(if (muted) "MUTE ATIVO" else "MUTE", color = if (muted) LimeAccent else SoftGray, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            }
+                            TextButton(onClick = { onLayerSoloChange(targetLayer, !solo) }, modifier = Modifier.weight(1f).heightIn(min = 44.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp)) {
+                                Text(if (solo) "SOLO ATIVO" else "SOLO", color = if (solo) LimeAccent else SoftGray, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
                     }
                 }
             }

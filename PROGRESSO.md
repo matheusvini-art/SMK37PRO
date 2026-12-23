@@ -1,82 +1,67 @@
-# PROGRESSO — SMK37 Companion 4.0.2
+# SMK37 Companion — PROGRESSO 4.0.3 RC1
 
-## Objetivo desta consolidação
+## Alterações desta revisão
+- Volume editável no mixer, pan estéreo por layer, mute e solo.
+- Mute prevalece; havendo solo, camadas não soladas são silenciadas.
+- Ganho suavizado no callback Oboe em ~30 ms; handlers de UI/MIDI atualizam apenas alvos atômicos.
+- Pan/mute/solo salvos no preset e restaurados ao trocar de preset.
+- Testes de serialização, pan, mute/solo e contratos de JNI/C++.
+- Versão atualizada para 4.0.3 / versionCode 39.
 
-Manter uma única linha pública do produto, SMK37 Companion 4.0.2, com uma única descarga APK na página Releases. O código Android é consolidado em app/; os patches numerados e o ZIP-base não são mais necessários para compilar depois desta migração.
+## Inventário detalhado
+| Função | Estado | Verificação atual | Pendências físicas/arquiteturais |
+|---|---|---|---|
+| USB MIDI e reconexão | Implementado na base | Backoff, anti-duplicação de abertura, logs/contratos | Teste real de desconectar/reconectar |
+| 37 teclas Note On/Off e velocity | Caminho MIDI existe | Roteamento ao motor | Capturar todas as notas/velocity no SMK |
+| Polifonia 64 vozes | Não confirmada | Sem medição atual | Medir limite real, CPU e cortes |
+| Sustain/pitch bend | Parcial | Tratamento genérico MIDI | Capturar CC, polaridade e range físicos |
+| Mod Wheel | Implementada via CC1 | LFO de vibrato no motor | Confirmar CC e curva do hardware |
+| 16 Drum Pads | Implementados | Grade, WAV customizado, kits, hold/loop | Testar todos os pads físicos |
+| Packs de drums | Parcial | GM, WAV e sons sintetizados cadastrados | Escuta crítica, licenças e consistência |
+| RGB/cores por pad | Implementados em código | Protocol builders e fila serializada | Confirmar firmware, brilho e cor física |
+| Animações RGB | Vários modos no código | Quadros e cadence de envio | Teste físico e prioridade contra áudio |
+| Volume F1–F4 | Implementado | CC para volume da camada | Confirmar controle físico |
+| Pan por layer | **Implementado nesta revisão** | TinySoundFont API, JNI, UI e preset | Ouvir L/C/R na saída P2/telefone |
+| Mute por layer | **Implementado nesta revisão** | Política e rampa de ganho | Testar mute/retorno sem clique |
+| Solo por layer | **Implementado nesta revisão** | Solo múltiplo e mute prioritário | Testar no teclado |
+| Programa/oitava por layer | Implementado | Mudanças de patch/preset | Escutar catálogo, confirmar fallback e nota presa |
+| Preview e troca sem cortar notas | Parcial | Seleção de timbre existe | Preview/confirmar e troca sem cortar vozes |
+| Banco Faders 5–8 | **Não implementado** | Motor possui quatro canais | Ampliar o modelo de camadas real |
+| FX independentes por layer | **Não implementado** | FX atual é bus master | Criar buses de efeitos por canal |
+| FX temporário no fader/retorno | **Não implementado** | CC atualmente controla volume | State machine, limiar/debounce e retorno suave |
+| FX master e cenas | Implementados | Delay/reverb/chorus/drive/stereo/EQ parametrizados | Escuta crítica, clipping e fase |
+| Modo Show/setlists | Parcial | setlistName, showOrder, reordenação | Proteção de edição e troca sem cortar notas |
+| BPM/tap tempo | App-side presente | BPM e divisões no código | Teste de sincronismo real |
+| ARP/Note Repeat/Scale/Chord | App-side implementado | Processadores e testes | Teste real de transição e nota presa |
+| Sequenciador 8×64 | Modelo/playback no app | Matriz serializável e handlers | Timing, edição em playback e CPU |
+| Botões físicos ARP/Scale/Chord/Sequencer | Protocolo não confirmado | Sem comando físico presumido | Captura MIDI/SysEx de cada botão |
+| Knobs K1–K8 | MIDI Learn e ações globais | Estado/bindings no código | Corrigir instabilidade relatada e capturar knobs |
+| Pedal/transpose/octave físicos | Parcial | Pass-through e funções app-side | Capturar mensagens reais |
+| Áudio USB/P2 e fallback | Implementados em código | DeviceCallback/seleção de rota | Confirmar P2, fallback e troca durante playback |
+| Bluetooth | MIDI pode operar via BLE | Áudio Bluetooth não presumido no SMK | Confirmar aviso/rota do celular |
+| Latência <20 ms | Não medida | Oboe LowLatency solicitado | Medição por dispositivo; 20 ms é meta |
+| Audio focus/retomada | Parcial | Foco compartilhado/refresh de rota | Testar chamadas, apps concorrentes e 30 min |
+| Gravação digital | Implementada em código | Ring buffer PCM e Recorder | Validar sincronismo, arquivo e lifecycle |
+| Backup/importação | Implementados | JSON/DataStore | Testar presets antigos e arquivo inválido |
+| Diagnóstico/export | Implementado | Histórico MIDI/rota/relatório | Testar exportação em aparelho |
+| UX mobile/tablet | Parcial | Barra inferior e rail adaptável | M34, tablet, 130% fonte, TalkBack e 60fps |
+| Redesign premium completo | Não aprovado | Navegação em quatro áreas existe | Auditoria visual real ainda falta |
+| Acessibilidade | Não auditada | Suporte parcial nos componentes | TalkBack, contraste, foco, 48dp e texto ampliado |
+| Curadoria de timbres profissionais | Parcial | GeneralUser GS, kits e samples existentes | Piano multicamada e curadoria ainda sem aprovação |
+| Licenças de samples | Parcial | LICENSES/créditos de assets identificados | Auditar cada origem e redistribuição comercial |
+| APK/AAB de produção | Pendente | CI gera APK debug | Secrets de keystore |
+| Play Store/Data Safety/privacidade | Pendente | Documentação parcial | Revisão legal, metadados e publicação |
 
-## Inventário estático do código-fonte
+## Bloqueios de versão comercial
+1. Não houve teste físico do SMK nesta sessão: CC/SysEx, P2, RGB, latência e 30 minutos de estabilidade não foram medidos.
+2. O motor possui quatro canais. Banco 5–8 e FX por layer exigem ampliar arquitetura de renderização; não serão fingidos com controles.
+3. Os FX atuais são master bus.
+4. A biblioteca de som atual ainda não prova piano comercial multicamada.
+5. AAB/APK de produção dependem de Secrets e keystore.
+6. Play Store depende de política final, Data Safety, assets e revisão de licenças.
 
-| Área | Evidência encontrada no código | Estado |
-|---|---|---|
-| Aplicativo Android | Pacote com.smk37.companion, Kotlin, Jetpack Compose, target SDK 36 | Presente |
-| Motor de áudio | Código C++/NDK, Oboe, TinySoundFont e camada JNI | Presente no projeto; build CI necessário |
-| MIDI | Note On/Off, Control Change, Program Change, Aftertouch e Pitch Bend; supressão de mensagens duplicadas entre portas | Implementado no código; hardware não testado nesta revisão |
-| Camadas/faders | Quatro camadas, destinos de fader configuráveis e persistência de CC | Implementado parcialmente; isolamento físico entre portas/canais requer teste |
-| Knobs K1–K8 | Mapeamento global com origem de porta/canal/CC no estado salvo | Implementado no código; aprendizagem em equipamento não testada |
-| Drum Pads | Grid 4×4, catálogo de kits, carregamento de WAV e configuração por pad | Implementado no código; resposta dos 16 pads físicos não testada |
-| RGB | Protocolo isolado em Smk37RgbProtocol.kt, prévia e catálogo de modos | Implementado no código; cores/frames reais do firmware não confirmados no teclado |
-| Timbres e efeitos | SoundFont, camadas de performance, reverb, delay, chorus e drive | Implementado no código; curadoria e qualidade sonora precisam de escuta controlada |
-| Gravação | Telas e componentes de gravação de áudio/vídeo presentes | Fluxo precisa de teste real; não declarar mixagem digital interna sem validar |
-| Responsividade | Layout Compose e telas de palco, pads, mixer e RGB | Precisa de capturas e teste em telefone/tablet nas densidades descritas no prompt |
-
-## Portões de qualidade exigidos pelo prompt
-
-| Critério | Como validar | Estado |
-|---|---|---|
-| Testes unitários | testDebugUnitTest no GitHub Actions | Pendente até execução verde |
-| Lint Android | lintDebug no GitHub Actions | Pendente até execução verde |
-| APK de depuração | assembleDebug + instalação em Android | Pendente |
-| Release APK/AAB | assembleRelease bundleRelease, R8 e verificação de assinatura | Pendente |
-| Alinhamento nativo 16 KB | zipalign + inspeção ELF dos segmentos LOAD | Gate de CI |
-| MIDI do SMK-37 Pro | Monitorar 37 teclas, 16 pads, 8 knobs, 4 faders e botões | Não testado fisicamente |
-| Saída USB/P2 do teclado | Conectar, tocar, remover USB e verificar fallback Android | Não testado fisicamente |
-| Latência abaixo de 20 ms | Medir por loopback/áudio de referência no dispositivo real | Não medida |
-| LEDs e animações | Verificar cores, brilho, taxa de atualização e modos no firmware real | Não testado fisicamente |
-| Sessão contínua de 30 min | Teste de estabilidade, áudio, MIDI e memória | Não executado |
-| 60 fps e acessibilidade | Capturas em 360, 390, 430 dp e tablets; TalkBack e fonte 130% | Não medido |
-| Play Store | Keystore de produção, AAB assinado, política, Data Safety e assets | Depende dos Secrets e da revisão de publicação |
-
-## Limitações conhecidas que não podem ser declaradas como resolvidas
-
-- O mapeamento de faders no código-base continua baseado em CC; o isolamento por porta/canal de cada fader precisa ser validado e, se necessário, concluído antes da distribuição comercial.
-- Não há evidência de uma captura MIDI de todos os botões especiais (ARP, Note Repeat, Scale, Chord, sequenciador, bancos e funções) no dispositivo físico. Só se deve implementar controle bidirecional quando a mensagem for observada.
-- A latência real varia por telefone/tablet, firmware, interface USB e rota. Não há número medido que possa ser publicado nesta revisão.
-- Compatibilidade de cada animação RGB, brilho e taxa de atualização depende do protocolo aceito pelo firmware; a prévia visual não é prova de funcionamento físico.
-- O fluxo de gravação precisa confirmar que o áudio gravado vem do motor digital e não do microfone do aparelho.
-- A assinatura de debug não é uma assinatura de produção. Para atualizações comerciais, os quatro Secrets de keystore devem ser configurados e mantidos sem alteração.
-
-## Histórico da consolidação
-
-- Identificada a branch de redesign como fonte da versão 4.0.2.
-- Removidos do ramo principal os diretórios de patch numerados e o ZIP-base.
-- Padronizados README, workflow e nome do APK público.
-- Próxima etapa automática: consolidar o código Android em app/, executar testes/lint e publicar um único asset SMK37-Companion.apk.
-
-
-## Atualização de implementação e QA — 23/12/2026
-
-### Recursos adicionados na linha 4.0.2
-- Modo Show no app: lista de presets por setlist, seleção de uma música e reordenação com modo de edição explícito.
-- Funções internas de performance: Arpejador, Note Repeat, Scale e Chord, com parâmetros salvos por preset. As funções são processadas no aplicativo; não presumem mensagens dos botões especiais do SMK-37.
-- Sequenciador de bateria: 8 padrões, 64 passos por padrão, 16 faixas de pads, edição em páginas, cópia para o próximo padrão, limpeza e transporte Play/Stop. Tap Tempo atualiza o BPM do preset.
-- Diagnóstico no app: histórico de até 80 mensagens MIDI reais, teste de tom, teste RGB do pad 1, entrada para teste dos quatro faders e exportação de relatório TXT.
-- Rota de áudio: lista de saídas físicas Android, seleção manual persistida pelo tipo/nome e opção Automática. Dispositivos Bluetooth de áudio ficam fora do seletor para manter o Bluetooth dedicado ao MIDI; a rota automática prioriza USB SMK/M-VAVE e faz fallback para a rota padrão Android.
-- A correção do layout de DrumPadGrid preserva BoxWithConstraints onde a largura é efetivamente utilizada; o contêiner da grade não usa mais escopo de constraints sem leitura.
-
-### QA automatizado mais recente
-- Execução 51247462489 do GitHub Actions: **sucesso**.
-- Verificações de contrato de código, lint Android e assembleDebug: aprovados.
-- Essa execução não incluiu a tela Diagnóstico nem o seletor manual de áudio; essas alterações serão submetidas a uma nova execução separada.
-- O workflow mantém a publicação de Release/APK/AAB desabilitada por padrão. A publicação só ocorre por disparo manual com publish_release=true.
-- A verificação automatizada atual inclui testes de contrato em Python (stdlib), não testes unitários Kotlin/JUnit nem testes de integração em Android instrumentado.
-
-### O que continua sem comprovação ou incompleto
-- Nenhuma medição de latência real no SMK-37 Pro ou no Xiaomi 23073RPBFG; não declarar meta abaixo de 20 ms atingida.
-- Nenhum teste de 30 minutos, estabilidade de áudio/MIDI, 60 fps, TalkBack ou escala de fonte 130%.
-- Saída USB/P2, reconexão, LEDs, cores, brilho, taxa de atualização, botões e controles físicos continuam pendentes de confirmação no teclado físico.
-- O teste RGB atual envia uma cor ao primeiro pad e depois restaura a cor salva; não demonstra todos os modos/animações.
-- O mixer mantém quatro camadas com seleção de programa, oitava, volume e MIDI Learn. Pan, mute, solo, FX independentes por camada, modo temporário de efeitos, restauração automática do fader e bancos 5–8 ainda não estão completos.
-- A tela de Diagnóstico não substitui o monitoramento físico de botões proprietários. Só registra eventos MIDI efetivamente recebidos.
-- A biblioteca sonora usa o GeneralUser GS e packs licenciados identificados no LICENSES.md. Ainda não foi realizada curadoria completa por instrumento, nem validação de 4 camadas de velocity no piano.
-- O projeto não está pronto para publicação comercial/Play Store: assinatura de produção, AAB release, verificação final de 16 KB, política de privacidade publicada, Data Safety, screenshots e testes de hardware permanecem pendentes.
-
+## Roteiro de QA físico
+- Samsung M34: USB, 37 teclas, velocity, sustain, F1–F4, K1–K8, pan L/C/R, mute/solo, 16 pads, P2/fallback, chamadas e gravação.
+- Tablet: retrato/paisagem, texto aumentado, pads, sequenciador, mixer e reprodução contínua de 30 min.
+- Registrar Android, rota, buffer, latência medida, mensagens MIDI e falhas audíveis.
+- Não declarar comercial até resolver os bloqueios e gerar AAB assinado.

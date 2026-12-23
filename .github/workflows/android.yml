@@ -69,8 +69,8 @@ jobs:
 
           find "$PROJECT_DIR/app" -type f \( -name '*.orig' -o -name '*.rej' \) -delete
           chmod +x "$PROJECT_DIR/gradlew"
-          sed -i -E 's/versionCode = [0-9]+/versionCode = 38/' "$PROJECT_DIR/app/build.gradle.kts"
-          sed -i -E 's/versionName = "[^"]+"/versionName = "4.0.2"/' "$PROJECT_DIR/app/build.gradle.kts"
+          sed -i -E 's/versionCode = [0-9]+/versionCode = 39/' "$PROJECT_DIR/app/build.gradle.kts"
+          sed -i -E 's/versionName = "[^"]+"/versionName = "4.0.3"/' "$PROJECT_DIR/app/build.gradle.kts"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           echo "RELEASE_COMMIT=$GITHUB_SHA" >> "$GITHUB_ENV"
 

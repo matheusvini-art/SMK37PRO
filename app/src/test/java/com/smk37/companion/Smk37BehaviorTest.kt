@@ -2,6 +2,7 @@ package com.smk37.companion
 
 import com.smk37.companion.data.CompanionPreset
 import com.smk37.companion.data.FaderLayerAssignments
+import com.smk37.companion.data.LayerMixerRules
 import com.smk37.companion.performance.PerformanceNoteProcessor
 import com.smk37.companion.midi.MidiEventDeduplicator
 import kotlinx.serialization.decodeFromString
@@ -75,7 +76,10 @@ class PresetSerializationTest {
             noteRepeatEnabled = true,
             scaleEnabled = true,
             chordType = "MAJ7",
-            activeSequencerPattern = 3
+            activeSequencerPattern = 3,
+            layerPans = listOf(0.0f, 0.25f, 0.75f, 1.0f),
+            layerMutes = listOf(false, true, false, false),
+            layerSolos = listOf(false, false, true, false)
         )
         val json = Json { ignoreUnknownKeys = true }
         val encoded = json.encodeToString(preset)
@@ -87,6 +91,9 @@ class PresetSerializationTest {
         assertTrue(restored.scaleEnabled)
         assertEquals("MAJ7", restored.chordType)
         assertEquals(3, restored.activeSequencerPattern)
+        assertEquals(listOf(0.0f, 0.25f, 0.75f, 1.0f), restored.layerPans)
+        assertEquals(listOf(false, true, false, false), restored.layerMutes)
+        assertEquals(listOf(false, false, true, false), restored.layerSolos)
         assertFalse(restored.sequencerPatterns.isEmpty())
     }
 }
@@ -120,5 +127,18 @@ class MidiEventDeduplicatorTest {
         val filter = MidiEventDeduplicator()
         assertTrue(filter.shouldDeliver("OFF:0:60", 0, 1_000_000L))
         assertTrue(filter.shouldDeliver("OFF:0:60", 1, 20_000_000L))
+    }
+}
+
+class LayerMixerRulesTest {
+    @Test fun panIsClampedAndNonFiniteValuesReturnToCenter() {
+        assertEquals(0f, LayerMixerRules.normalizePan(-0.5f))
+        assertEquals(1f, LayerMixerRules.normalizePan(1.5f))
+        assertEquals(0.5f, LayerMixerRules.normalizePan(Float.NaN))
+    }
+    @Test fun muteAndSoloPolicyIsDeterministic() {
+        assertEquals(0f, LayerMixerRules.effectiveVolume(0.8f, true, false, false))
+        assertEquals(0f, LayerMixerRules.effectiveVolume(0.8f, false, false, true))
+        assertEquals(0.8f, LayerMixerRules.effectiveVolume(0.8f, false, true, true))
     }
 }

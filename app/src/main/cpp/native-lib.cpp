@@ -203,6 +203,30 @@ Java_com_smk37_companion_audio_NativeAudioEngine_nativeSetLayerVolume(
     if (engine) engine->setLayerVolume(layerIndex, volume);
 }
 
+JNIEXPORT void JNICALL
+Java_com_smk37_companion_audio_NativeAudioEngine_nativeSetLayerPan(
+    JNIEnv* /*env*/, jobject /*thiz*/, jlong handle, jint layerIndex, jfloat pan
+) {
+    AudioEngine* engine = getEngine(handle);
+    if (engine) engine->setLayerPan(layerIndex, pan);
+}
+
+JNIEXPORT void JNICALL
+Java_com_smk37_companion_audio_NativeAudioEngine_nativeSetLayerMute(
+    JNIEnv* /*env*/, jobject /*thiz*/, jlong handle, jint layerIndex, jboolean muted
+) {
+    AudioEngine* engine = getEngine(handle);
+    if (engine) engine->setLayerMute(layerIndex, muted == JNI_TRUE);
+}
+
+JNIEXPORT void JNICALL
+Java_com_smk37_companion_audio_NativeAudioEngine_nativeSetLayerSolo(
+    JNIEnv* /*env*/, jobject /*thiz*/, jlong handle, jint layerIndex, jboolean solo
+) {
+    AudioEngine* engine = getEngine(handle);
+    if (engine) engine->setLayerSolo(layerIndex, solo == JNI_TRUE);
+}
+
 JNIEXPORT jboolean JNICALL
 Java_com_smk37_companion_audio_NativeAudioEngine_nativeSetLayerProgram(
     JNIEnv* /*env*/, jobject /*thiz*/, jlong handle, jint layerIndex, jint programNumber

@@ -118,6 +118,31 @@ class Smk37SourceContracts(unittest.TestCase):
         self.assertIn("manualRouteType", read("audio/InstrumentAudioFocus.kt"))
         self.assertIn("onSelectAudioRoute = audioFocus::selectOutputRoute", activity)
 
+    def test_layer_mixer_controls_are_persisted_and_reach_native_audio(self):
+        model = read("data/PresetModels.kt")
+        vm = read("ui/MainViewModel.kt")
+        native_api = read("audio/NativeAudioEngine.kt")
+        engine_h = (ROOT / "app/src/main/cpp/AudioEngine.h").read_text(encoding="utf-8")
+        engine_cpp = (ROOT / "app/src/main/cpp/AudioEngine.cpp").read_text(encoding="utf-8")
+        jni = (ROOT / "app/src/main/cpp/native-lib.cpp").read_text(encoding="utf-8")
+        mixer = read("ui/components/FaderLayerMixerSection.kt")
+        for field in ("layerPans", "layerMutes", "layerSolos"):
+            self.assertIn(field, model)
+            self.assertIn(field, vm)
+        for method in ("setLayerPan", "setLayerMute", "setLayerSolo", "setLayerMixerVolume"):
+            self.assertIn("fun " + method, vm)
+        for method in ("nativeSetLayerPan", "nativeSetLayerMute", "nativeSetLayerSolo"):
+            self.assertIn(method, native_api)
+            self.assertIn(method, jni)
+        self.assertIn("setLayerPan", engine_h)
+        self.assertIn("setLayerMute", engine_h)
+        self.assertIn("setLayerSolo", engine_h)
+        self.assertIn("tsf_channel_set_pan", engine_cpp)
+        self.assertIn("effectiveLayerVolume", engine_cpp)
+        self.assertIn("mLayerAppliedVolumes", engine_cpp)
+        for control in ("onLayerVolumeChange", "onLayerPanChange", "onLayerMuteChange", "onLayerSoloChange"):
+            self.assertIn(control, mixer)
+
     def test_performance_controls_are_wired_end_to_end(self):
         vm = read("ui/MainViewModel.kt")
         stage = read("ui/StageScreen.kt")

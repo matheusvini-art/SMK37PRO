@@ -14,6 +14,7 @@ import com.smk37.companion.data.PadPackSample
 import com.smk37.companion.data.PerformanceLayerCatalog
 import com.smk37.companion.data.PresetDataStore
 import com.smk37.companion.data.FaderLayerAssignments
+import com.smk37.companion.data.LayerMixerRules
 import com.smk37.companion.midi.MidiController
 import com.smk37.companion.midi.MidiDeviceUi
 import com.smk37.companion.midi.MidiEvent
@@ -77,6 +78,9 @@ data class MainUiState(
     val faderCcNumbers: List<Int?> = listOf(null, null, null, null),
     val faderLayerTargets: List<Int> = listOf(0, 1, 2, 3),
     val faderVolumes: List<Float> = listOf(0.85f, 0f, 0f, 0f),
+    val faderPans: List<Float> = listOf(0.5f, 0.5f, 0.5f, 0.5f),
+    val faderMutes: List<Boolean> = listOf(false, false, false, false),
+    val faderSolos: List<Boolean> = listOf(false, false, false, false),
     val learningFaderIndex: Int? = null,
     val testingFaderIndex: Int? = null,
     val globalMidiBindings: List<String?> = List(8) { null },
@@ -127,6 +131,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val physicalPadFlashJobs = mutableMapOf<Int, Job>()
     private val heldPhysicalPadFlashes = mutableSetOf<Int>()
     private var masterMidiPersistJob: Job? = null
+    private var layerMixPersistJob: Job? = null
     private var effectPersistJob: Job? = null
     private var padKitLoadJob: Job? = null
     private var padKitLoadKey: String? = null
@@ -310,6 +315,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         applyEffectsToEngine(preset)
         _uiState.update { state -> state.copy(
             faderVolumes = List(4) { index -> preset.layerVolumes.getOrNull(index)?.coerceIn(0f, 1f) ?: if (index == 0) 0.85f else 0f },
+            faderPans = List(4) { index -> LayerMixerRules.normalizePan(preset.layerPans.getOrNull(index) ?: 0.5f) },
+            faderMutes = List(4) { index -> preset.layerMutes.getOrNull(index) ?: false },
+            faderSolos = List(4) { index -> preset.layerSolos.getOrNull(index) ?: false },
             delayMix = preset.delayMix,
             delayFeedback = preset.delayFeedback,
             delayTimeMs = preset.delayTimeMs,
@@ -326,6 +334,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             preset.layerVolumes.getOrNull(index)?.coerceIn(0f, 1f) ?: if (index == 0) 0.85f else 0f
         }
         presetLayerVolumes.forEachIndexed { index, volume -> audioEngine.setLayerVolume(index, volume) }
+        for (index in 0 until 4) {
+            audioEngine.setLayerPan(index, LayerMixerRules.normalizePan(preset.layerPans.getOrNull(index) ?: 0.5f))
+            audioEngine.setLayerMute(index, preset.layerMutes.getOrNull(index) ?: false)
+            audioEngine.setLayerSolo(index, preset.layerSolos.getOrNull(index) ?: false)
+        }
         for (index in 0 until 4) {
             val program = preset.layerPrograms.getOrNull(index)
                 ?: PerformanceLayerCatalog.defaultPrograms[index]
@@ -1223,6 +1236,45 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
         masterMidiPersistJob?.cancel()
         masterMidiPersistJob = viewModelScope.launch { delay(500L); persistCurrentState() }
+    }
+
+    /** Volume strip shares the 0..127 level path used by the hardware faders. */
+    fun setLayerMixerVolume(layerIndex: Int, volume: Float) {
+        if (layerIndex !in 0..3) return
+        setPerformanceLayerVolume(layerIndex, (volume.coerceIn(0f, 1f) * 127f).toInt())
+    }
+
+    fun setLayerPan(layerIndex: Int, pan: Float) {
+        if (layerIndex !in 0..3) return
+        val safePan = LayerMixerRules.normalizePan(pan)
+        audioEngine.setLayerPan(layerIndex, safePan)
+        val pans = _uiState.value.activePreset.layerPans.toMutableList().also { while (it.size < 4) it.add(0.5f); it[layerIndex] = safePan }
+        updateActivePreset { it.copy(layerPans = pans) }
+        _uiState.update { it.copy(faderPans = pans) }
+        scheduleLayerMixPersistence()
+    }
+
+    fun setLayerMute(layerIndex: Int, muted: Boolean) {
+        if (layerIndex !in 0..3) return
+        audioEngine.setLayerMute(layerIndex, muted)
+        val values = _uiState.value.activePreset.layerMutes.toMutableList().also { while (it.size < 4) it.add(false); it[layerIndex] = muted }
+        updateActivePreset { it.copy(layerMutes = values) }
+        _uiState.update { it.copy(faderMutes = values) }
+        scheduleLayerMixPersistence()
+    }
+
+    fun setLayerSolo(layerIndex: Int, solo: Boolean) {
+        if (layerIndex !in 0..3) return
+        audioEngine.setLayerSolo(layerIndex, solo)
+        val values = _uiState.value.activePreset.layerSolos.toMutableList().also { while (it.size < 4) it.add(false); it[layerIndex] = solo }
+        updateActivePreset { it.copy(layerSolos = values) }
+        _uiState.update { it.copy(faderSolos = values) }
+        scheduleLayerMixPersistence()
+    }
+
+    private fun scheduleLayerMixPersistence() {
+        layerMixPersistJob?.cancel()
+        layerMixPersistJob = viewModelScope.launch { delay(350L); persistCurrentState() }
     }
 
     private fun applyEffectsToEngine(preset: CompanionPreset) {

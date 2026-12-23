@@ -101,6 +101,10 @@ class NativeAudioEngine {
     fun setLayerVolume(layerIndex: Int, volume: Float) =
         nativeSetLayerVolume(nativeHandle, layerIndex, volume)
 
+    fun setLayerPan(layerIndex: Int, pan: Float) = nativeSetLayerPan(nativeHandle, layerIndex, pan)
+    fun setLayerMute(layerIndex: Int, muted: Boolean) = nativeSetLayerMute(nativeHandle, layerIndex, muted)
+    fun setLayerSolo(layerIndex: Int, solo: Boolean) = nativeSetLayerSolo(nativeHandle, layerIndex, solo)
+
     fun setLayerProgram(layerIndex: Int, programNumber: Int): Boolean =
         nativeSetLayerProgram(nativeHandle, layerIndex, programNumber)
 
@@ -170,6 +174,9 @@ class NativeAudioEngine {
     private external fun nativeSetPadMidiConfig(handle: Long, channel: Int, baseNote: Int)
     private external fun nativeSetMasterVolume(handle: Long, volume: Float)
     private external fun nativeSetLayerVolume(handle: Long, layerIndex: Int, volume: Float)
+    private external fun nativeSetLayerPan(handle: Long, layerIndex: Int, pan: Float)
+    private external fun nativeSetLayerMute(handle: Long, layerIndex: Int, muted: Boolean)
+    private external fun nativeSetLayerSolo(handle: Long, layerIndex: Int, solo: Boolean)
     private external fun nativeSetLayerProgram(handle: Long, layerIndex: Int, programNumber: Int): Boolean
     private external fun nativeSetLayerOctaveShift(handle: Long, layerIndex: Int, octaves: Int)
     private external fun nativeSetOctaveShift(handle: Long, octaves: Int)
