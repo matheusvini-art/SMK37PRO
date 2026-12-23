@@ -149,7 +149,7 @@ class Smk37SourceContracts(unittest.TestCase):
         self.assertIn("shadowElevation = 8.dp", navigation)
         self.assertIn("Surface(", navigation)
         self.assertIn("when (soundWorkspaceTab)", synth)
-        self.assertIn('listOf("BIBLIOTECA", "PACKS DE ESTILO", "TECLADO")', synth)
+        self.assertIn('listOf("Biblioteca", "Packs", "Teclado")', synth)
         self.assertIn("rememberSaveable", synth)
         self.assertIn("rememberSaveable", effects)
         self.assertIn("horizontalScroll", effects)
