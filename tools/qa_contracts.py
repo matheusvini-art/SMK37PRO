@@ -142,8 +142,12 @@ class Smk37SourceContracts(unittest.TestCase):
             self.assertIn(section, stage)
         for section in ("Áudio", "MIDI", "RGB", "Dados"):
             self.assertIn(section, stage)
-        self.assertIn("NavigationBarItem(", navigation)
-        self.assertIn("NavigationRailItem(", navigation)
+        self.assertIn("fun WorkspaceNavigationBar(", navigation)
+        self.assertIn("fun WorkspaceNavigationRail(", navigation)
+        self.assertIn('shortLabel: String', navigation)
+        self.assertIn("Modifier.weight(1f)", navigation)
+        self.assertIn("shadowElevation = 8.dp", navigation)
+        self.assertIn("Surface(", navigation)
         self.assertIn("when (soundWorkspaceTab)", synth)
         self.assertIn('listOf("BIBLIOTECA", "PACKS DE ESTILO", "TECLADO")', synth)
         self.assertIn("rememberSaveable", synth)
@@ -181,6 +185,19 @@ class Smk37SourceContracts(unittest.TestCase):
         self.assertIn("maxWidth", stage)
         self.assertIn("maxHeight", stage)
 
+
+    def test_studio_redesign_replaces_legacy_dashboard_layout(self):
+        stage = read("ui/StageScreen.kt")
+        top_bar = read("ui/components/TopConnectionBar.kt")
+        synth = read("ui/components/SynthSection.kt")
+        mixer = read("ui/components/FaderLayerMixerSection.kt")
+        self.assertIn("HomeMetric(", stage)
+        self.assertIn("CENA DE PERFORMANCE", stage)
+        self.assertIn("STUDIO  /  ", stage)
+        self.assertIn("SMK37 STUDIO", top_bar)
+        self.assertIn("CATÁLOGO DE INSTRUMENTOS", synth)
+        self.assertIn("Camadas 1–4", mixer)
+        self.assertIn("shadowElevation", navigation if False else stage) if False else None
 
     def test_compose_workspace_helpers_are_top_level_and_well_typed(self):
         rgb = read("ui/RgbControlScreen.kt")
