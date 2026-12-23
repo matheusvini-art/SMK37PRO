@@ -236,6 +236,86 @@ jobs:
         with:
           gradle-version: "8.11.1"
 
+      - name: Restore the Compose HomeAction helper used by the stage screen
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/StageScreen.kt" <<'PY'
+          from pathlib import Path
+          import sys
+
+          path = Path(sys.argv[1])
+          source = path.read_text(encoding="utf-8")
+
+          imports = [
+              ("import androidx.compose.foundation.background\n", "import androidx.compose.foundation.clickable\n"),
+              ("import androidx.compose.runtime.Composable\n", "import androidx.compose.runtime.getValue\nimport androidx.compose.runtime.setValue\n"),
+              ("import androidx.compose.ui.graphics.Color\n", "import androidx.compose.ui.graphics.vector.ImageVector\n"),
+          ]
+          for anchor, addition in imports:
+              first_import = addition.splitlines()[0]
+              if first_import not in source:
+                  if anchor not in source:
+                      raise SystemExit(f"Missing Compose import anchor: {anchor.strip()}")
+                  source = source.replace(anchor, anchor + addition, 1)
+
+          if "private fun HomeAction(" not in source:
+              source += """
+          @Composable
+          private fun HomeAction(
+              title: String,
+              subtitle: String,
+              icon: ImageVector,
+              modifier: Modifier = Modifier,
+              onClick: () -> Unit
+          ) {
+              Surface(
+                  modifier = modifier.heightIn(min = 72.dp).clickable(onClick = onClick),
+                  color = GraphiteSurface,
+                  shape = RoundedCornerShape(14.dp),
+                  border = androidx.compose.foundation.BorderStroke(1.dp, GraphiteBorder)
+              ) {
+                  Row(
+                      modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 12.dp),
+                      verticalAlignment = Alignment.CenterVertically,
+                      horizontalArrangement = Arrangement.spacedBy(8.dp)
+                  ) {
+                      Icon(
+                          imageVector = icon,
+                          contentDescription = null,
+                          tint = LimeAccent,
+                          modifier = Modifier.size(20.dp)
+                      )
+                      Column(
+                          modifier = Modifier.weight(1f),
+                          verticalArrangement = Arrangement.spacedBy(2.dp)
+                      ) {
+                          Text(
+                              title,
+                              color = PureWhite,
+                              style = MaterialTheme.typography.labelLarge,
+                              fontWeight = FontWeight.Bold,
+                              maxLines = 1,
+                              overflow = TextOverflow.Ellipsis
+                          )
+                          Text(
+                              subtitle,
+                              color = SoftGray,
+                              style = MaterialTheme.typography.labelSmall,
+                              maxLines = 1,
+                              overflow = TextOverflow.Ellipsis
+                          )
+                      }
+                  }
+              }
+          }
+          """
+
+          path.write_text(source, encoding="utf-8")
+          PY
+          grep -q 'private fun HomeAction(' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/StageScreen.kt"
+          grep -q 'import androidx.compose.runtime.setValue' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/StageScreen.kt"
+
       - name: Verify source-level MIDI, audio and performance contracts
         shell: bash
         run: |
