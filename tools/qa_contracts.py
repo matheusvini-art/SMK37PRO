@@ -187,10 +187,10 @@ class Smk37SourceContracts(unittest.TestCase):
         navigation = read("ui/WorkspaceNavigation.kt")
         synth = read("ui/components/SynthSection.kt")
         self.assertIn("import androidx.compose.ui.text.font.FontWeight", rgb)
-        self.assertIn("\\n}\\n\\n@Composable\\nprivate fun RgbHardwarePreview(", rgb)
+        self.assertIn("\n}\n\n@Composable\nprivate fun RgbHardwarePreview(", rgb)
         self.assertIn("import androidx.compose.ui.unit.sp", navigation)
         self.assertIn("letterSpacing = 1.2.sp", navigation)
-        self.assertIn("\\n}\\n\\nprivate fun presetMatchesCategory(", synth)
+        self.assertIn("\n}\n\nprivate fun presetMatchesCategory(", synth)
 
 
 if __name__ == "__main__":
