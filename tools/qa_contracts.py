@@ -32,7 +32,7 @@ class Smk37SourceContracts(unittest.TestCase):
         self.assertIn("LAYER_COUNT = 8", catalog)
         self.assertRegex(
             model,
-            r"layerVolumes:\s*List<Float>\s*=\s*listOf\(0\\.85f,\\s*0f,\\s*0f,\\s*0f,\\s*0f,\\s*0f,\\s*0f,\\s*0f\)",
+            r"layerVolumes:\s*List<Float>\s*=\s*listOf\(0\.85f,\s*0f,\s*0f,\s*0f,\s*0f,\s*0f,\s*0f,\s*0f\)",
         )
         self.assertIn("fun setFaderLayerTarget", vm)
         self.assertIn("fun setFaderLayerBank", vm)
