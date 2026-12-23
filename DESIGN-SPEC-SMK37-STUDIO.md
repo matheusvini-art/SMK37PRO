@@ -1,206 +1,113 @@
-# SMK-37 PRO — Commercial Redesign Specification
-Branch: `smk37-commercial-redesign-20261219`
-Baseline: Android 2.7.3 base with the v34–v40 integration patch stack + current Windows x64 source.
+# SMK37 Studio — contrato visual multiplataforma (mobile-first)
 
-## 1. Audit summary
+Este documento define o layout de referência do produto. **O Android mobile é a fonte de verdade visual e de experiência.** Tablet e Windows devem conservar a mesma identidade, navegação, nomes, hierarquia, estados e composição de cada área; somente a disposição, a densidade e os tamanhos mudam para aproveitar o espaço disponível.
 
-This is a source-level UI audit. The current conversation did not include live screenshots captured from a physical Android phone, tablet, or Windows PC, so pixel-perfect runtime claims are intentionally excluded.
+## Princípio central
 
-### Android phone/tablet
-- The application shell and StageScreen both expose navigation and preset context; active preset information is repeated.
-- The Android shell switches to its stacked header below 900 dp, while StageScreen switches to its phone layout below 600 dp. This creates a 600–899 dp range where the header behaves like a phone but the content behaves like a tablet/compact desktop.
-- StageScreen uses a side rail for non-phone widths, but tablet portrait and compact landscape need distinct layouts rather than a single broad breakpoint.
-- The virtual 37-key keyboard is only 58 dp high, too short for comfortable performance use.
-- The drum-pad workspace reserves 620 dp on phone and 680 dp on larger layouts regardless of available height.
-- The mixer and global-control screens are visually dense; several labels are small and many controls are represented as status/progress rather than directly adjustable controls.
-- The six FX processors are presented as a long vertical stack, especially costly on phone.
-- The RGB page has a hardware preview, but the preview logic is a simplified approximation and is not driven by the exact effect-frame data used by the hardware controller.
-- The RGB page contains stale copy: the catalog has 60 modes (58 animated plus Static and Touch Reactive), while another paragraph says “49 effects”.
-- UI copy mixes Portuguese and English, including status labels, section names and helper text.
-- The current theme uses mint as its primary token, but StageScreen still contains hard-coded purple selection colors. Theme tokens are not applied consistently.
+Não são dois aplicativos com ideias diferentes. É o mesmo SMK37 Studio em três formatos:
 
-### Windows desktop
-- The desktop UI is drawn with Win32/GDI+ using fixed pixel coordinates and manually registered hit rectangles.
-- The minimum window size is 1200 × 760, but some page content uses fixed vertical offsets. At the minimum height, mixer, timbre and FX controls can extend beyond their card bounds.
-- There is no complete DPI-aware layout system or explicit high-DPI adaptation.
-- The desktop theme still uses purple as the primary accent, unlike the current Android mint theme.
-- RGB uses a grouped context menu instead of the visual effect browser and preview used on Android.
-- The desktop Pads page is simpler than Android: the Android experience supports individual WAV assignment, packs, trim, normalization, playback modes and per-pad volume; the desktop page does not expose equivalent editing.
-- The Windows interface does not expose the same K1–K8 global-control learning workspace as Android.
-- The desktop app has no equivalent Studio recording workspace.
-- The welcome/banner image is a cropped keyboard photograph; it can remain a supporting brand asset but should not dominate the performance workspace.
+- **Celular:** fluxo de tarefa em uma coluna, navegação inferior compacta e controles de performance priorizados.
+- **Tablet:** as mesmas telas e elementos; em paisagem pode separar área de trabalho e inspetor. Em retrato volta a uma coluna sem comprimir os controles.
+- **Windows:** as mesmas telas, seções, rótulos, cores, ordem de navegação e feedback, com navegação lateral, cabeçalho e painéis mais largos. A interface pode usar mais colunas, mas não pode inventar uma segunda arquitetura.
 
-### Build readiness note
-The audit baseline came from an earlier Android source snapshot. The callback and MIDI event paths were reconciled in the redesign branch by reusing the existing controller methods and removing duplicate implementations. The new Android 3.1.0 build is undergoing CI compilation; the Windows x64 redesign has compiled successfully. Neither build has yet been validated on a physical SMK-37 keyboard, phone or tablet.
+## Ordem oficial das áreas
 
-## 2. What should disappear from the interface
+1. **Palco** — cena ativa, estado da conexão, controles rápidos de performance, teclado e acesso às áreas.
+2. **Timbres** — biblioteca, packs, favoritos, atribuição por camada e teclado virtual de 37 teclas.
+3. **Pads** — matriz 4×4, kit ativo, edição individual e importação de WAV.
+4. **Mixer** — camadas, volumes, pan, mute/solo, oitavas, bancos de fader e MIDI Learn.
+5. **Efeitos** — cenas de efeito, processamento por camada e FX master.
+6. **RGB** — matriz física 2×8, catálogo de animações, cores por pad, BPM e envio ao controlador.
+7. **Sistema** — conexão/áudio, controladores MIDI, backup e licenças.
 
-- Repeated MIDI/USB connection badges in the global header and the page body.
-- Repeated active-preset cards when the preset is already editable in the global header.
-- Two competing navigation systems for the same destination.
-- Fixed-height cards that reserve empty space or push controls below the visible area.
-- Tiny all-caps labels used as normal instructions.
-- Deeply nested cards that make every control look equally important.
-- English helper text mixed into the Portuguese interface.
-- Decorative hero banners that take space away from the live keyboard, pads and mixer.
-- RGB mode counts that do not match the actual mode catalog.
-- Hardware previews that imply exact animation timing when they are only illustrative.
+**Studio/Gravação** é aberto a partir do Palco no Android. A tela e os fluxos de gravação não devem ser anunciados como disponíveis no Windows até a implementação equivalente estar concluída.
 
-## 3. Product design principles
+## Casca do aplicativo
 
-1. One product identity across phone, tablet and Windows.
-2. Responsive layouts, not scaled copies of one screen.
-3. Keep every existing musical function; remove visual duplication, not capability.
-4. Put live-performance controls first; place advanced setup in contextual inspectors or expandable sections.
-5. Show connection, audio route, active preset and performance state clearly without repeating them in multiple headers.
-6. Make the physical keyboard and on-screen controls feel like one instrument.
-7. Make every control's label, value, state and hit area visually coherent.
-8. Portuguese (Brazil) is the default product language; all strings must use one consistent terminology.
-9. RGB preview must be generated from the same mode/frame definitions as the hardware sender.
-10. Build and test each form factor independently before public release.
+A ordem é igual em todas as plataformas:
 
-## 4. New visual direction — “SMK37 Studio”
+1. **Barra global:** marca SMK37 Studio, estado MIDI/USB e seletor da cena ativa. A cena e a conexão são apresentadas uma única vez.
+2. **Navegação principal:** Palco, Timbres, Pads, Mixer e Efeitos. RGB e Sistema ficam no grupo “Mais” no celular e aparecem diretamente no rail do tablet/Windows.
+3. **Cabeçalho da área:** título, descrição curta e ícone da seção.
+4. **Área de trabalho:** conteúdo principal da seção, sempre com o mesmo agrupamento e a mesma ordem.
+5. **Estado/feedback:** seleção, atividade, erros e carregamento devem usar as mesmas cores e significados.
 
-A new visual system and information architecture, not a recolor of the current card layout.
+Não repetir cartões de cena, badges de conexão ou navegações concorrentes dentro das páginas.
 
-### Color tokens
-- Canvas: `#0B1016`
-- Main surface: `#121A23`
-- Raised panel: `#192530`
-- Interactive surface: `#22313D`
-- Border: `#2B3B47`
-- Primary accent: warm studio amber `#F2B968`
-- Secondary accent: sea-glass teal `#59D7C2`
-- Data accent: cool blue `#79B9F2`
-- Text primary: `#F4F6F7`
-- Text secondary: `#A6B4BE`
-- Positive state: `#55D6A6`
-- Warning/error: `#FF8178`
+## Tokens visuais de referência
 
-Use amber for primary actions and selection, teal for live signal/activity, blue for data/secondary controls. Do not use accent colors as decoration on every card.
+Os valores abaixo vêm do tema Android atual e devem ser copiados para as implementações de tablet e Windows.
 
-### Typography and control geometry
-- Use a single sans-serif family with clear title/body/label hierarchy.
-- Body copy should normally be 14–16 sp on Android; compact metadata should not fall below 12 sp.
-- Use tabular numerals for BPM, volume, MIDI channel and values.
-- Minimum touch targets: 48 dp for primary controls; 44 dp minimum for secondary controls.
-- Use 12–16 dp radii for controls and 18–24 dp for major panels.
-- Use fewer nested cards, more whitespace and consistent alignment.
-- Reserve all-caps for short section labels, not paragraphs or button instructions.
+| Token | Cor |
+|---|---|
+| Fundo principal | `#080B10` |
+| Superfície global | `#101721` |
+| Cartão elevado | `#171F2B` |
+| Superfície interativa | `#202D3A` |
+| Borda | `#283545` |
+| Ação/seleção principal (âmbar) | `#E2B66F` |
+| Sinal/acento secundário | `#62D8D2` |
+| Texto principal | `#F4F6F8` |
+| Texto secundário | `#98A6B7` |
+| Estado positivo | `#5CD6A3` |
+| Alerta | `#FF7185` |
 
-## 5. New information architecture
+Tipografia sans-serif consistente; títulos e rótulos com hierarquia clara; valores numéricos tabulares; texto normal em 14–16 sp no Android e equivalência proporcional no desktop. Alvos primários de toque de 48 dp; controles compactos de mouse/teclado com hit area mínima prática de 44 px. Raios: 12–16 dp em controles e 18–24 dp em painéis principais.
 
-### Shared destinations
-- **Palco:** live performance overview and quick preset selection.
-- **Mixer:** four independent sound layers, volume, program, octave, fader mapping, test and patch mode.
-- **Timbres:** searchable SoundFont library, categories, favorites, layer assignment and virtual keyboard.
-- **Efeitos:** six processors, scenes and advanced parameters.
-- **Pads:** 4×4 drum matrix, kits, WAVs and per-pad inspector.
-- **RGB:** 16-LED hardware preview, 60 modes, custom colors and BPM.
-- **Studio:** audio/video recording, preview, save and share.
-
-No duplicate navigation systems. Each destination has one clear route.
-
-### Phone
-- Compact top bar: brand, MIDI state and audio-route shortcut.
-- Bottom navigation with the most-used performance destinations; secondary destinations grouped under “Mais”.
-- Preset selector is a single compact control, not repeated in multiple cards.
-- One-column workspaces, bottom sheets for pad/timbre inspectors, collapsible FX modules.
-- Keyboard and pads receive enough vertical space for actual interaction.
-
-### Tablet
-- Landscape: expandable navigation rail and two-column workspace.
-- Portrait: compact rail or top-level segmented navigation with a single content column; do not force the landscape dashboard into a narrow width.
-- Larger preview and control targets than phone; use the extra width for side-by-side inspector and workspace.
-
-### Windows
-- Resizable application shell with a left navigation rail, top connection/preset bar and persistent status strip.
-- Main content uses a responsive grid with minimum card sizes and scrollable workspaces.
-- Support 1280×720 and larger, plus 100%, 125%, 150% and 200% display scaling.
-- Keep the existing native audio/MIDI engine separate from the new presentation layer.
-
-## 6. Screen-level requirements
+## Composição comum das telas
 
 ### Palco
-- Show one active preset, setlist and connection summary.
-- Provide quick switching, favorite, duplicate and create actions.
-- Show four active layers with instrument, level and status.
-- Provide a usable 37-key keyboard preview and recent MIDI activity.
-- Avoid repeating connection or preset information already visible in the app shell.
-
-### Mixer
-- Four aligned channel strips with instrument name, volume, octave, patch target, mute/solo-ready visual slots and MIDI learn state.
-- K1–K8 mappings displayed as compact, consistent control tiles with live values.
-- Modulation and sustain/pitch-bend/aftertouch status are visible where relevant.
-- Digital volume controls must be usable with touch and mouse, not only status bars.
+Um cartão dominante de cena/son principal, estado de áudio e MIDI sem repetição, métricas reais, atalhos para Timbres/Pads/Mixer/Efeitos, transporte/stop e teclado virtual utilizável. O Windows deve seguir a mesma ordem; não substituir por uma tela promocional com banner grande.
 
 ### Timbres
-- Searchable SoundFont preset library.
-- Filters and favorites; no long horizontal chip-only browsing.
-- Clear active layer assignment and preview action.
-- Virtual keyboard should be at least 140 dp high on phone and scale up on tablet/desktop.
-- Preserve 37-key range, correct black-key geometry, pressed-note feedback and simultaneous notes.
-
-### Efeitos
-- Six processors: Master EQ, Delay, Reverb, Chorus, Drive and Stereo Width.
-- Quick scenes at the top.
-- Processor cards arranged in a grid on tablet/desktop and collapsible groups on phone.
-- Primary controls visible first; advanced controls expand on demand.
-- Clearly show BPM sync, time division and bypass/active states.
+Biblioteca pesquisável no primeiro plano; categoria/favoritos e atribuição às camadas; controles de transposição/oitava; teclado de 37 teclas com feedback. Não usar o teclado como miniatura decorativa.
 
 ### Pads
-- 4×4 grid with consistent spacing, readable labels and clear active/selected/loaded states.
-- Per-pad inspector: sample/WAV, volume, trim start/end, normalization, one-shot/hold/loop and color.
-- Kit and WAV-pack import controls remain accessible.
-- MIDI channel and base note are advanced routing controls, not dominant visual elements.
-- Phone grid must fit the usable viewport without a fixed 620 dp card.
+Matriz 4×4 sempre presente e com todos os 16 pads. Kit, seleção e ações de importação/edição ficam em um inspetor contextual ao lado em telas largas e abaixo/em painel no celular. Não ocultar pads por causa de um cabeçalho fixo nem reservar alturas vazias.
+
+### Mixer
+Canais alinhados em ordem fixa, nomes consistentes, valor atual e controles diretos. Uma coluna no celular estreito; duas no tablet retrato/compacto; quatro ou mais quando houver largura. O desktop pode distribuir em grid maior, mas mantém os mesmos grupos e ordem.
+
+### Efeitos
+Cenas rápidas primeiro; depois FX por camada e FX master. No celular, seções recolhíveis; em tablet/Windows, grid de processadores. Não trocar o conjunto nem a ordem dos processadores entre plataformas.
 
 ### RGB
-- Exact 2×8 hardware layout with selected/active states.
-- Searchable 60-mode browser grouped by movement, patterns, atmosphere, rhythm, blackout and figures.
-- Exact preview driven by the same effect frames as the MIDI/SysEx sender.
-- Individual color picker, preset swatches, apply-to-all, BPM and send-to-device actions.
-- Show protocol/firmware compatibility as a concise, expandable note.
-- Remove stale “49 effects” copy; count modes from the enum rather than hardcoding text.
+Preview exato da disposição física 2×8, catálogo por grupos, seleção, swatches, cor personalizada, aplicar a todos, BPM e ação de envio. Os estados de preview devem derivar dos mesmos dados do controlador.
 
-### Studio
-- Large camera preview with clear source and permission state.
-- One primary record action; Audio WAV and Video + Audio as explicit modes.
-- Clear pause/resume/stop/save states.
-- Saved recordings show format, duration, file size and share/export actions.
-- Add a Windows Studio destination with equivalent recording capabilities or explicitly scope it as a separate platform phase before public marketing.
+### Sistema
+Três grupos: Áudio/Conexão, MIDI/Controladores, Dados/Licenças. Controles de MIDI Learn pertencem à área de controladores e o gerenciamento de WAV/SoundFont permanece em Timbres/Pads, respectivamente.
 
-## 7. Feature parity checklist
+## Regras responsivas
 
-- [ ] SoundFont load, preset selection and 4 sound layers
-- [ ] Master volume and octave/transposition
-- [ ] Virtual 37-key keyboard and note feedback
-- [ ] Sustain, pitch bend, modulation, aftertouch and MIDI CC handling
-- [ ] Physical fader and knob learning, test and patch workflow
-- [ ] Six real-time effects and quick scenes
-- [ ] 16 pads, kits, per-pad WAV, trim, normalize, volume and playback mode
-- [ ] 60 RGB modes, per-pad colors, custom color, BPM and physical pad response
-- [ ] Presets: create, duplicate, favorite and setlist
-- [ ] Startup sound setting
-- [ ] USB MIDI connection, audio output selection, reconnect and diagnostics
-- [ ] Studio WAV/video recording and export
+| Formato | Navegação | Composição |
+|---|---|---|
+| Celular retrato | Barra inferior com cinco áreas frequentes + Mais | Uma coluna; sheets para inspetores |
+| Celular paisagem | Rail compacto ou barra superior, sem sobrepor instrumentos | Duas áreas apenas quando houver largura real |
+| Tablet retrato | Rail compacto ou navegação superior | Uma coluna, controles maiores |
+| Tablet paisagem | Rail lateral | Área de trabalho + inspetor quando fizer sentido |
+| Windows | Rail lateral, barra global fixa | Grid adaptativo e rolagem por área; nunca coordenadas fixas que cortem conteúdo |
 
-Any feature not yet implemented on one platform must be marked as a parity gap, not silently omitted from the design.
+Breakpoints Android de referência: largura inferior a 600 dp = telefone; 600–899 dp = tablet compacto/retrato; 900 dp ou mais = workspace largo. O layout deve usar altura disponível para teclado e pads, evitando alturas fixas que empurrem controles para fora da tela.
 
-## 8. Validation and release gates
+## Linguagem e paridade
 
-Test screenshots and interaction at:
-- Android phone: 360×800, 390×844, 430×932 dp.
-- Android tablet portrait: 768×1024 dp.
-- Android tablet landscape: 1024×768 and 1280×800 dp.
-- Windows: 1280×720, 1366×768 and 1920×1080 at 100%, 125%, 150% and 200% scaling.
+- Português do Brasil como idioma padrão.
+- Usar sempre **Timbre** para um som individual, **Cena** para um conjunto de performance e **Kit** para coleção de pads.
+- A mesma ação tem o mesmo rótulo e o mesmo estado em todas as plataformas.
+- Recursos exclusivos de uma plataforma devem ser identificados como lacuna de paridade; nunca desenhar um botão que pareça funcional quando não há implementação.
+- A revisão de UI não pode alterar MIDI, SysEx, thread de áudio, roteamento de notas ou estabilidade do motor.
 
-Release criteria:
-- No clipped labels, overlapping controls or off-card content.
-- No unexplained horizontal scrolling.
-- Touch targets and keyboard/mouse focus states are consistent.
-- Contrast and status indicators remain clear.
-- All primary features have parity or a documented platform scope.
-- RGB preview matches the real sender's mode data.
-- Audio/MIDI code remains isolated from presentation refactors.
-- Android and Windows builds pass before artifacts are distributed.
+## Plano de execução
+
+1. Consolidar primeiro Android mobile e tablet, incluindo navegação, tamanhos e hierarquia.
+2. Usar essas telas Android como referência para adaptar a shell e as páginas Windows.
+3. Validar lado a lado as mesmas áreas nas três proporções antes de chamar o redesign de concluído.
+4. Manter uma lista de paridade funcional separada da paridade visual.
+
+## Validação visual obrigatória
+
+- Android: 360×800, 390×844, 430×932 dp.
+- Tablet: 768×1024 dp, 1024×768 dp e 1280×800 dp.
+- Windows: 1280×720, 1366×768 e 1920×1080; escalas de 100%, 125%, 150% e 200%.
+
+Aprovação: sem texto cortado, sobreposição, rolagem horizontal não intencional, áreas de toque pequenas, estados ambíguos, nem controles fora do cartão. Build verde não substitui captura visual nem teste físico.

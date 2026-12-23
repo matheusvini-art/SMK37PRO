@@ -19,14 +19,21 @@ import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LibraryMusic
+import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.Piano
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -41,12 +48,18 @@ import com.smk37.companion.ui.theme.LimeDarkText
 import com.smk37.companion.ui.theme.PureWhite
 import com.smk37.companion.ui.theme.SoftGray
 
+/**
+ * Canonical workspace order shared with the Windows companion.
+ * Phones expose the five frequent destinations and group system/RGB under More.
+ * Tablets expose all destinations in the expanded navigation rail.
+ */
 enum class WorkspaceSection(val label: String, val shortLabel: String, val icon: androidx.compose.ui.graphics.vector.ImageVector) {
     TOCAR("Palco", "Palco", Icons.Default.Home),
     SONS("Timbres", "Sons", Icons.Default.LibraryMusic),
     PADS("Pads", "Pads", Icons.Default.GridView),
     MIXER_E_FX("Mixer", "Mixer", Icons.Default.GraphicEq),
     EFEITOS("Efeitos", "FX", Icons.Default.Tune),
+    RGB("RGB", "RGB", Icons.Default.Piano),
     AJUSTES("Sistema", "Sistema", Icons.Default.Settings)
 }
 
@@ -82,7 +95,7 @@ fun WorkspaceNavigationRail(
                     border = if (active) BorderStroke(1.dp, LimeAccent.copy(alpha = 0.55f)) else null
                 ) {
                     Column(
-                        modifier = Modifier.padding(vertical = 11.dp),
+                        modifier = Modifier.padding(vertical = 10.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
@@ -100,10 +113,20 @@ fun WorkspaceNavigationBar(
     selected: WorkspaceSection,
     onSelect: (WorkspaceSection) -> Unit
 ) {
+    var moreExpanded by remember { mutableStateOf(false) }
+    val primary = listOf(
+        WorkspaceSection.TOCAR,
+        WorkspaceSection.SONS,
+        WorkspaceSection.PADS,
+        WorkspaceSection.MIXER_E_FX,
+        WorkspaceSection.EFEITOS
+    )
+    val moreSelected = selected == WorkspaceSection.RGB || selected == WorkspaceSection.AJUSTES
+
     Surface(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 7.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
         color = GraphiteSurface,
-        shape = RoundedCornerShape(23.dp),
+        shape = RoundedCornerShape(22.dp),
         border = BorderStroke(1.dp, GraphiteBorder),
         shadowElevation = 8.dp
     ) {
@@ -112,13 +135,13 @@ fun WorkspaceNavigationBar(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(3.dp)
         ) {
-            WorkspaceSection.values().forEach { section ->
+            primary.forEach { section ->
                 val active = selected == section
                 Surface(
                     onClick = { onSelect(section) },
                     modifier = Modifier.weight(1f),
                     color = if (active) LimeAccent.copy(alpha = 0.14f) else GraphiteSurface,
-                    shape = RoundedCornerShape(15.dp),
+                    shape = RoundedCornerShape(13.dp),
                     border = if (active) BorderStroke(1.dp, LimeAccent.copy(alpha = 0.45f)) else null
                 ) {
                     Column(
@@ -127,7 +150,7 @@ fun WorkspaceNavigationBar(
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Box(
-                            modifier = Modifier.size(29.dp).clip(RoundedCornerShape(10.dp))
+                            modifier = Modifier.size(28.dp).clip(RoundedCornerShape(9.dp))
                                 .background(if (active) LimeAccent else GraphiteCard),
                             contentAlignment = Alignment.Center
                         ) {
@@ -140,6 +163,42 @@ fun WorkspaceNavigationBar(
                             fontSize = 9.sp,
                             fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                             maxLines = 1
+                        )
+                    }
+                }
+            }
+            Box(modifier = Modifier.weight(1f)) {
+                Surface(
+                    onClick = { moreExpanded = true },
+                    modifier = Modifier.fillMaxWidth(),
+                    color = if (moreSelected) LimeAccent.copy(alpha = 0.14f) else GraphiteSurface,
+                    shape = RoundedCornerShape(13.dp),
+                    border = if (moreSelected) BorderStroke(1.dp, LimeAccent.copy(alpha = 0.45f)) else null
+                ) {
+                    Column(
+                        modifier = Modifier.padding(vertical = 7.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier.size(28.dp).clip(RoundedCornerShape(9.dp))
+                                .background(if (moreSelected) LimeAccent else GraphiteCard),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Default.MoreHoriz, contentDescription = "Mais áreas", tint = if (moreSelected) LimeDarkText else SoftGray, modifier = Modifier.size(18.dp))
+                        }
+                        Text("Mais", color = if (moreSelected) LimeAccent else SoftGray, style = MaterialTheme.typography.labelSmall, fontSize = 9.sp, fontWeight = if (moreSelected) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
+                    }
+                }
+                DropdownMenu(expanded = moreExpanded, onDismissRequest = { moreExpanded = false }) {
+                    listOf(WorkspaceSection.RGB, WorkspaceSection.AJUSTES).forEach { section ->
+                        DropdownMenuItem(
+                            text = { Text(if (section == WorkspaceSection.RGB) "Iluminação RGB" else "Sistema") },
+                            leadingIcon = { Icon(section.icon, contentDescription = null) },
+                            onClick = {
+                                moreExpanded = false
+                                onSelect(section)
+                            }
                         )
                     }
                 }

@@ -138,10 +138,11 @@ class Smk37SourceContracts(unittest.TestCase):
         effects = read("ui/components/EffectsSection.kt")
         self.assertIn("private fun SystemSettingsTabs", stage)
         self.assertIn("systemWorkspaceTab", stage)
-        for section in ("CONEXÃO E ÁUDIO", "CONTROLADORES MIDI", "ILUMINAÇÃO RGB", "DADOS E LICENÇAS"):
+        for section in ("CONEXÃO E ÁUDIO", "CONTROLADORES MIDI", "DADOS E LICENÇAS"):
             self.assertIn(section, stage)
-        for section in ("Áudio", "MIDI", "RGB", "Dados"):
+        for section in ("Áudio", "MIDI", "Dados"):
             self.assertIn(section, stage)
+        self.assertIn("RGB(\"RGB\"", navigation)
         self.assertIn("fun WorkspaceNavigationBar(", navigation)
         self.assertIn("fun WorkspaceNavigationRail(", navigation)
         self.assertIn('shortLabel: String', navigation)
