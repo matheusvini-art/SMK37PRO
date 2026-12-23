@@ -44,9 +44,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.smk37.companion.data.CompanionPreset
 import com.smk37.companion.ui.theme.GraphiteBorder
 import com.smk37.companion.ui.theme.GraphiteCard
+import com.smk37.companion.ui.theme.GraphiteSurface
 import com.smk37.companion.ui.theme.LimeAccent
 import com.smk37.companion.ui.theme.PureWhite
 import com.smk37.companion.ui.theme.SoftGray
