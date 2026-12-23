@@ -2334,15 +2334,6 @@ void showDrumKitMenu(HWND window, int x, int y) {
     InvalidateRect(window, nullptr, FALSE);
 }
 
-void saveLayerMidiMappings() {
-    const std::wstring ini = appDirectory() + L"\\SMK37Pro.ini";
-    for (int layer = 0; layer < 4; ++layer) {
-        const std::wstring key = L"Layer" + std::to_wstring(layer + 1) + L"CC";
-        const std::wstring value = std::to_wstring(gFaderMidiCc[layer]);
-        WritePrivateProfileStringW(L"Controller", key.c_str(), value.c_str(), ini.c_str());
-    }
-}
-
 void applyButton(HWND hwnd, int id, int x, int y) {
     if (id == BtnLayerBankOne || id == BtnLayerBankTwo) {
         gSelectedMixerBank = id == BtnLayerBankOne ? 0 : 1;
