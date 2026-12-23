@@ -493,7 +493,8 @@ jobs:
                   vm = read("ui/MainViewModel.kt")
                   store = read("data/PresetDataStore.kt")
                   self.assertIn("faderIndex !in 0..3 || targetLayer !in 0..3", vm)
-                  self.assertIn("val displacedFader = targets.indexOf(targetLayer)", vm)
+                  self.assertIn("FaderLayerAssignments.assign", vm)
+                  self.assertIn("val displacedFader = targets.indexOf(targetLayer)", read("data/FaderLayerAssignments.kt"))
                   self.assertIn("val claimed = mutableSetOf<String>()", store)
                   self.assertIn("val uniqueGlobals = globals.map", store)
 
