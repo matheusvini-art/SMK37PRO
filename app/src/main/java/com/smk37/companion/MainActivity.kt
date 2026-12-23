@@ -68,7 +68,7 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             SMK37CompanionTheme {
-                SMK37CompanionApp()
+                SMK37CompanionApp(instrumentAudioFocus)
             }
         }
     }
@@ -90,8 +90,11 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun SMK37CompanionApp(viewModel: MainViewModel = viewModel()) {
+private fun SMK37CompanionApp(audioFocus: InstrumentAudioFocus, viewModel: MainViewModel = viewModel()) {
     val uiState by viewModel.uiState.collectAsState()
+    val audioOutputRoutes by audioFocus.availableRoutes.collectAsState()
+    val selectedAudioRoute by audioFocus.selectedRoute.collectAsState()
+    val audioRouteStatus by audioFocus.routeStatus.collectAsState()
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
@@ -467,6 +470,10 @@ private fun SMK37CompanionApp(viewModel: MainViewModel = viewModel()) {
                                     onClearSequencerPattern = viewModel::clearSequencerPattern,
                                     onToggleSequencerPlayback = viewModel::toggleSequencerPlayback,
                                     onTestAudioOutput = viewModel::testAudioOutput,
+                                    audioOutputRoutes = audioOutputRoutes,
+                                    selectedAudioRouteId = selectedAudioRoute?.id,
+                                    audioRouteStatus = audioRouteStatus,
+                                    onSelectAudioRoute = audioFocus::selectOutputRoute,
                                     onTestLedOutput = viewModel::testLedOutput,
                                     onExportDiagnostics = {
                                         pendingDiagnosticsReport = viewModel.buildDiagnosticsReport()
