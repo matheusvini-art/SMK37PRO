@@ -973,30 +973,96 @@ void drawMixerPage(Graphics& g, const Layout& l) {
 }
 
 void drawTimbresPage(Graphics& g, const Layout& l) {
-    const float top = l.body.Y;
-    const float cardH = std::min(390.0f, l.body.Height - 150.0f);
-    const float leftW = l.body.Width * 0.38f;
+    const float tabGap = 8.0f;
+    const float tabW = (l.body.Width - tabGap * 2.0f) / 3.0f;
+    drawButton(g, BtnPresetTabLibrary, RectF(l.body.X, l.body.Y, tabW, 32.0f),
+        L"BIBLIOTECA", gPresetWorkspaceTab == 0, false, 10.0f);
+    drawButton(g, BtnPresetTabPacks, RectF(l.body.X + tabW + tabGap, l.body.Y, tabW, 32.0f),
+        L"PACKS POR ESTILO", gPresetWorkspaceTab == 1, false, 10.0f);
+    drawButton(g, BtnPresetTabKeyboard, RectF(l.body.X + (tabW + tabGap) * 2.0f, l.body.Y, tabW, 32.0f),
+        L"TECLADO", gPresetWorkspaceTab == 2, false, 10.0f);
+
+    const float top = l.body.Y + 42.0f;
+    const float cardH = std::min(360.0f, std::max(280.0f, l.body.Height * 0.62f));
+    const float leftW = l.body.Width * 0.35f;
     RectF soundCard(l.body.X, top, leftW - 8.0f, cardH);
     RectF layerCard(l.body.X + leftW + 8.0f, top, l.body.Width - leftW - 8.0f, cardH);
-    drawCard(g, soundCard, L"TIMBRES", L"Biblioteca SoundFont e instrumento principal");
+    drawCard(g, soundCard, L"TIMBRES", L"Biblioteca e seleção de instrumentos");
     drawCard(g, layerCard, L"CAMADAS DE PERFORMANCE", L"Oito instrumentos independentes · seleção por banco");
-    drawText(g, L"SOUNDFONT CARREGADO", soundCard.X + 20.0f, soundCard.Y + 76.0f, 10.0f, C_GRAY, true);
-    drawTextBox(g, gSoundFontName, RectF(soundCard.X + 20.0f, soundCard.Y + 91.0f, soundCard.Width - 40.0f, 28.0f),
-                14.0f, C_WHITE, true, Gdiplus::StringAlignmentNear);
-    drawButton(g, BtnLoadSf2, RectF(soundCard.X + 18.0f, soundCard.Y + 126.0f, soundCard.Width - 36.0f, 36.0f),
-               L"ABRIR SOUNDFONT (.SF2)", false, false, 10.0f);
-    drawText(g, L"PRESET PRINCIPAL", soundCard.X + 20.0f, soundCard.Y + 183.0f, 10.0f, C_GRAY, true);
-    std::wstring presetName = gAudio ? gAudio->presetName(gSelectedPreset) : L"";
-    if (presetName.empty()) presetName = L"Acoustic Grand Piano";
-    drawButton(g, BtnPreset, RectF(soundCard.X + 18.0f, soundCard.Y + 204.0f, soundCard.Width - 36.0f, 38.0f),
-               presetName, false, true, 10.0f);
-    drawSlider(g, SliderMaster, soundCard.X + 20.0f, soundCard.Y + 260.0f,
-               soundCard.Width - 40.0f, 0.0f, 1.0f, gMasterVolume, L"VOLUME GERAL", percentText(gMasterVolume));
-    drawText(g, L"TRANSPOSIÇÃO", soundCard.X + 20.0f, soundCard.Y + 315.0f, 10.0f, C_GRAY, true);
-    drawButton(g, BtnMasterOctMinus, RectF(soundCard.X + 20.0f, soundCard.Y + 337.0f, 42.0f, 32.0f), L"−");
-    drawPill(g, RectF(soundCard.X + 70.0f, soundCard.Y + 340.0f, 90.0f, 26.0f),
-             (gMasterOctave > 0 ? L"+" : L"") + std::to_wstring(gMasterOctave), C_CARD_ALT, C_CYAN);
-    drawButton(g, BtnMasterOctPlus, RectF(soundCard.X + 168.0f, soundCard.Y + 337.0f, 42.0f, 32.0f), L"+");
+
+    const float sx = soundCard.X + 18.0f;
+    const float sw = soundCard.Width - 36.0f;
+    const std::wstring selectedName = gAudio ? gAudio->presetName(gSelectedPreset) : L"";
+    const std::wstring activePreset = selectedName.empty() ? L"Acoustic Grand Piano" : selectedName;
+
+    if (gPresetWorkspaceTab == 0) {
+        drawText(g, L"SOUNDFONT CARREGADO", sx, soundCard.Y + 66.0f, 9.5f, C_GRAY, true);
+        drawTextBox(g, gSoundFontName, RectF(sx, soundCard.Y + 80.0f, sw, 20.0f),
+                    12.0f, C_WHITE, true, Gdiplus::StringAlignmentNear);
+        drawButton(g, BtnLoadSf2, RectF(sx, soundCard.Y + 105.0f, sw, 28.0f),
+                   L"ABRIR SOUNDFONT (.SF2)", false, false, 9.0f);
+        drawText(g, L"BUSCAR TIMBRE", sx, soundCard.Y + 145.0f, 9.5f, C_GRAY, true);
+        gPresetSearchRect = RectF(sx, soundCard.Y + 163.0f, sw, 28.0f);
+        fillRound(g, gPresetSearchRect, C_CARD_ALT, C_BORDER, 6.0f, 1.0f);
+        gPresetSearchControlVisible = true;
+        drawButton(g, BtnPresetCategory, RectF(sx, soundCard.Y + 200.0f, sw, 28.0f),
+            L"CATEGORIA · " + std::wstring(PresetCategories[static_cast<size_t>(
+                std::clamp(gPresetCategoryIndex, 0, static_cast<int>(PresetCategories.size()) - 1))]),
+            false, false, 9.0f);
+        drawButton(g, BtnPresetFavoriteFilter, RectF(sx, soundCard.Y + 236.0f, sw, 28.0f),
+            gPresetFavoritesOnly ? L"★ MOSTRANDO FAVORITOS" : L"☆ FILTRAR FAVORITOS",
+            gPresetFavoritesOnly, false, 9.0f);
+        drawText(g, std::to_wstring(countMatchingPresets()) + L" timbres encontrados",
+            sx, soundCard.Y + 273.0f, 9.0f, C_GRAY);
+        drawButton(g, BtnPreset, RectF(sx, soundCard.Y + 294.0f, sw, 28.0f),
+            activePreset, false, true, 9.0f);
+        const bool favorite = gFavoritePresetIndices.find(gSelectedPreset) != gFavoritePresetIndices.end();
+        drawButton(g, BtnPresetFavoriteToggle, RectF(sx, soundCard.Y + 328.0f, sw, 25.0f),
+            favorite ? L"★ REMOVER DOS FAVORITOS" : L"☆ ADICIONAR AOS FAVORITOS",
+            favorite, false, 8.5f);
+    } else if (gPresetWorkspaceTab == 1) {
+        const auto& pack = PresetStylePacks[static_cast<size_t>(
+            std::clamp(gPresetPackIndex, 0, static_cast<int>(PresetStylePacks.size()) - 1))];
+        drawText(g, L"SOUNDFONT CARREGADO", sx, soundCard.Y + 66.0f, 9.5f, C_GRAY, true);
+        drawTextBox(g, gSoundFontName, RectF(sx, soundCard.Y + 80.0f, sw, 20.0f),
+                    12.0f, C_WHITE, true, Gdiplus::StringAlignmentNear);
+        drawButton(g, BtnLoadSf2, RectF(sx, soundCard.Y + 105.0f, sw, 28.0f),
+                   L"ABRIR SOUNDFONT (.SF2)", false, false, 9.0f);
+        drawText(g, L"PACK DE ESTILO", sx, soundCard.Y + 148.0f, 9.5f, C_GRAY, true);
+        drawButton(g, BtnPresetPack, RectF(sx, soundCard.Y + 166.0f, sw, 32.0f),
+                   pack.name, true, false, 10.0f);
+        drawTextBox(g, pack.description, RectF(sx, soundCard.Y + 207.0f, sw, 42.0f),
+                    9.5f, C_GRAY, false, Gdiplus::StringAlignmentNear);
+        drawButton(g, BtnPresetFavoriteFilter, RectF(sx, soundCard.Y + 254.0f, sw, 28.0f),
+            gPresetFavoritesOnly ? L"★ MOSTRANDO FAVORITOS" : L"☆ FILTRAR FAVORITOS",
+            gPresetFavoritesOnly, false, 9.0f);
+        drawText(g, std::to_wstring(countMatchingPresets()) + L" timbres disponíveis neste SoundFont",
+            sx, soundCard.Y + 289.0f, 8.5f, C_GRAY);
+        drawButton(g, BtnPreset, RectF(sx, soundCard.Y + 310.0f, sw, 28.0f),
+                   activePreset, false, true, 9.0f);
+        const bool favorite = gFavoritePresetIndices.find(gSelectedPreset) != gFavoritePresetIndices.end();
+        drawButton(g, BtnPresetFavoriteToggle, RectF(sx, soundCard.Y + 342.0f, sw, 18.0f),
+            favorite ? L"★ FAVORITO" : L"☆ FAVORITAR", favorite, false, 8.0f);
+        drawText(g, L"Filtros de estilo sobre os programas disponíveis no SoundFont carregado.",
+                 sx, soundCard.Y + cardH - 3.0f, 8.0f, C_GRAY);
+    } else {
+        drawText(g, L"INSTRUMENTO SELECIONADO", sx, soundCard.Y + 70.0f, 9.5f, C_GRAY, true);
+        drawButton(g, BtnPreset, RectF(sx, soundCard.Y + 92.0f, sw, 36.0f),
+                   activePreset, false, true, 10.0f);
+        const bool favorite = gFavoritePresetIndices.find(gSelectedPreset) != gFavoritePresetIndices.end();
+        drawButton(g, BtnPresetFavoriteToggle, RectF(sx, soundCard.Y + 137.0f, sw, 28.0f),
+            favorite ? L"★ REMOVER FAVORITO" : L"☆ ADICIONAR FAVORITO",
+            favorite, false, 9.0f);
+        drawSlider(g, SliderMaster, sx, soundCard.Y + 192.0f, sw,
+                   0.0f, 1.0f, gMasterVolume, L"VOLUME GERAL", percentText(gMasterVolume));
+        drawText(g, L"TRANSPOSIÇÃO", sx, soundCard.Y + 254.0f, 9.5f, C_GRAY, true);
+        drawButton(g, BtnMasterOctMinus, RectF(sx, soundCard.Y + 274.0f, 42.0f, 30.0f), L"−");
+        drawPill(g, RectF(sx + 51.0f, soundCard.Y + 277.0f, 75.0f, 24.0f),
+            (gMasterOctave > 0 ? L"+" : L"") + std::to_wstring(gMasterOctave), C_CARD_ALT, C_CYAN);
+        drawButton(g, BtnMasterOctPlus, RectF(sx + 135.0f, soundCard.Y + 274.0f, 42.0f, 30.0f), L"+");
+        drawText(g, L"Use as teclas virtuais abaixo ou o controlador físico.",
+                 sx, soundCard.Y + 322.0f, 9.0f, C_GRAY);
+    }
 
     const float bankY = layerCard.Y + 54.0f;
     const float bankW = (layerCard.Width - 52.0f) * 0.5f;
@@ -1005,7 +1071,7 @@ void drawTimbresPage(Graphics& g, const Layout& l) {
     drawButton(g, BtnLayerBankTwo, RectF(layerCard.X + 26.0f + bankW, bankY, bankW, 30.0f),
                L"BANCO 2 · 5–8", gSelectedMixerBank == 1, false, 9.0f);
     const float rowY = layerCard.Y + 96.0f;
-    const float rowStep = std::min(70.0f, (cardH - 108.0f) / 4.0f);
+    const float rowStep = std::min(63.0f, (cardH - 104.0f) / 4.0f);
     static constexpr const wchar_t* names[8] = {
         L"PIANO ACÚSTICO", L"SYNTH / PAD", L"PIANO ELÉTRICO", L"BAIXO",
         L"CORDAS", L"CORAL", L"ÓRGÃO", L"ATMOSFERA"
@@ -1013,25 +1079,30 @@ void drawTimbresPage(Graphics& g, const Layout& l) {
     for (int slot = 0; slot < 4; ++slot) {
         const int layer = std::clamp(gFaderLayerTargets[slot], 0, 7);
         const float y = rowY + slot * rowStep;
-        drawText(g, names[layer], layerCard.X + 20.0f, y, 10.5f, C_WHITE, true);
+        drawText(g, names[layer], layerCard.X + 20.0f, y, 9.5f, C_WHITE, true);
         drawText(g, percentText(gLayerVolumes[layer]), layerCard.X + layerCard.Width - 20.0f,
-                 y, 10.5f, C_AMBER, true, Gdiplus::StringAlignmentFar);
+                 y, 9.5f, C_AMBER, true, Gdiplus::StringAlignmentFar);
         drawButton(g, BtnFaderTargetBase + slot,
-            RectF(layerCard.X + 18.0f, y + 13.0f, std::min(118.0f, layerCard.Width * 0.26f), 24.0f),
-            L"CAMADA " + std::to_wstring(layer + 1), false, false, 8.5f);
+            RectF(layerCard.X + 18.0f, y + 12.0f, std::min(118.0f, layerCard.Width * 0.26f), 22.0f),
+            L"CAMADA " + std::to_wstring(layer + 1), false, false, 8.0f);
         const float controlX = layerCard.X + 142.0f;
         const float controlW = layerCard.Width - 162.0f;
-        drawButton(g, BtnLayerProgramBase + slot, RectF(controlX, y + 13.0f, controlW, 24.0f),
-                   layerProgramName(layer), false, false, 8.7f);
-        drawSlider(g, SliderLayer0 + slot, controlX, y + 44.0f, controlW, 0.0f, 1.0f, gLayerVolumes[layer], L"");
+        drawButton(g, BtnLayerProgramBase + slot, RectF(controlX, y + 12.0f, controlW, 22.0f),
+                   layerProgramName(layer), false, false, 8.0f);
+        drawSlider(g, SliderLayer0 + slot, controlX, y + 37.0f,
+                   controlW, 0.0f, 1.0f, gLayerVolumes[layer], L"");
     }
-    const float keyboardY = top + cardH + 30.0f;
-    drawText(g, L"TECLADO VIRTUAL · 37 TECLAS", l.body.X + 4.0f, keyboardY - 20.0f, 10.0f, C_GRAY, true);
+
+    const float keyboardY = top + cardH + 25.0f;
+    const float keyboardHeight = std::max(62.0f, l.body.Y + l.body.Height - keyboardY - 8.0f);
+    drawText(g, L"TECLADO VIRTUAL · 37 TECLAS", l.body.X + 4.0f, keyboardY - 19.0f,
+             9.0f, C_GRAY, true);
     RectF keyboard(l.body.X + 4.0f, keyboardY, l.body.Width - 8.0f,
-                   std::min(250.0f, l.body.Height - cardH - 34.0f));
+                   std::min(150.0f, keyboardHeight));
     gLayout.keyboard = keyboard;
     drawVirtualKeyboard(g, keyboard);
 }
+
 const RgbModeItem* findRgbModeItem(RgbMode mode) {
     for (const auto& item : RgbModeItems) if (item.mode == mode) return &item;
     return &RgbModeItems[0];
@@ -1245,6 +1316,22 @@ Layout makeLayout(HWND window) {
     return l;
 }
 
+void syncPresetSearchControl(HWND hwnd) {
+    if (!gPresetSearchEdit) return;
+    if (!gPresetSearchControlVisible || gSection != Section::Timbres ||
+        gPresetSearchRect.Width <= 0.0f || gPresetSearchRect.Height <= 0.0f) {
+        ShowWindow(gPresetSearchEdit, SW_HIDE);
+        return;
+    }
+    const int x = static_cast<int>(std::lround(gPresetSearchRect.X * gUiScale));
+    const int y = static_cast<int>(std::lround(gPresetSearchRect.Y * gUiScale));
+    const int width = std::max(40, static_cast<int>(std::lround(gPresetSearchRect.Width * gUiScale)));
+    const int height = std::max(24, static_cast<int>(std::lround(gPresetSearchRect.Height * gUiScale)));
+    SetWindowPos(gPresetSearchEdit, nullptr, x, y, width, height,
+        SWP_NOZORDER | SWP_NOACTIVATE);
+    ShowWindow(gPresetSearchEdit, SW_SHOWNA);
+}
+
 void drawApp(HWND hwnd, HDC hdc) {
     gButtonHits.clear();
     gSliderHits.clear();
@@ -1256,6 +1343,7 @@ void drawApp(HWND hwnd, HDC hdc) {
     g.ScaleTransform(gUiScale, gUiScale);
     gLayout = makeLayout(hwnd);
     gLayout.keyboard = RectF(0.0f, 0.0f, 0.0f, 0.0f);
+    gPresetSearchControlVisible = false;
 
     SolidBrush background(C_BG);
     g.FillRectangle(&background, 0, 0, gLayout.width, gLayout.height);
@@ -1282,6 +1370,7 @@ void drawApp(HWND hwnd, HDC hdc) {
     drawText(g, gAudio ? gAudio->diagnostics() : L"Áudio indisponível",
              static_cast<float>(gLayout.width - 20), static_cast<float>(gLayout.height - 19),
              9.0f, C_GRAY, false, Gdiplus::StringAlignmentFar);
+    syncPresetSearchControl(hwnd);
 }
 
 void publishLayerFx(int layer) {
@@ -1681,7 +1770,7 @@ bool presetMatchesPack(const std::wstring& name, int packIndex) {
 }
 
 bool presetMatchesCurrentFilter(int index, const std::wstring& name) {
-    if (gPresetFavoritesOnly && !gFavoritePresetIndices.contains(index)) return false;
+    if (gPresetFavoritesOnly && !gFavoritePresetIndices.find(index) == gFavoritePresetIndices.end()) return false;
     if (gPresetWorkspaceTab == 0 && !presetMatchesCategory(name, gPresetCategoryIndex)) return false;
     if (gPresetWorkspaceTab == 1 && !presetMatchesPack(name, gPresetPackIndex)) return false;
     if (!gPresetSearchQuery.empty()) {
@@ -1775,7 +1864,7 @@ void showPresetMenu(HWND window, int x, int y) {
         if (!presetMatchesCurrentFilter(index, name)) continue;
         visiblePresets.push_back(index);
         const UINT command = PresetMenuCommandBase + static_cast<UINT>(visiblePresets.size() - 1);
-        const std::wstring label = (gFavoritePresetIndices.contains(index) ? L"★ " : L"") +
+        const std::wstring label = (gFavoritePresetIndices.find(index) != gFavoritePresetIndices.end() ? L"★ " : L"") +
             (name.empty() ? L"Preset " + std::to_wstring(index + 1) : name);
         AppendMenuW(menu, MF_STRING | (index == gSelectedPreset ? MF_CHECKED : 0),
             command, label.c_str());
@@ -2630,6 +2719,35 @@ void showDrumKitMenu(HWND window, int x, int y) {
 }
 
 void applyButton(HWND hwnd, int id, int x, int y) {
+    if (id == BtnPresetTabLibrary) {
+        gPresetWorkspaceTab = 0;
+        gPresetFavoritesOnly = false;
+    }
+    else if (id == BtnPresetTabPacks) {
+        gPresetWorkspaceTab = 1;
+        gPresetFavoritesOnly = false;
+    }
+    else if (id == BtnPresetTabKeyboard) {
+        gPresetWorkspaceTab = 2;
+    }
+    else if (id == BtnPresetCategory) {
+        showPresetCategoryMenu(hwnd, x, y);
+    }
+    else if (id == BtnPresetPack) {
+        showPresetPackMenu(hwnd, x, y);
+    }
+    else if (id == BtnPresetFavoriteFilter) {
+        gPresetFavoritesOnly = !gPresetFavoritesOnly;
+    }
+    else if (id == BtnPresetFavoriteToggle) {
+        if (gFavoritePresetIndices.find(gSelectedPreset) == gFavoritePresetIndices.end())
+            gFavoritePresetIndices.insert(gSelectedPreset);
+        else
+            gFavoritePresetIndices.erase(gSelectedPreset);
+        savePresetFavorites();
+        gStatusMessage = gFavoritePresetIndices.find(gSelectedPreset) != gFavoritePresetIndices.end()
+            ? L"Timbre adicionado aos favoritos" : L"Timbre removido dos favoritos";
+    }
     if (id == BtnLayerBankOne || id == BtnLayerBankTwo) {
         gSelectedMixerBank = id == BtnLayerBankOne ? 0 : 1;
         for (int slot = 0; slot < 4; ++slot)
@@ -2899,6 +3017,17 @@ LRESULT CALLBACK windowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPara
         return 0;
     }
     case WM_CREATE: {
+        gPresetSearchBrush = CreateSolidBrush(RGB(26, 31, 40));
+        gPresetSearchEdit = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"",
+            WS_CHILD | ES_LEFT | ES_AUTOHSCROLL | WS_TABSTOP,
+            0, 0, 1, 1, hwnd,
+            reinterpret_cast<HMENU>(static_cast<INT_PTR>(PresetSearchControlId)),
+            GetModuleHandleW(nullptr), nullptr);
+        if (gPresetSearchEdit) {
+            SendMessageW(gPresetSearchEdit, WM_SETFONT,
+                reinterpret_cast<WPARAM>(GetStockObject(DEFAULT_GUI_FONT)), TRUE);
+            SendMessageW(gPresetSearchEdit, EM_SETLIMITTEXT, 120, 0);
+        }
         gAudio = std::make_unique<AudioEngine>();
         gMidi = std::make_unique<MidiInput>(*gAudio);
         gMidi->setMessageHandler([hwnd](uint32_t packed) {
@@ -2946,6 +3075,7 @@ LRESULT CALLBACK windowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPara
         gMidi->refresh();
         connectBestMidiDevice();
         loadBundledSoundFont();
+        loadPresetFavorites();
         if (gCustomPadPackActive) {
             gAudio->setDrumKit(20, 13, 2);
         } else {
@@ -2969,6 +3099,22 @@ LRESULT CALLBACK windowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPara
         SetTimer(hwnd, StatusTimer, 500, nullptr);
         return 0;
     }
+    case WM_COMMAND:
+        if (LOWORD(wParam) == PresetSearchControlId && HIWORD(wParam) == EN_CHANGE && gPresetSearchEdit) {
+            wchar_t query[128]{};
+            GetWindowTextW(gPresetSearchEdit, query, static_cast<int>(std::size(query)));
+            gPresetSearchQuery = query;
+            InvalidateRect(hwnd, nullptr, FALSE);
+            return 0;
+        }
+        break;
+    case WM_CTLCOLOREDIT:
+        if (reinterpret_cast<HWND>(lParam) == gPresetSearchEdit && gPresetSearchBrush) {
+            SetTextColor(reinterpret_cast<HDC>(wParam), RGB(236, 240, 245));
+            SetBkColor(reinterpret_cast<HDC>(wParam), RGB(26, 31, 40));
+            return reinterpret_cast<LRESULT>(gPresetSearchBrush);
+        }
+        break;
     case WM_GETMINMAXINFO: {
         auto* limits = reinterpret_cast<MINMAXINFO*>(lParam);
         const UINT dpi = dpiForWindow(hwnd);
@@ -3064,6 +3210,8 @@ LRESULT CALLBACK windowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPara
     case WM_ERASEBKGND:
         return 1;
     case WM_DESTROY:
+        if (gPresetSearchBrush) { DeleteObject(gPresetSearchBrush); gPresetSearchBrush = nullptr; }
+        gPresetSearchEdit = nullptr;
         KillTimer(hwnd, StatusTimer);
         KillTimer(hwnd, RgbAnimationTimer);
         for (int pad = 0; pad < 16; ++pad) KillTimer(hwnd, RgbTouchTimerBase + pad);
