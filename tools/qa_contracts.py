@@ -89,7 +89,7 @@ class Smk37SourceContracts(unittest.TestCase):
         self.assertIn("val diagnosticsExportLauncher", activity)
         self.assertIn("onExportDiagnostics = {", activity)
         self.assertIn("EXPORTAR RELATÓRIO DE DIAGNÓSTICO", diagnostics)
-        self.assertIn("TESTAR FADERS", diagnostics)
+        self.assertIn("TESTE DOS FADERS", diagnostics)
 
     def test_performance_controls_are_wired_end_to_end(self):
         vm = read("ui/MainViewModel.kt")
