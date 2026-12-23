@@ -2339,7 +2339,38 @@ void saveLayerMidiMappings() {
 }
 
 void applyButton(HWND hwnd, int id, int x, int y) {
-    if (id == BtnDrumKitSelect) showDrumKitMenu(hwnd, x, y);
+    if (id == BtnLayerBankOne || id == BtnLayerBankTwo) {
+        gSelectedMixerBank = id == BtnLayerBankOne ? 0 : 1;
+        for (int slot = 0; slot < 4; ++slot)
+            gFaderLayerTargets[slot] = gSelectedMixerBank * 4 + slot;
+        saveLayerMidiMappings();
+        gStatusMessage = gSelectedMixerBank == 0 ? L"Banco 1–4 ativado" : L"Banco 5–8 ativado";
+    }
+    else if (id >= BtnFxLayerBase && id < BtnFxLayerBase + 8) {
+        gSelectedFxLayer = id - BtnFxLayerBase;
+        gFxMasterTab = false;
+    }
+    else if (id == BtnFxMaster) {
+        gFxMasterTab = true;
+    }
+    else if (id >= BtnFaderTargetBase && id < BtnFaderTargetBase + 4) {
+        showFaderTargetMenu(hwnd, x, y, id - BtnFaderTargetBase);
+    }
+    else if (id >= BtnLayerMuteBase && id < BtnLayerMuteBase + 4) {
+        const int slot = id - BtnLayerMuteBase;
+        const int layer = std::clamp(gFaderLayerTargets[slot], 0, 7);
+        gLayerMutes[layer] = !gLayerMutes[layer];
+        if (gAudio) gAudio->setLayerMute(layer, gLayerMutes[layer]);
+        saveLayerMixerSettings();
+    }
+    else if (id >= BtnLayerSoloBase && id < BtnLayerSoloBase + 4) {
+        const int slot = id - BtnLayerSoloBase;
+        const int layer = std::clamp(gFaderLayerTargets[slot], 0, 7);
+        gLayerSolos[layer] = !gLayerSolos[layer];
+        if (gAudio) gAudio->setLayerSolo(layer, gLayerSolos[layer]);
+        saveLayerMixerSettings();
+    }
+    else if (id == BtnDrumKitSelect) showDrumKitMenu(hwnd, x, y);
     else if (id >= BtnLayerMidiLearnBase && id < BtnLayerMidiLearnBase + 4) {
         gMidiLearnFader = id - BtnLayerMidiLearnBase;
         gStatusMessage = L"Aprendendo Fader " + std::to_wstring(gMidiLearnFader + 1) + L" · mova o controle físico do SMK-37.";
@@ -2428,15 +2459,17 @@ void applyButton(HWND hwnd, int id, int x, int y) {
     else if (id == BtnLiveBeat) applyStagePreset(true);
     else if (id >= BtnPadBase && id < BtnPadBase + 16) triggerPad(hwnd, id - BtnPadBase);
     else if (id >= BtnLayerProgramBase && id < BtnLayerProgramBase + 4)
-        showLayerProgramMenu(hwnd, x, y, id - BtnLayerProgramBase);
+        showLayerProgramMenu(hwnd, x, y, std::clamp(gFaderLayerTargets[id - BtnLayerProgramBase], 0, 7));
     else if (id >= BtnLayerOctMinusBase && id < BtnLayerOctMinusBase + 4) {
-        const int layer = id - BtnLayerOctMinusBase;
+        const int layer = std::clamp(gFaderLayerTargets[id - BtnLayerOctMinusBase], 0, 7);
         gLayerOctaves[layer] = std::max(-2, gLayerOctaves[layer] - 1);
         if (gAudio) gAudio->setLayerOctaveShift(layer, gLayerOctaves[layer]);
+        saveLayerMixerSettings();
     } else if (id >= BtnLayerOctPlusBase && id < BtnLayerOctPlusBase + 4) {
-        const int layer = id - BtnLayerOctPlusBase;
+        const int layer = std::clamp(gFaderLayerTargets[id - BtnLayerOctPlusBase], 0, 7);
         gLayerOctaves[layer] = std::min(2, gLayerOctaves[layer] + 1);
         if (gAudio) gAudio->setLayerOctaveShift(layer, gLayerOctaves[layer]);
+        saveLayerMixerSettings();
     } else if (id == BtnMasterOctMinus) {
         gMasterOctave = std::max(-3, gMasterOctave - 1);
         if (gAudio) gAudio->setOctaveShift(gMasterOctave);
