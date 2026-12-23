@@ -553,6 +553,27 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         persistCurrentState()
     }
 
+    private fun triggerSequencerPad(padIndex: Int, velocity: Int) {
+        if (padIndex !in 0 until Smk37RgbProtocol.PAD_COUNT) return
+        val state = _uiState.value
+        val channel = state.padMidiChannel - 1
+        val note = Smk37RgbProtocol.midiNoteForPad(padIndex, state.padBaseNote)
+        val configuredMode = state.activePreset.pads.firstOrNull { it.padIndex == padIndex }?.playbackMode ?: "ONE_SHOT"
+        val nativeMode = when (configuredMode) {
+            "HOLD" -> 1
+            "LOOP" -> 2
+            else -> 0
+        }
+        // A sequencer step is a one-shot event; it must not toggle a user's held/looping pad state.
+        audioEngine.setPadPlaybackMode(padIndex, 0)
+        audioEngine.noteOn(channel, note, velocity.coerceIn(1, 127))
+        audioEngine.setPadPlaybackMode(padIndex, nativeMode)
+        flashPadVisual(padIndex, hold = false)
+        if (state.rgbModeIsTouchReactive() && state.isMidiConnected) {
+            flashPhysicalPad(padIndex, hold = false)
+        }
+    }
+
     fun toggleSequencerPlayback() {
         if (_uiState.value.sequencerPlaying) {
             sequencerJob?.cancel()
@@ -571,7 +592,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     _uiState.update { it.copy(sequencerStep = step) }
                     for (pad in 0 until 16) {
                         val velocity = pattern?.steps?.getOrNull(step)?.getOrNull(pad) ?: 0
-                        if (velocity > 0) triggerPad(pad, velocity.coerceIn(1, 127))
+                        if (velocity > 0) triggerSequencerPad(pad, velocity.coerceIn(1, 127))
                     }
                     delay(PerformanceNoteProcessor.stepDurationMs(preset.bpm, "1/16"))
                     step = (step + 1) % 64
