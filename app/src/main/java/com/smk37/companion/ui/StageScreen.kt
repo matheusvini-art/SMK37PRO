@@ -751,9 +751,23 @@ private fun ScreenHeading(section: WorkspaceSection, phone: Boolean) {
 
 @Composable
 private fun SectionIntro(title: String, description: String) {
-    Column(modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        Text(title, color = LimeAccent, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-        Text(description, color = SoftGray, style = MaterialTheme.typography.bodyMedium)
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.Top
+    ) {
+        Surface(
+            modifier = Modifier.width(4.dp).height(42.dp),
+            color = LimeAccent,
+            shape = RoundedCornerShape(99.dp)
+        ) {}
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(title, color = PureWhite, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text(description, color = SoftGray, style = MaterialTheme.typography.bodySmall)
+        }
     }
 }
 
