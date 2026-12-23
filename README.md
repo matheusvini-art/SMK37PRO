@@ -51,7 +51,7 @@ Uma versão oficial só será anunciada depois da configuração da chave perman
 
 **Estado do código na branch `main`:** versão Android `4.1.8` · `versionCode 48`. O número do pacote pode mudar conforme novas compilações.
 
-Para instruções com imagens de tela do GitHub, instalação, atualização e solução de problemas, consulte [Guia de downloads](docs/DOWNLOADS.md).
+Para instruções passo a passo sobre downloads, instalação, atualização e solução de problemas, consulte [Guia de downloads](docs/DOWNLOADS.md).
 
 ## O que o projeto oferece
 
