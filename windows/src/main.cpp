@@ -2743,13 +2743,13 @@ LRESULT CALLBACK windowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPara
             static_cast<DWORD>(std::size(customPackPath)), ini.c_str());
         GetPrivateProfileStringW(L"DrumPads", L"CustomPackName", L"", customPackName,
             static_cast<DWORD>(std::size(customPackName)), ini.c_str());
-        if (customPackPath[0] && GetPrivateProfileIntW(L"DrumPads", L"CustomPackActive", 0, ini.c_str()) != 0) {
+        if (customPackPath[0]) {
             if (gAudio->loadDrumSamplePack(2, customPackPath, drumError)) {
                 gCustomPadPackDirectory = customPackPath;
                 gCustomPadPackName = customPackName[0] ? customPackName : L"Meu Pack WAV";
                 gCustomPadPackLoaded = true;
-                gCustomPadPackActive = true;
-                gSelectedDrumKit = 20;
+                gCustomPadPackActive = GetPrivateProfileIntW(L"DrumPads", L"CustomPackActive", 0, ini.c_str()) != 0;
+                if (gCustomPadPackActive) gSelectedDrumKit = 20;
             }
         }
         gAudio->loadFactoryPadKit(3, 3, drumError); // Worship Atmos: long impacts, transitions and cymbal wash.
