@@ -1,42 +1,87 @@
-# SMK37 Companion — revisão de UX/UI 4.1.5
+# SMK37 Studio — progresso mobile-first e paridade visual
 
-## Conceito do produto
-O SMK-37 Pro funciona como controlador MIDI físico; o aplicativo gera os timbres, camadas, efeitos e sons dos pads. O objetivo é uma estação musical digital para apresentações, com saída preferencial pelo áudio USB do SMK e fallback de áudio do Android.
+**Versão de referência Android no código:** 4.1.8 · `versionCode 48`.
 
-## Estrutura de navegação
-- Palco: áreas distintas para Apresentação e Ferramentas Musicais.
-- Timbres: subáreas Biblioteca, Packs de Estilo e Teclado Virtual.
-- Pads: subáreas Matriz de Performance 4×4 e Kits e Samples.
-- Mixer: oito camadas com bancos físicos de faders e controles individuais.
-- Efeitos: área independente do Mixer, com FX por camada e FX Master.
-- Sistema: quatro áreas — Áudio, MIDI, RGB e Dados/Licenças.
+## Direção do produto
 
-## Refinamento visual
-- Navegação Material 3 adaptativa, com item selecionado, rótulos e alvos de toque maiores.
-- Hierarquia tipográfica, títulos de tela e introduções de seção padronizados.
-- Paleta de superfícies azul-marinho/grafite com acentos de ação consistentes.
-- Cartões, bordas, raios e espaçamentos revisados para todas as áreas.
-- Mixer com grades responsivas de uma, duas ou quatro colunas conforme a largura.
-- Seleções e filtros de subáreas preservados com rememberSaveable.
-- RGB separado entre catálogo de animações e editor de cores dos pads; editor visual em matriz 4×4.
+O **Android é a referência principal de experiência e identidade visual**. Celular, tablet e Windows devem representar o mesmo SMK37 Studio, com os mesmos nomes, ordem de áreas, hierarquia, cores, estados, rótulos e conceitos. As diferenças devem ficar na proporção, densidade e disposição dos componentes para cada tela.
 
-## Recursos musicais preservados
-- Oito camadas independentes, com volume, pan, mute, solo, programa e oitava.
-- Quatro faders com bancos 1–4 e 5–8.
+A especificação oficial é [DESIGN-SPEC-SMK37-STUDIO.md](DESIGN-SPEC-SMK37-STUDIO.md).
+
+## Ordem canônica das áreas
+
+1. **Palco** — cena ativa, timbre principal, atalhos de performance, volume, transporte e teclado virtual.
+2. **Timbres** — biblioteca SoundFont, packs, favoritos, camadas e teclado virtual de 37 teclas.
+3. **Pads** — matriz 4×4, 16 pads, kits e samples.
+4. **Mixer** — camadas, volume, pan, mute/solo, oitavas e MIDI Learn.
+5. **Efeitos** — processamento por camada e efeitos master.
+6. **RGB** — preview físico 2×8, animações e cores dos 16 pads.
+7. **Sistema** — áudio/conexão, controladores MIDI, dados e licenças.
+
+## Implementação de layout
+
+### Android — prioridade
+
+- Celular: cinco destinos frequentes na barra inferior e RGB/Sistema agrupados em **Mais**.
+- Tablet: rail adaptativo com as sete áreas; em retrato, a composição pode retornar a uma coluna para não comprimir os controles.
+- RGB agora é uma área de primeira classe, fora das abas internas de Sistema.
+- Sistema foi simplificado para Áudio, MIDI e Dados.
+- As telas de Timbres, Pads, Mixer e Efeitos mantêm seus subfluxos funcionais existentes.
+
+### Windows — adaptação da mesma experiência
+
+- Barra global alinhada ao mobile: marca, MIDI, cena ativa e favorito.
+- Navegação lateral com a mesma ordem das sete áreas.
+- Palco e Sistema acrescentados para remover a diferença estrutural de navegação.
+- Palco inclui cenas, atalhos, controles de performance e teclado virtual interativo de 37 teclas.
+- O desenho do teclado virtual é compartilhado entre Palco e Timbres.
+- Tema e paleta RGB alinhados aos tokens Android.
+- A barra lateral e os painéis usam a largura maior sem introduzir uma segunda arquitetura.
+
+## Diferenças funcionais conhecidas
+
+A paridade de layout não deve ser confundida com paridade completa de recursos:
+
+- O Android dispõe de oito camadas de performance. A versão Windows atual dispõe de quatro camadas independentes.
+- Studio de gravação de vídeo + áudio interno e backup/importação completos ainda não estão disponíveis no Windows.
+- O importador de packs WAV por pasta ainda não está disponível no Windows.
+- Alguns sons e efeitos exclusivos do motor Android ainda não foram portados para o motor Windows.
+
+Essas lacunas precisam ser resolvidas em etapas próprias; a interface não deve simular funções inexistentes.
+
+## Recursos Android que devem ser preservados
+
+- Oito camadas independentes com volume, pan, mute, solo, programa e oitava.
+- Quatro faders físicos com bancos 1–4 e 5–8.
 - Insert FX por camada e processamento master.
-- Drum Pads 4×4 com biblioteca de kits, WAVs personalizados e controles individuais.
-- Aprendizado MIDI, recuperação da rota USB de áudio, diagnóstico e backup.
+- Drum Pads 4×4 com kits, WAVs personalizados e controles individuais.
+- MIDI Learn, recuperação de rota USB de áudio, diagnóstico e backup.
+- RGB: catálogo de modos, cores por pad, resposta física e envio ao controlador.
+- Studio mobile com gravação de vídeo e áudio interno.
 
-## Validação automatizada
-A execução 4.1.5 deverá realizar QA de contratos, testes unitários, lint, build Android/NDK para APK instalável e Release APK/AAB, além das verificações de alinhamento nativo e metadados do pacote. Os contratos incluem a separação de áreas, preservação dos 16 pads e layout responsivo do mixer.
+## Validação automatizada desta revisão
 
-## Validação ainda necessária em aparelhos reais
-- Revisão visual renderizada em Samsung M34 e tablet, em retrato e paisagem.
-- Teste com o SMK-37 Pro: teclas, faders, knobs, MIDI Learn, pads e RGB.
-- Confirmar som na saída P2 do SMK, reconexão USB, fallback Android e latência real.
-- Confirmar ausência de notas duplicadas e artefatos em sessões longas.
-- Testar gravação de vídeo com áudio digital interno e sincronismo.
-- Auditoria de licenças, política de privacidade, Data Safety e assinatura permanente para distribuição comercial.
+- QA de contratos das áreas e da preservação dos 16 pads.
+- Testes unitários, lint e compilação APK Android.
+- Build x64 e empacotamento ZIP do Windows.
+- A validação de contratos de MIDI/áudio e dos arquivos/assets passou na execução Android anterior à compilação do APK.
+- Uma execução Android identificou imports ausentes nos componentes de Mixer e Timbres; esses imports foram corrigidos e uma nova compilação está em andamento.
+- A compilação Windows já passou para a estrutura de navegação e shell revisadas; as últimas mudanças no teclado virtual e layout compacto também estão em revalidação.
+
+Consulte as execuções atuais:
+- [Android CI](https://github.com/matheusvini-art/SMK37PRO/actions/workflows/android.yml?query=branch%3Amobile-first-workspace-parity-20261223)
+- [Windows CI](https://github.com/matheusvini-art/SMK37PRO/actions/workflows/build-windows.yml?query=branch%3Amobile-first-workspace-parity-20261223)
+
+## Validação ainda necessária em aparelhos e computadores reais
+
+- Revisão visual no Samsung M34 e em tablet, retrato e paisagem.
+- Testar Windows em 1280×720, 1366×768 e 1920×1080, com escalas 100%, 125%, 150% e 200%.
+- Testar teclas, faders, knobs, MIDI Learn, pads, RGB e troca de áreas.
+- Confirmar saída P2 do SMK, reconexão USB, fallback Android, latência e ausência de notas duplicadas.
+- Verificar se a tela Palco e o teclado virtual permanecem utilizáveis nas alturas mínimas suportadas.
+- Testar Studio mobile, salvamento e sincronismo de áudio/vídeo.
+- Auditar licenças, política de privacidade, Data Safety e assinatura permanente para distribuição comercial.
 
 ## Limite da entrega
-Build verde e APK/AAB gerados não provam, isoladamente, a experiência visual nos aparelhos nem o funcionamento elétrico do hardware. Sem os quatro GitHub Actions Secrets `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS` e `KEY_PASSWORD`, o Release APK/AAB são pacotes de avaliação sem assinatura permanente, e não arquivos prontos para Play Store.
+
+Compilação verde não comprova o layout nos aparelhos nem o funcionamento elétrico do controlador. Testes físicos continuam obrigatórios. Sem os segredos `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS` e `KEY_PASSWORD`, o APK/AAB Release não tem assinatura permanente e não está pronto para Play Store.
