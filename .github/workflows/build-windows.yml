@@ -5,6 +5,7 @@ on:
     branches:
       - "main"
       - "mobile-first-workspace-parity-20261223"
+      - "windows-full-parity-layerengine-20261223"
       - "windows-pc-initial-20261218"
       - "windows-pc-build2-20261219"
       - "windows-pc-build3-20261219"
@@ -30,6 +31,10 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Validate Windows audio and UI parity contracts
+        shell: pwsh
+        run: python tools/qa_windows_parity.py
 
       - name: Configure x64 build
         shell: pwsh
