@@ -617,6 +617,16 @@ jobs:
             done <<< "$alignments"
           done
 
+      - name: Upload installable debug APK for direct download
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: SMK37-Companion-4.0.2-APK-Test
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
+          archive: false
+          retention-days: 30
+          if-no-files-found: error
+
       - name: Detect production signing secrets
         id: release-signing
         shell: bash
