@@ -93,7 +93,7 @@ fun FaderLayerMixerSection(
         border = BorderStroke(1.dp, GraphiteBorder)
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
+            modifier = Modifier.padding(horizontal = 18.dp, vertical = 18.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -118,7 +118,13 @@ fun FaderLayerMixerSection(
             }
 
             BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                val faderCardWidth = if (maxWidth < 700.dp) maxWidth else (maxWidth - 10.dp) / 2
+                val columns = when {
+                    maxWidth < 560.dp -> 1
+                    maxWidth < 1040.dp -> 2
+                    else -> 4
+                }
+                val totalGaps = 10.dp * (columns - 1)
+                val faderCardWidth = (maxWidth - totalGaps) / columns
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -143,8 +149,9 @@ fun FaderLayerMixerSection(
 
                 Column(
                     modifier = Modifier.width(faderCardWidth)
-                        .background(GraphiteSurface, RoundedCornerShape(14.dp))
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                        .background(GraphiteSurface, RoundedCornerShape(16.dp))
+                        .border(1.dp, GraphiteBorder, RoundedCornerShape(16.dp))
+                        .padding(horizontal = 14.dp, vertical = 13.dp),
                     verticalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
