@@ -344,6 +344,7 @@ fun SynthSection(
     }
 }
 
+}
 
 private fun presetMatchesCategory(rawName: String, category: String): Boolean {
     if (category == "Todos") return true
