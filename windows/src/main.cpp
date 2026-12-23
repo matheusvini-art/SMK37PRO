@@ -542,12 +542,9 @@ void drawHeader(Graphics& g, const Layout& l) {
     drawButton(g, BtnMidi, l.midiButton,
         gMidi && gMidi->connected() ? L"MIDI · CONECTADO" : L"CONECTAR MIDI",
         false, gMidi && gMidi->connected(), 10.0f);
-    drawButton(g, BtnAudio, l.audioButton, L"SAÍDA DE ÁUDIO", false, false, 10.0f);
-    drawButton(g, BtnPreset, l.presetButton, L"SOM PRINCIPAL · " + gActivePresetName, false, false, 10.0f);
+    drawButton(g, BtnPreset, l.presetButton, L"CENA ATIVA · " + gActivePresetName, false, false, 10.0f);
     drawButton(g, BtnFavorite, l.favoriteButton, gFavorite ? L"★" : L"☆",
         gFavorite, false, 18.0f);
-    drawButton(g, BtnTestAudio, l.testButton, L"TESTAR ÁUDIO", false, true, 9.5f);
-    drawButton(g, BtnPanicStop, l.panicButton, L"PARAR TUDO", false, false, 9.5f);
 }
 
 void drawSidebar(Graphics& g, const Layout& l) {
@@ -665,7 +662,7 @@ void drawStagePage(Graphics& g, const Layout& l) {
     drawTextBox(g, gActivePresetName, RectF(scene.X + 20.0f, scene.Y + 148.0f, mainW - 40.0f, 22.0f),
                 12.0f, C_WHITE, true, Gdiplus::StringAlignmentNear);
 
-    const float metricY = scene.Y + topH - 35.0f;
+    const float metricY = scene.Y + topH - 28.0f;
     const float metricW = (mainW - 52.0f) / 3.0f;
     drawPill(g, RectF(scene.X + 20.0f, metricY, metricW, 25.0f), L"37 TECLAS", C_CARD_ALT, C_CYAN);
     drawPill(g, RectF(scene.X + 26.0f + metricW, metricY, metricW, 25.0f), L"16 PADS", C_CARD_ALT, C_AMBER);
@@ -714,29 +711,27 @@ void drawSystemPage(Graphics& g, const Layout& l) {
     RectF data(l.body.X, l.body.Y + cardH + gap, l.body.Width, cardH);
 
     drawCard(g, audio, L"CONEXÃO E ÁUDIO", L"Estado dos dispositivos e saída de som");
-    drawText(g, L"ENTRADA MIDI", audio.X + 20.0f, audio.Y + 76.0f, 9.5f, C_GRAY, true);
-    drawTextBox(g, currentMidiStatus(), RectF(audio.X + 20.0f, audio.Y + 94.0f, cardW - 40.0f, 36.0f),
-                11.0f, gMidi && gMidi->connected() ? C_GREEN : C_CORAL, true, Gdiplus::StringAlignmentNear);
-    drawText(g, L"SAÍDA DE ÁUDIO", audio.X + 20.0f, audio.Y + 142.0f, 9.5f, C_GRAY, true);
-    drawTextBox(g, currentAudioStatus(), RectF(audio.X + 20.0f, audio.Y + 160.0f, cardW - 40.0f, 38.0f),
-                10.0f, C_WHITE, false, Gdiplus::StringAlignmentNear);
-    drawButton(g, BtnTestAudio, RectF(audio.X + 20.0f, audio.Y + cardH - 55.0f, cardW - 40.0f, 36.0f),
-               L"TESTAR SAÍDA DE ÁUDIO", false, true, 9.5f);
+    drawText(g, L"ENTRADA MIDI", audio.X + 20.0f, audio.Y + 70.0f, 9.5f, C_GRAY, true);
+    drawTextBox(g, currentMidiStatus(), RectF(audio.X + 20.0f, audio.Y + 88.0f, cardW - 40.0f, 27.0f),
+                10.5f, gMidi && gMidi->connected() ? C_GREEN : C_CORAL, true, Gdiplus::StringAlignmentNear);
+    drawText(g, L"SAÍDA DE ÁUDIO", audio.X + 20.0f, audio.Y + 120.0f, 9.5f, C_GRAY, true);
+    drawTextBox(g, currentAudioStatus(), RectF(audio.X + 20.0f, audio.Y + 138.0f, cardW - 40.0f, 18.0f),
+                9.5f, C_WHITE, false, Gdiplus::StringAlignmentNear);
+    drawButton(g, BtnAudio, RectF(audio.X + 20.0f, audio.Y + cardH - 47.0f, (cardW - 48.0f) * 0.5f, 34.0f),
+               L"SELECIONAR SAÍDA", false, false, 8.8f);
+    drawButton(g, BtnTestAudio, RectF(audio.X + 28.0f + (cardW - 48.0f) * 0.5f, audio.Y + cardH - 47.0f, (cardW - 48.0f) * 0.5f, 34.0f),
+               L"TESTAR ÁUDIO", false, true, 9.0f);
 
     drawCard(g, midi, L"CONTROLADORES MIDI", L"Mapeamento dos controles físicos");
     drawTextBox(g, L"Faders e aprendizado por camada ficam no Mixer. O estado da conexão MIDI permanece na barra superior.",
-                RectF(midi.X + 20.0f, midi.Y + 78.0f, cardW - 40.0f, 64.0f),
-                11.0f, C_GRAY, false, Gdiplus::StringAlignmentNear);
-    drawText(g, L"ÚLTIMO STATUS", midi.X + 20.0f, midi.Y + 151.0f, 9.5f, C_GRAY, true);
-    drawTextBox(g, gStatusMessage.empty() ? L"Sem alertas recentes." : gStatusMessage,
-                RectF(midi.X + 20.0f, midi.Y + 169.0f, cardW - 40.0f, 46.0f),
-                10.0f, C_WHITE, false, Gdiplus::StringAlignmentNear);
-    drawButton(g, BtnTabMixer, RectF(midi.X + 20.0f, midi.Y + cardH - 55.0f, cardW - 40.0f, 36.0f),
-               L"ABRIR MIXER E MIDI LEARN", false, false, 9.5f);
+                RectF(midi.X + 20.0f, midi.Y + 78.0f, cardW - 40.0f, 58.0f),
+                10.5f, C_GRAY, false, Gdiplus::StringAlignmentNear);
+    drawButton(g, BtnTabMixer, RectF(midi.X + 20.0f, midi.Y + cardH - 47.0f, cardW - 40.0f, 34.0f),
+               L"ABRIR MIXER E MIDI LEARN", false, false, 9.0f);
 
     drawCard(g, data, L"DADOS E PREFERÊNCIAS", L"Configurações locais deste computador");
-    drawTextBox(g, L"Preferências de kit, RGB, som de abertura e vínculos de fader são mantidas no arquivo SMK37Pro.ini. Backup/importação completa e paridade de gravação Studio ainda não estão disponíveis no Windows.",
-                RectF(data.X + 20.0f, data.Y + 78.0f, data.Width - 40.0f, std::max(70.0f, cardH - 104.0f)),
+    drawTextBox(g, L"Preferências de kit, RGB, som de abertura e vínculos de fader são mantidas no arquivo SMK37Pro.ini. Backup/importação completa e gravação Studio ainda não estão disponíveis no Windows.",
+                RectF(data.X + 20.0f, data.Y + 78.0f, data.Width - 40.0f, std::max(70.0f, cardH - 126.0f)),
                 10.5f, C_GRAY, false, Gdiplus::StringAlignmentNear);
     drawText(g, L"Áreas equivalentes: Palco · Timbres · Pads · Mixer · Efeitos · RGB · Sistema",
              data.X + 20.0f, data.Y + cardH - 28.0f, 9.0f, C_AMBER, true);
@@ -1083,10 +1078,10 @@ Layout makeLayout(HWND window) {
     l.tabs = RectF(12.0f, 84.0f, 190.0f, static_cast<float>(std::max(420, l.height - 108)));
     l.quick = RectF(220.0f, 84.0f, static_cast<float>(std::max(600, l.width - 238)), 52.0f);
     l.body = RectF(220.0f, 148.0f, static_cast<float>(std::max(600, l.width - 238)), static_cast<float>(std::max(420, l.height - 176)));
-    l.midiButton = RectF(258.0f, 16.0f, 132.0f, 40.0f);
-    l.audioButton = RectF(398.0f, 16.0f, 146.0f, 40.0f);
-    l.presetButton = RectF(static_cast<float>(l.width - 510), 16.0f, 190.0f, 40.0f);
-    l.favoriteButton = RectF(static_cast<float>(l.width - 312), 16.0f, 38.0f, 40.0f);
+    l.midiButton = RectF(258.0f, 16.0f, 150.0f, 40.0f);
+    l.presetButton = RectF(static_cast<float>(l.width - 286), 16.0f, 220.0f, 40.0f);
+    l.favoriteButton = RectF(static_cast<float>(l.width - 58), 16.0f, 38.0f, 40.0f);
+    l.audioButton = RectF(static_cast<float>(l.width - 264), 16.0f, 130.0f, 40.0f);
     l.testButton = RectF(static_cast<float>(l.width - 264), 16.0f, 130.0f, 40.0f);
     l.panicButton = RectF(static_cast<float>(l.width - 124), 16.0f, 110.0f, 40.0f);
     return l;
