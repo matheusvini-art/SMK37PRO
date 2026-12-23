@@ -213,7 +213,7 @@ fun StageScreen(
     onNavigate: (WorkspaceSection) -> Unit = {}
 ) {
     val preset = uiState.activePreset
-    var mixerWorkspaceTab by rememberSaveable { mutableIntStateOf(0) }
+    var effectsWorkspaceTab by rememberSaveable { mutableIntStateOf(0) }
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val phone = maxWidth < 600.dp
         val tabletPortrait = maxWidth >= 600.dp && maxWidth < 900.dp && maxHeight > maxWidth
@@ -359,68 +359,70 @@ fun StageScreen(
                     WorkspaceSection.MIXER_E_FX -> {
                         item {
                             SectionIntro(
-                                "MIXER & EFEITOS",
-                                "Controle as camadas e configure os efeitos em áreas independentes."
+                                "MIXER DE CAMADAS",
+                                "Controle seus oito instrumentos, alterne os bancos físicos e ajuste cada parte da performance."
+                            )
+                            FaderLayerMixerSection(
+                                ccNumbers = faderCcNumbers,
+                                isMidiConnected = uiState.isMidiConnected,
+                                faderLayerTargets = faderLayerTargets,
+                                selectedBank = faderBank,
+                                onSelectBank = onSelectFaderBank,
+                                volumes = faderVolumes,
+                                pans = faderPans,
+                                mutes = faderMutes,
+                                solos = faderSolos,
+                                onLayerVolumeChange = onLayerVolumeChange,
+                                onLayerPanChange = onLayerPanChange,
+                                onLayerMuteChange = onLayerMuteChange,
+                                onLayerSoloChange = onLayerSoloChange,
+                                programs = preset.layerPrograms,
+                                octaveShifts = preset.layerOctaves,
+                                learningIndex = learningFaderIndex,
+                                testingIndex = testingFaderIndex,
+                                onLearn = onLearnFader,
+                                onTest = onTestFader,
+                                onClearMapping = onClearFaderMapping,
+                                onSelectFaderLayer = onSelectFaderLayer,
+                                onSelectProgram = onSelectLayerProgram,
+                                onSelectOctave = onSelectLayerOctave,
+                                modulationEnabled = modulationEnabled,
+                                modulationCcNumber = modulationCcNumber,
+                                modulationValue = modulationValue,
+                                learningModulation = learningModulation,
+                                onLearnModulation = onLearnModulation,
+                                onModulationEnabledChange = onModulationEnabledChange,
+                                patchModeEnabled = patchModeEnabled,
+                                patchTargetLayer = patchTargetLayer,
+                                lastPatchProgram = lastPatchProgram,
+                                onPatchModeEnabledChange = onPatchModeEnabledChange,
+                                onPatchTargetLayerChange = onPatchTargetLayerChange,
+                                showControllerSections = false
+                            )
+                        }
+                    }
+                    WorkspaceSection.EFEITOS -> {
+                        item {
+                            SectionIntro(
+                                "CENTRAL DE EFEITOS",
+                                "Configure efeitos por instrumento ou o processamento master sem misturar com o mixer."
                             )
                             Row(
                                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                listOf("MIXER", "FX POR CAMADA", "FX MASTER").forEachIndexed { index, label ->
+                                listOf("FX POR CAMADA", "FX MASTER").forEachIndexed { index, label ->
                                     FilterChip(
-                                        selected = mixerWorkspaceTab == index,
-                                        onClick = { mixerWorkspaceTab = index },
+                                        selected = effectsWorkspaceTab == index,
+                                        onClick = { effectsWorkspaceTab = index },
                                         label = { Text(label, maxLines = 1) }
                                     )
                                 }
                             }
                         }
-                        when (mixerWorkspaceTab) {
+                        when (effectsWorkspaceTab) {
                             0 -> item {
-                                SectionIntro(
-                                    "MIXER DAS CAMADAS",
-                                    "Oito instrumentos independentes. Alterne os quatro faders entre os bancos 1–4 e 5–8."
-                                )
-                                FaderLayerMixerSection(
-                                    ccNumbers = faderCcNumbers,
-                                    isMidiConnected = uiState.isMidiConnected,
-                                    faderLayerTargets = faderLayerTargets,
-                                    selectedBank = faderBank,
-                                    onSelectBank = onSelectFaderBank,
-                                    volumes = faderVolumes,
-                                    pans = faderPans,
-                                    mutes = faderMutes,
-                                    solos = faderSolos,
-                                    onLayerVolumeChange = onLayerVolumeChange,
-                                    onLayerPanChange = onLayerPanChange,
-                                    onLayerMuteChange = onLayerMuteChange,
-                                    onLayerSoloChange = onLayerSoloChange,
-                                    programs = preset.layerPrograms,
-                                    octaveShifts = preset.layerOctaves,
-                                    learningIndex = learningFaderIndex,
-                                    testingIndex = testingFaderIndex,
-                                    onLearn = onLearnFader,
-                                    onTest = onTestFader,
-                                    onClearMapping = onClearFaderMapping,
-                                    onSelectFaderLayer = onSelectFaderLayer,
-                                    onSelectProgram = onSelectLayerProgram,
-                                    onSelectOctave = onSelectLayerOctave,
-                                    modulationEnabled = modulationEnabled,
-                                    modulationCcNumber = modulationCcNumber,
-                                    modulationValue = modulationValue,
-                                    learningModulation = learningModulation,
-                                    onLearnModulation = onLearnModulation,
-                                    onModulationEnabledChange = onModulationEnabledChange,
-                                    patchModeEnabled = patchModeEnabled,
-                                    patchTargetLayer = patchTargetLayer,
-                                    lastPatchProgram = lastPatchProgram,
-                                    onPatchModeEnabledChange = onPatchModeEnabledChange,
-                                    onPatchTargetLayerChange = onPatchTargetLayerChange,
-                                    showControllerSections = false
-                                )
-                            }
-                            1 -> item {
                                 SectionIntro(
                                     "FX POR INSTRUMENTO",
                                     "Cada timbre tem seus próprios efeitos, independentes e salvos no preset."
