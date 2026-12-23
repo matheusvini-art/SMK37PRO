@@ -37,6 +37,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.smk37.companion.audio.AudioOutputRoute
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
@@ -183,6 +184,10 @@ fun StageScreen(
     onClearSequencerPattern: () -> Unit,
     onToggleSequencerPlayback: () -> Unit,
     onTestAudioOutput: () -> Unit,
+    audioOutputRoutes: List<AudioOutputRoute>,
+    selectedAudioRouteId: Int?,
+    audioRouteStatus: String,
+    onSelectAudioRoute: (Int?) -> Unit,
     onTestLedOutput: () -> Unit,
     onExportDiagnostics: () -> Unit,
     modifier: Modifier = Modifier,
@@ -375,6 +380,10 @@ fun StageScreen(
                                 onTestAudio = onTestAudioOutput,
                                 onTestLed = onTestLedOutput,
                                 onTestFader = onTestFader,
+                                audioOutputRoutes = audioOutputRoutes,
+                                selectedAudioRouteId = selectedAudioRouteId,
+                                audioRouteStatus = audioRouteStatus,
+                                onSelectAudioRoute = onSelectAudioRoute,
                                 onExportReport = onExportDiagnostics
                             )
                         }
