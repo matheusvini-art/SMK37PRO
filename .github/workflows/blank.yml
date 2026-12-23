@@ -942,6 +942,24 @@ jobs:
           gzip --decompress --stdout "$RUNNER_TEMP/smk37-v53.patch.gz" > "$RUNNER_TEMP/smk37-v53.patch"
           echo "b60662643436ef099886b3bc4d30d2d967edabe0fca42c9aea9d0a151add6cfa  $RUNNER_TEMP/smk37-v53.patch" | sha256sum --check
           (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-v53.patch")
+          cat .smk37-update-v54/part-*.b64 > "$RUNNER_TEMP/smk37-v54.patch.b64"
+          echo "16c9473658b9fa3be9102f4151c24989e407f62c7aa3d47c2f8aed3e370ab470  $RUNNER_TEMP/smk37-v54.patch.b64" | sha256sum --check
+          base64 --decode "$RUNNER_TEMP/smk37-v54.patch.b64" > "$RUNNER_TEMP/smk37-v54.patch.gz"
+          echo "44752f8b072d0c07a2203bd1d8bf766667b2c1d4a282fafca41dba700e8050ec  $RUNNER_TEMP/smk37-v54.patch.gz" | sha256sum --check
+          gzip --test "$RUNNER_TEMP/smk37-v54.patch.gz"
+          gzip --decompress --stdout "$RUNNER_TEMP/smk37-v54.patch.gz" > "$RUNNER_TEMP/smk37-v54.patch"
+          echo "21b842f4386d9f933c7d59bb4fec307a5f581cea94558e1026dcbe3cbcde4d5e  $RUNNER_TEMP/smk37-v54.patch" | sha256sum --check
+          (cd "$PROJECT_DIR" && patch --strip=1 --forward < "$RUNNER_TEMP/smk37-v54.patch")
+          grep -q 'versionCode = 36' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'versionName = "4.0.0"' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'CC:${event.sourcePortIndex}:${event.channel}:${event.controller}' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
+          grep -q 'activePadFlashes' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
+          grep -q 'activePadFlashes = uiState.activePadFlashes' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/StageScreen.kt"
+          grep -q 'KEY_STARTUP_SOUND_ENABLED] ?: true' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/PresetDataStore.kt"
+          grep -q 'playPending' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/audio/StartupChime.kt"
+          grep -q 'private fun flashPhysicalPad(padIndex: Int, hold: Boolean = false)' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
+          grep -q 'fun releasePad(padIndex: Int)' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
+
           grep -q 'versionCode = 36' "$PROJECT_DIR/app/build.gradle.kts"
           grep -q 'versionName = "4.0.0"' "$PROJECT_DIR/app/build.gradle.kts"
           grep -q 'duplicateMidiWindowNanos = 12_000_000L' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/midi/MidiController.kt"
