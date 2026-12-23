@@ -52,6 +52,8 @@ import com.smk37.companion.ui.components.FaderLayerMixerSection
 import com.smk37.companion.ui.components.GlobalKnobControlSection
 import com.smk37.companion.ui.components.PianoKeyboardPreview
 import com.smk37.companion.ui.components.PadKitLibrarySection
+import com.smk37.companion.ui.components.PerformanceToolsSection
+import com.smk37.companion.ui.components.ShowModeSection
 import com.smk37.companion.ui.components.SynthSection
 import com.smk37.companion.ui.theme.CyanAccent
 import com.smk37.companion.ui.theme.GraphiteBorder
@@ -160,6 +162,25 @@ fun StageScreen(
     onExportBackup: () -> Unit,
     onImportBackup: () -> Unit,
     onOpenStudio: () -> Unit,
+    onMovePresetInSetlist: (String, Int) -> Unit,
+    onArpeggiatorEnabled: (Boolean) -> Unit,
+    onArpeggiatorMode: (String) -> Unit,
+    onArpeggiatorDivision: (String) -> Unit,
+    onArpeggiatorOctaves: (Int) -> Unit,
+    onArpeggiatorSwing: (Int) -> Unit,
+    onArpeggiatorHold: (Boolean) -> Unit,
+    onClearArpeggiatorHold: () -> Unit,
+    onNoteRepeatEnabled: (Boolean) -> Unit,
+    onNoteRepeatDivision: (String) -> Unit,
+    onScaleEnabled: (Boolean) -> Unit,
+    onScaleRoot: (Int) -> Unit,
+    onScaleType: (String) -> Unit,
+    onChordType: (String) -> Unit,
+    onSelectSequencerPattern: (Int) -> Unit,
+    onCopySequencerPattern: () -> Unit,
+    onToggleSequencerStep: (Int, Int) -> Unit,
+    onClearSequencerPattern: () -> Unit,
+    onToggleSequencerPlayback: () -> Unit,
     modifier: Modifier = Modifier,
     section: WorkspaceSection = WorkspaceSection.TOCAR,
     onNavigate: (WorkspaceSection) -> Unit = {}
@@ -183,6 +204,14 @@ fun StageScreen(
             ) {
                 when (section) {
                     WorkspaceSection.TOCAR -> {
+                        item {
+                            ShowModeSection(
+                                presets = uiState.presets,
+                                activePresetId = uiState.activePresetId,
+                                onSelectPreset = onSelectPreset,
+                                onMovePreset = onMovePresetInSetlist
+                            )
+                        }
                         item {
                             PerformanceHome(
                                 uiState = uiState,
@@ -228,6 +257,33 @@ fun StageScreen(
                                     modifier = Modifier.fillMaxSize().padding(8.dp)
                                 )
                             }
+                        }
+                        item {
+                            PerformanceToolsSection(
+                                preset = preset,
+                                bpm = preset.bpm,
+                                onBpmChange = onBpmChange,
+                                sequencerPlaying = uiState.sequencerPlaying,
+                                sequencerStep = uiState.sequencerStep,
+                                onArpeggiatorEnabled = onArpeggiatorEnabled,
+                                onArpeggiatorMode = onArpeggiatorMode,
+                                onArpeggiatorDivision = onArpeggiatorDivision,
+                                onArpeggiatorOctaves = onArpeggiatorOctaves,
+                                onArpeggiatorSwing = onArpeggiatorSwing,
+                                onArpeggiatorHold = onArpeggiatorHold,
+                                onClearArpeggiatorHold = onClearArpeggiatorHold,
+                                onNoteRepeatEnabled = onNoteRepeatEnabled,
+                                onNoteRepeatDivision = onNoteRepeatDivision,
+                                onScaleEnabled = onScaleEnabled,
+                                onScaleRoot = onScaleRoot,
+                                onScaleType = onScaleType,
+                                onChordType = onChordType,
+                                onSelectSequencerPattern = onSelectSequencerPattern,
+                                onCopySequencerPattern = onCopySequencerPattern,
+                                onToggleSequencerStep = onToggleSequencerStep,
+                                onClearSequencerPattern = onClearSequencerPattern,
+                                onToggleSequencerPlayback = onToggleSequencerPlayback
+                            )
                         }
                     }
                     WorkspaceSection.SONS -> {

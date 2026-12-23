@@ -26,10 +26,42 @@ data class PadPackSample(
 )
 
 @Serializable
+data class SequencerPattern(
+    val name: String,
+    /** 64 steps × 16 pad velocities. Zero means silent; 1..127 is MIDI velocity. */
+    val steps: List<List<Int>> = emptyStepMatrix()
+) {
+    companion object {
+        fun emptyStepMatrix(): List<List<Int>> = List(64) { List(16) { 0 } }
+
+        fun defaultEight(): List<SequencerPattern> =
+            List(8) { index -> SequencerPattern(name = "Padrão ${index + 1}") }
+    }
+}
+
+@Serializable
 data class CompanionPreset(
     val id: String,
     val name: String,
+    /** Versioned JSON preset schema; missing fields migrate through defaults. */
+    val presetSchemaVersion: Int = 2,
     val isFavorite: Boolean = false,
+    val showOrder: Int = 0,
+    // App-only performance functions. These do not claim to control undocumented SMK buttons.
+    val arpeggiatorEnabled: Boolean = false,
+    val arpeggiatorMode: String = "UP",
+    val arpeggiatorDivision: String = "1/8",
+    val arpeggiatorOctaves: Int = 1,
+    val arpeggiatorSwing: Int = 0,
+    val arpeggiatorHold: Boolean = false,
+    val noteRepeatEnabled: Boolean = false,
+    val noteRepeatDivision: String = "1/16",
+    val scaleEnabled: Boolean = false,
+    val scaleRoot: Int = 0,
+    val scaleType: String = "MAJOR",
+    val chordType: String = "OFF",
+    val sequencerPatterns: List<SequencerPattern> = SequencerPattern.defaultEight(),
+    val activeSequencerPattern: Int = 0,
     val setlistName: String = "Geral",
     val soundFontUriString: String? = null,
     val soundFontLabel: String = "Nenhum SoundFont (.sf2)",
