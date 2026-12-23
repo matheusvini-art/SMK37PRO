@@ -115,6 +115,17 @@ class Smk37SourceContracts(unittest.TestCase):
         self.assertIn("PadKitLibrarySection(", stage)
         self.assertIn("fun DrumPadGrid(", grid)
 
+    def test_mixer_fx_and_master_fx_are_separate_workspace_tabs(self):
+        stage = read("ui/StageScreen.kt")
+        effects = read("ui/components/LayerEffectsSection.kt")
+        self.assertIn("mixerWorkspaceTab", stage)
+        self.assertIn('"MIXER", "FX POR CAMADA", "FX MASTER"', stage)
+        self.assertIn("when (mixerWorkspaceTab)", stage)
+        for group in ("DELAY", "SPACE", "MOTION", "TONE"):
+            self.assertIn("LayerFxGroup." + group, effects)
+        self.assertIn("rememberSaveable", effects)
+        self.assertIn("horizontalScroll", effects)
+
     def test_phone_tablet_layout_breakpoints_are_present(self):
         stage = read("ui/StageScreen.kt")
         self.assertIn("BoxWithConstraints", stage)
