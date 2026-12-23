@@ -107,7 +107,9 @@ class InstrumentAudioFocus(context: Context) {
             audioManager.requestAudioFocus(listener, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN)
         }
         when (result) {
-            AudioManager.AUDIOFOCUS_REQUEST_GRANTED -> scheduleRouteRefresh(forceStart = true)
+            // Reacquiring focus must not tear down a healthy stream. start() is idempotent;
+            // the route signature below triggers a restart only when the physical route changed.
+            AudioManager.AUDIOFOCUS_REQUEST_GRANTED -> scheduleRouteRefresh(forceStart = false)
             AudioManager.AUDIOFOCUS_REQUEST_DELAYED -> Log.i(TAG, "Audio focus gain delayed by Android")
             else -> Log.w(TAG, "Audio focus request was not granted: $result")
         }

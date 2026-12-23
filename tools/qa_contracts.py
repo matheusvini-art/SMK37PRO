@@ -38,6 +38,7 @@ class Smk37SourceContracts(unittest.TestCase):
         self.assertIn('val ccBinding = "CC:${event.sourcePortIndex}:${event.channel}:${event.controller}"', vm)
         self.assertIn("lastMidiInputMessage", vm)
         self.assertIn("duplicateMidiWindowNanos = 12_000_000L", read("midi/MidiController.kt"))
+        self.assertIn("MidiEventDeduplicator", read("midi/MidiController.kt"))
 
     def test_preset_storage_is_backward_tolerant_and_persistent(self):
         store = read("data/PresetDataStore.kt")
@@ -45,6 +46,27 @@ class Smk37SourceContracts(unittest.TestCase):
         self.assertIn("json.decodeFromString<List<CompanionPreset>>(raw)", store)
         self.assertIn("json.encodeToString(presets)", store)
         self.assertIn('stringPreferencesKey("presets_json")', store)
+
+    def test_midi_connection_is_idempotent_and_recovers(self):
+        midi = read("midi/MidiController.kt")
+        self.assertIn("pendingOpenDeviceId == info.id", midi)
+        self.assertIn("private fun scheduleReconnect()", midi)
+        self.assertIn("outputPortCount", midi)
+        self.assertIn("openedPorts.isEmpty()", midi)
+        self.assertIn("private fun deviceIdentity(info: MidiDeviceInfo)", midi)
+        self.assertNotIn("?: rawDevices.firstOrNull()", midi)
+        dedup = read("midi/MidiEventDeduplicator.kt")
+        self.assertIn("previous!!.sourcePorts.add(sourcePortIndex)", dedup)
+        self.assertIn("midiEventDeduplicator.clear()", midi)
+
+    def test_shared_audio_focus_is_single_and_does_not_restart_on_resume(self):
+        focus = read("audio/InstrumentAudioFocus.kt")
+        main = (ROOT / "app/src/main/java/com/smk37/companion/MainActivity.kt").read_text(encoding="utf-8")
+        studio = (ROOT / "app/src/main/java/com/smk37/companion/StudioRecorderActivity.kt").read_text(encoding="utf-8")
+        self.assertIn("scheduleRouteRefresh(forceStart = false)", focus)
+        self.assertIn("SharedInstrumentAudioFocus.get(this)", main)
+        self.assertIn("SharedInstrumentAudioFocus.get(this)", studio)
+        self.assertIn("private var current: InstrumentAudioFocus?", read("audio/SharedInstrumentAudioFocus.kt"))
 
     def test_usb_audio_recovery_contract_exists(self):
         audio = read("audio/InstrumentAudioFocus.kt")

@@ -1,16 +1,20 @@
 # SMK37 Companion 4.0.2
 
-> **Única versão pública**
->
-> [⬇️ BAIXAR APK — SMK37 COMPANION 4.0.2](https://github.com/matheusvini-art/SMK37PRO/releases/download/v4.0.2/SMK37-Companion.apk)
+> **Estado atual: build de avaliação técnica. Ainda não é uma Release comercial.**
 
-Baixe o arquivo APK pelo link acima. A página de Releases mantém uma única versão pública do aplicativo; não é necessário procurar em Actions, branches, ZIPs ou artefatos de compilação.
+O código-fonte e as compilações ficam no repositório. O APK de teste mais recente pode ser encontrado no artefato **SMK37-Companion-4.0.2-APK-Test** da execução de CI:
 
-## Instalação
+[⬇️ ABRIR COMPILAÇÕES E BAIXAR O APK DE TESTE](https://github.com/matheusvini-art/SMK37PRO/actions)
 
-1. Toque em **Baixar APK** acima.
-2. Abra o arquivo baixado no Android e autorize a instalação pelo navegador/gerenciador de arquivos, se o sistema solicitar.
-3. Conecte o SMK-37 Pro por USB para MIDI e áudio. A saída USB é priorizada quando reconhecida; sem o dispositivo, o app usa a rota de mídia padrão do Android.
+A página de Releases só deve ser anunciada quando existir um APK assinado com a chave estável de produção e os testes físicos essenciais tiverem sido concluídos.
+
+## Instalação de avaliação
+
+1. Abra a aba **Actions** no link acima.
+2. Escolha a execução mais recente concluída com sucesso.
+3. Na seção **Artifacts**, baixe **SMK37-Companion-4.0.2-APK-Test**.
+4. Extraia o APK e abra-o no Android. Autorize a instalação pelo navegador/gerenciador de arquivos, se o sistema solicitar.
+5. Conecte o SMK-37 Pro por USB para MIDI e áudio. A rota USB é priorizada quando o Android identifica um dispositivo compatível; a saída P2 e o fallback após desconexão precisam ser confirmados no aparelho utilizado.
 
 ## Sobre esta versão
 
@@ -20,26 +24,22 @@ Baixe o arquivo APK pelo link acima. A página de Releases mantém uma única ve
 - **Tecnologia:** Kotlin, Jetpack Compose, C++/NDK e Oboe.
 - **Projeto:** aplicativo independente para usar o SMK-37 Pro como controlador MIDI.
 
-## Compilação e publicação
+## Assinatura de teste e produção
 
-A compilação oficial é feita pelo workflow **SMK37 Companion 4.0.2 — Android Release** na aba Actions. O workflow roda testes unitários, lint, build de depuração, build Release, valida alinhamento de 16 KB das bibliotecas nativas e publica somente um APK na página Releases.
+O APK de avaliação é assinado com a chave de depuração do GitHub Actions. Ele serve para testes, mas não é adequado à Play Store. Uma futura versão assinada com outra chave pode exigir desinstalar o APK anterior e poderá apagar os dados locais.
 
-O AAB da Play Store fica como artefato interno do Actions quando uma chave de produção está configurada; ele não aparece como uma segunda opção de download para os usuários.
-
-### Assinatura de produção
-
-Para publicar uma versão assinada e atualizável, configure em **Settings → Secrets and variables → Actions**:
+Para gerar APK/AAB de produção, configure em **Settings → Secrets and variables → Actions**:
 
 - KEYSTORE_BASE64
 - KEYSTORE_PASSWORD
 - KEY_ALIAS
 - KEY_PASSWORD
 
-Nunca envie o arquivo de chave nem as senhas para o repositório. Sem esses quatro Secrets, o workflow publica um APK de teste assinado com a chave temporária do Android Debug; ele é instalável para avaliação, mas não é adequado à Play Store e pode exigir desinstalar uma versão anterior assinada com outra chave.
+Nunca envie o arquivo de chave nem as senhas para o repositório.
 
 ## Estado de validação
 
-O relatório PROGRESSO.md separa o que foi confirmado no código, o que é coberto pelo CI e o que ainda precisa ser testado no teclado e em aparelhos Android reais. Não tratamos latência, compatibilidade física, fluidez ou sessões longas como comprovadas sem medição no equipamento.
+Consulte [PROGRESSO.md](PROGRESSO.md) para distinguir recursos presentes no código, verificações automatizadas e testes que ainda exigem o SMK-37 Pro e aparelhos Android reais. Latência, compatibilidade física, fluidez e sessões longas não são declaradas como comprovadas sem medição no equipamento.
 
 ## Documentação
 

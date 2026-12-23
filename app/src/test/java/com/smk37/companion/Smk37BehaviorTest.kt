@@ -3,6 +3,7 @@ package com.smk37.companion
 import com.smk37.companion.data.CompanionPreset
 import com.smk37.companion.data.FaderLayerAssignments
 import com.smk37.companion.performance.PerformanceNoteProcessor
+import com.smk37.companion.midi.MidiEventDeduplicator
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -87,5 +88,37 @@ class PresetSerializationTest {
         assertEquals("MAJ7", restored.chordType)
         assertEquals(3, restored.activeSequencerPattern)
         assertFalse(restored.sequencerPatterns.isEmpty())
+    }
+}
+
+
+class MidiEventDeduplicatorTest {
+    @Test
+    fun mirroredCopyFromSecondPortIsSuppressed() {
+        val filter = MidiEventDeduplicator()
+        assertTrue(filter.shouldDeliver("ON:0:60:100", 0, 1_000_000L))
+        assertFalse(filter.shouldDeliver("ON:0:60:100", 1, 5_000_000L))
+    }
+
+    @Test
+    fun repeatedGestureFromOriginalPortIsNotSwallowedAfterMirror() {
+        val filter = MidiEventDeduplicator()
+        assertTrue(filter.shouldDeliver("ON:0:60:100", 0, 1_000_000L))
+        assertFalse(filter.shouldDeliver("ON:0:60:100", 1, 3_000_000L))
+        assertTrue(filter.shouldDeliver("ON:0:60:100", 0, 6_000_000L))
+    }
+
+    @Test
+    fun repeatedGesturesOnSamePortAreAlwaysDelivered() {
+        val filter = MidiEventDeduplicator()
+        assertTrue(filter.shouldDeliver("CC:0:1:64", 0, 1_000_000L))
+        assertTrue(filter.shouldDeliver("CC:0:1:64", 0, 2_000_000L))
+    }
+
+    @Test
+    fun duplicateWindowExpires() {
+        val filter = MidiEventDeduplicator()
+        assertTrue(filter.shouldDeliver("OFF:0:60", 0, 1_000_000L))
+        assertTrue(filter.shouldDeliver("OFF:0:60", 1, 20_000_000L))
     }
 }

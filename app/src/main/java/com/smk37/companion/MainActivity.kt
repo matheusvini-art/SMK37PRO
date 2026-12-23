@@ -48,6 +48,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.smk37.companion.audio.StartupChime
 import com.smk37.companion.audio.InstrumentAudioFocus
+import com.smk37.companion.audio.SharedInstrumentAudioFocus
 import com.smk37.companion.ui.CompanionRoute
 import com.smk37.companion.ui.MainViewModel
 import com.smk37.companion.ui.StageScreen
@@ -64,7 +65,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        instrumentAudioFocus = InstrumentAudioFocus(this)
+        instrumentAudioFocus = SharedInstrumentAudioFocus.get(this)
 
         setContent {
             SMK37CompanionTheme {
@@ -84,7 +85,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
-        instrumentAudioFocus.release()
+        if (isFinishing) SharedInstrumentAudioFocus.release()
         super.onDestroy()
     }
 }
@@ -318,10 +319,13 @@ private fun SMK37CompanionApp(audioFocus: InstrumentAudioFocus, viewModel: MainV
             Column(modifier = Modifier.fillMaxSize()) {
                 TopConnectionBar(
                     isMidiConnected = uiState.isMidiConnected,
+                    isMidiConnecting = uiState.isMidiConnecting,
+                    midiConnectionStatus = uiState.midiConnectionStatus,
                     usbMidiEnabled = uiState.usbMidiEnabled,
                     connectedDeviceName = uiState.connectedDeviceName,
                     midiDevices = uiState.midiDevices,
                     onToggleUsbMidi = toggleMidiConnection,
+                    onRetryMidiConnection = viewModel::connectMidi,
                     onConnectDeviceById = connectMidiDevice,
                     presets = uiState.presets,
                     activePreset = uiState.activePreset,

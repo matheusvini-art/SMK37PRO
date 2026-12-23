@@ -53,6 +53,8 @@ data class MainUiState(
     val startupSoundEnabled: Boolean = false,
     val startupSoundPreferenceLoaded: Boolean = false,
     val isMidiConnected: Boolean = false,
+    val isMidiConnecting: Boolean = false,
+    val midiConnectionStatus: String = "Desconectado",
     val usbMidiEnabled: Boolean = false,
     val usbMidiPreferenceLoaded: Boolean = false,
     val connectedDeviceName: String? = null,
@@ -166,6 +168,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     startupAnimationDoneForConnection = false
                     stopRgbAnimations(clearQueue = true)
                 }
+            }
+        }
+
+        viewModelScope.launch {
+            midiController.isConnecting.collectLatest { connecting ->
+                _uiState.update { it.copy(isMidiConnecting = connecting) }
+            }
+        }
+
+        viewModelScope.launch {
+            midiController.connectionStatus.collectLatest { status ->
+                _uiState.update { it.copy(midiConnectionStatus = status) }
             }
         }
 
@@ -389,7 +403,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun toggleUsbMidiConnection() {
-        val enabled = !_uiState.value.usbMidiEnabled
+        val currentState = _uiState.value
+        if (!currentState.usbMidiPreferenceLoaded) {
+            _uiState.update { it.copy(statusMessage = "Carregando as preferências de conexão…") }
+            return
+        }
+        val enabled = !currentState.usbMidiEnabled
         _uiState.update { it.copy(usbMidiEnabled = enabled) }
         midiController.setConnectionEnabled(enabled)
         viewModelScope.launch { dataStore.saveUsbMidiEnabled(enabled) }

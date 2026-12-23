@@ -60,10 +60,13 @@ import com.smk37.companion.ui.theme.SoftGray
 @Composable
 fun TopConnectionBar(
     isMidiConnected: Boolean,
+    isMidiConnecting: Boolean,
+    midiConnectionStatus: String,
     usbMidiEnabled: Boolean,
     connectedDeviceName: String?,
     midiDevices: List<MidiDeviceUi>,
     onToggleUsbMidi: () -> Unit,
+    onRetryMidiConnection: () -> Unit,
     onConnectDeviceById: (Int) -> Unit,
     presets: List<CompanionPreset>,
     activePreset: CompanionPreset,
@@ -103,23 +106,21 @@ fun TopConnectionBar(
                 Box {
                     Surface(
                         onClick = {
-                            val enabling = !usbMidiEnabled
-                            onToggleUsbMidi()
-                            if (enabling && midiDevices.size > 1) deviceMenuExpanded = true
-                            else if (usbMidiEnabled && midiDevices.isNotEmpty()) deviceMenuExpanded = true
+                            if (!usbMidiEnabled) onToggleUsbMidi() else deviceMenuExpanded = true
                         },
                         color = if (isMidiConnected) MidiOnline.copy(alpha = 0.12f) else GraphiteCard,
-                        contentColor = if (isMidiConnected) MidiOnline else if (usbMidiEnabled) CoralAlert else SoftGray,
+                        contentColor = if (isMidiConnected) MidiOnline else if (isMidiConnecting) LimeAccent else if (usbMidiEnabled) CoralAlert else SoftGray,
                         shape = RoundedCornerShape(12.dp),
                         border = BorderStroke(1.dp, if (isMidiConnected) MidiOnline.copy(alpha = 0.4f) else GraphiteBorder)
                     ) {
                         Row(modifier = Modifier.padding(horizontal = if (phone) 10.dp else 13.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                            Box(Modifier.size(8.dp).clip(CircleShape).background(if (isMidiConnected) MidiOnline else if (usbMidiEnabled) CoralAlert else SoftGray))
+                            Box(Modifier.size(8.dp).clip(CircleShape).background(if (isMidiConnected) MidiOnline else if (isMidiConnecting) LimeAccent else if (usbMidiEnabled) CoralAlert else SoftGray))
                             Icon(Icons.Default.Usb, contentDescription = "Conexão MIDI", modifier = Modifier.size(16.dp))
                             Text(
                                 when {
+                                    isMidiConnecting -> "Conectando…"
                                     isMidiConnected -> if (connectedDeviceName.isNullOrBlank()) "SMK-37 conectado" else connectedDeviceName
-                                    usbMidiEnabled -> "Procurando MIDI"
+                                    usbMidiEnabled -> if (midiConnectionStatus.startsWith("Aguardando")) "Aguardando SMK-37" else "Reconectar MIDI"
                                     else -> "Conectar MIDI"
                                 },
                                 style = MaterialTheme.typography.labelMedium,
@@ -130,7 +131,26 @@ fun TopConnectionBar(
                         }
                     }
                     DropdownMenu(expanded = deviceMenuExpanded, onDismissRequest = { deviceMenuExpanded = false }) {
-                        DropdownMenuItem(text = { Text(if (usbMidiEnabled) "Desativar conexão MIDI" else "Ativar conexão MIDI") }, onClick = { deviceMenuExpanded = false; onToggleUsbMidi() })
+                        if (usbMidiEnabled) {
+                            DropdownMenuItem(
+                                text = { Text(if (isMidiConnected) "Desconectar MIDI" else "Tentar conectar novamente") },
+                                onClick = {
+                                    deviceMenuExpanded = false
+                                    if (isMidiConnected) onToggleUsbMidi() else onRetryMidiConnection()
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Desativar conexão MIDI") },
+                                onClick = { deviceMenuExpanded = false; onToggleUsbMidi() }
+                            )
+                        } else {
+                            DropdownMenuItem(text = { Text("Ativar conexão MIDI") }, onClick = { deviceMenuExpanded = false; onToggleUsbMidi() })
+                        }
+                        DropdownMenuItem(
+                            text = { Text(midiConnectionStatus, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            enabled = false,
+                            onClick = {}
+                        )
                         midiDevices.forEach { device ->
                             DropdownMenuItem(
                                 text = { Text("${device.name} · ${device.transportType}") },

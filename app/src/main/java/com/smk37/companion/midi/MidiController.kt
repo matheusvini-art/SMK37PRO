@@ -58,15 +58,26 @@ class MidiController(
     @Volatile private var connectionEnabled: Boolean = false
     @Volatile private var connectionGeneration: Long = 0L
     @Volatile private var pendingOpenDeviceId: Int? = null
+    private var preferredDeviceKey: String? = null
+    private var retryAttempt = 0
+    private var retryTask: Runnable? = null
+    private val retryDelaysMs = longArrayOf(250L, 500L, 1_000L, 2_000L, 3_000L)
 
-    private data class RecentMidiEvent(val portIndex: Int, val timeNanos: Long)
-    private val recentMidiEvents = LinkedHashMap<String, RecentMidiEvent>()
+    private val _isConnecting = MutableStateFlow(false)
+    val isConnecting: StateFlow<Boolean> = _isConnecting.asStateFlow()
+
+    private val _connectionStatus = MutableStateFlow("Desconectado")
+    val connectionStatus: StateFlow<String> = _connectionStatus.asStateFlow()
+
     private val duplicateMidiWindowNanos = 12_000_000L
+    private val midiEventDeduplicator = MidiEventDeduplicator(
+        duplicateWindowNanos = duplicateMidiWindowNanos
+    )
 
     /**
-     * Some USB/BLE interfaces expose the same physical controls on more than one
-     * Android output port. Suppress only near-simultaneous, identical messages that
-     * arrive from different ports; repeated gestures on the same port remain intact.
+     * Some USB/BLE interfaces expose the same physical control on multiple ports.
+     * Pair near-simultaneous copies, but never let a suppressed copy become the
+     * reference event: that used to suppress a legitimate repeat from the first port.
      */
     private fun emitMidiEvent(event: MidiEvent, sourcePortIndex: Int) {
         val fingerprint = when (event) {
@@ -78,38 +89,34 @@ class MidiController(
             is MidiEvent.PolyAftertouch -> "PAT:${event.channel}:${event.note}:${event.pressure}"
             is MidiEvent.PitchBend -> "PB:${event.channel}:${event.value}"
         }
-        val now = SystemClock.elapsedRealtimeNanos()
-        val duplicate = synchronized(recentMidiEvents) {
-            val previous = recentMidiEvents[fingerprint]
-            val isDuplicate = previous != null && previous.portIndex != sourcePortIndex &&
-                now >= previous.timeNanos && now - previous.timeNanos <= duplicateMidiWindowNanos
-            recentMidiEvents[fingerprint] = RecentMidiEvent(sourcePortIndex, now)
-            val iterator = recentMidiEvents.entries.iterator()
-            while (iterator.hasNext()) {
-                val stamp = iterator.next().value
-                if (now - stamp.timeNanos > 250_000_000L) iterator.remove()
-            }
-            while (recentMidiEvents.size > 256) {
-                val iteratorOldest = recentMidiEvents.entries.iterator()
-                if (iteratorOldest.hasNext()) { iteratorOldest.next(); iteratorOldest.remove() } else break
-            }
-            isDuplicate
+        if (midiEventDeduplicator.shouldDeliver(
+                fingerprint = fingerprint,
+                sourcePortIndex = sourcePortIndex,
+                nowNanos = SystemClock.elapsedRealtimeNanos()
+            )
+        ) {
+            onMidiEvent(event)
         }
-        if (!duplicate) onMidiEvent(event)
     }
 
     private val deviceCallback = object : MidiManager.DeviceCallback() {
         override fun onDeviceAdded(device: MidiDeviceInfo) {
             refreshDevices()
-            if (connectionEnabled && !_isConnected.value && looksLikeSmk37(device)) {
-                connectDevice(device)
+            if (connectionEnabled && isExpectedDevice(device)) {
+                connectDevice(device, rememberAsPreferred = false)
             }
         }
 
         override fun onDeviceRemoved(device: MidiDeviceInfo) {
-            if (activeDeviceInfo?.id == device.id || pendingOpenDeviceId == device.id) {
-                disconnect()
-                if (connectionEnabled) mainHandler.postDelayed({ connectSmk37IfPresent() }, 220L)
+            val wasCurrent = activeDeviceInfo?.id == device.id || pendingOpenDeviceId == device.id
+            if (wasCurrent) {
+                disconnectInternal(clearPreferred = false)
+                _connectionStatus.value = if (connectionEnabled) {
+                    "Controlador desconectado · tentando reconectar"
+                } else {
+                    "Desconectado"
+                }
+                if (connectionEnabled) scheduleReconnect()
             }
             refreshDevices()
         }
@@ -191,7 +198,9 @@ class MidiController(
     private fun looksLikeSmk37(info: MidiDeviceInfo): Boolean {
         val product = info.properties.getString(MidiDeviceInfo.PROPERTY_PRODUCT)?.lowercase().orEmpty()
         val name = info.properties.getString(MidiDeviceInfo.PROPERTY_NAME)?.lowercase().orEmpty()
-        return product.contains("smk") || name.contains("smk") || product.contains("m-vave") || name.contains("mvave")
+        val manufacturer = info.properties.getString(MidiDeviceInfo.PROPERTY_MANUFACTURER)?.lowercase().orEmpty()
+        return product.contains("smk") || name.contains("smk") ||
+            product.contains("m-vave") || name.contains("mvave") || manufacturer.contains("m-vave")
     }
 
     fun refreshDevices() {
@@ -228,110 +237,210 @@ class MidiController(
         _devices.value = mapped
     }
 
-    /** Explicitly enables or disables the app's USB/Bluetooth MIDI session. */
+    /** Enables/disables MIDI without starting duplicate asynchronous open requests. */
     fun setConnectionEnabled(enabled: Boolean) {
         if (connectionEnabled == enabled) {
-            if (enabled && !_isConnected.value) connectSmk37IfPresent()
+            if (enabled && !_isConnected.value && !_isConnecting.value && retryTask == null) {
+                connectPreferredOrSmk()
+            }
             return
         }
         connectionEnabled = enabled
         if (enabled) {
-            connectSmk37IfPresent()
+            retryAttempt = 0
+            connectPreferredOrSmk()
         } else {
-            disconnect()
+            disconnectInternal(clearPreferred = false)
+            _connectionStatus.value = "Conexão MIDI desativada"
             refreshDevices()
         }
     }
 
     fun connectFirstOrRefresh() {
-        refreshDevices()
         if (!connectionEnabled) return
-        val manager = midiManager ?: return
-        val rawDevices: List<MidiDeviceInfo> = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            manager.getDevicesForTransport(MidiManager.TRANSPORT_MIDI_BYTE_STREAM).toList()
-        } else {
-            @Suppress("DEPRECATION")
-            manager.devices.toList()
-        }
-        val target = rawDevices.firstOrNull { looksLikeSmk37(it) } ?: rawDevices.firstOrNull()
-        if (target != null) {
-            connectDevice(target)
-        }
+        cancelReconnect(resetAttempts = true)
+        connectPreferredOrSmk()
     }
 
-    /** Connect only to the SMK-37 when the app starts; never grab an unrelated MIDI controller. */
+    /** Connects to the remembered controller, or to the SMK-37 if no device was selected. */
     fun connectSmk37IfPresent() {
-        refreshDevices()
         if (!connectionEnabled) return
-        val manager = midiManager ?: return
-        val rawDevices = try {
+        connectPreferredOrSmk()
+    }
+
+    fun connectById(deviceId: Int) {
+        if (!connectionEnabled) return
+        val info = getRawDevices().firstOrNull { it.id == deviceId }
+        if (info == null) {
+            _connectionStatus.value = "Dispositivo MIDI não encontrado. Atualize a lista."
+            refreshDevices()
+            return
+        }
+        connectDevice(info, rememberAsPreferred = true)
+    }
+
+    private fun getRawDevices(): List<MidiDeviceInfo> {
+        val manager = midiManager ?: return emptyList()
+        return runCatching {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 manager.getDevicesForTransport(MidiManager.TRANSPORT_MIDI_BYTE_STREAM).toList()
             } else {
                 @Suppress("DEPRECATION")
                 manager.devices.toList()
             }
-        } catch (_: SecurityException) {
-            refreshDevices()
+        }.onFailure {
+            _connectionStatus.value = "O Android não conseguiu listar os dispositivos MIDI"
+        }.getOrDefault(emptyList())
+    }
+
+    private fun deviceIdentity(info: MidiDeviceInfo): String {
+        val properties = info.properties
+        return listOf(
+            info.type.toString(),
+            properties.getString(MidiDeviceInfo.PROPERTY_MANUFACTURER).orEmpty(),
+            properties.getString(MidiDeviceInfo.PROPERTY_PRODUCT).orEmpty(),
+            properties.getString(MidiDeviceInfo.PROPERTY_NAME).orEmpty()
+        ).joinToString("|") { it.trim().lowercase() }
+    }
+
+    private fun isExpectedDevice(info: MidiDeviceInfo): Boolean {
+        val preferred = preferredDeviceKey
+        return if (preferred != null) {
+            deviceIdentity(info) == preferred || looksLikeSmk37(info)
+        } else {
+            looksLikeSmk37(info)
+        }
+    }
+
+    private fun connectPreferredOrSmk() {
+        if (!connectionEnabled || _isConnected.value || _isConnecting.value) return
+        refreshDevices()
+        val devices = getRawDevices()
+        val preferred = preferredDeviceKey?.let { key -> devices.firstOrNull { deviceIdentity(it) == key } }
+        val target = preferred ?: devices.firstOrNull { looksLikeSmk37(it) }
+        if (target == null) {
+            _isConnecting.value = false
+            _connectionStatus.value = if (preferredDeviceKey == null) {
+                "Aguardando SMK-37 por USB ou Bluetooth"
+            } else {
+                "Controlador salvo não encontrado · conecte-o novamente"
+            }
             return
         }
-        rawDevices.firstOrNull { looksLikeSmk37(it) }?.let { connectDevice(it) }
+        connectDevice(target, rememberAsPreferred = false)
     }
 
-    fun connectById(deviceId: Int) {
+    private fun connectDevice(info: MidiDeviceInfo, rememberAsPreferred: Boolean) {
         if (!connectionEnabled) return
-        val manager = midiManager ?: return
-        val rawDevices: List<MidiDeviceInfo> = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            manager.getDevicesForTransport(MidiManager.TRANSPORT_MIDI_BYTE_STREAM).toList()
-        } else {
-            @Suppress("DEPRECATION")
-            manager.devices.toList()
+        if (_isConnected.value && activeDeviceInfo?.id == info.id) return
+        if (_isConnecting.value && pendingOpenDeviceId == info.id) return
+
+        if (rememberAsPreferred) preferredDeviceKey = deviceIdentity(info)
+        cancelReconnect(resetAttempts = true)
+        if (activeDevice != null || pendingOpenDeviceId != null) {
+            disconnectInternal(clearPreferred = false)
         }
-        rawDevices.firstOrNull { it.id == deviceId }?.let { connectDevice(it) }
-    }
 
-    private fun connectDevice(info: MidiDeviceInfo) {
-        if (!connectionEnabled) return
-        val manager = midiManager ?: return
-        disconnect()
+        val manager = midiManager ?: run {
+            _connectionStatus.value = "Serviço MIDI indisponível neste Android"
+            return
+        }
         val generation = connectionGeneration
         pendingOpenDeviceId = info.id
+        _isConnecting.value = true
+        _connectionStatus.value = "Conectando ao controlador…"
 
-        manager.openDevice(info, { device ->
-            if (device == null || !connectionEnabled || generation != connectionGeneration) {
-                runCatching { device?.close() }
-                if (generation == connectionGeneration) {
-                    pendingOpenDeviceId = null
-                    _isConnected.value = false
-                    _connectedDeviceName.value = null
+        try {
+            manager.openDevice(info, { device ->
+                if (!connectionEnabled || generation != connectionGeneration) {
+                    runCatching { device?.close() }
+                    return@openDevice
                 }
-                return@openDevice
-            }
 
-            pendingOpenDeviceId = null
-            activeDeviceInfo = info
-            activeDevice = device
-            if (info.outputPortCount > 0) {
-                // Each Android MIDI output port receives its own parser. This avoids
-                // losing controller messages placed on a secondary SMK-37 port.
+                if (device == null) {
+                    pendingOpenDeviceId = null
+                    _isConnecting.value = false
+                    _connectionStatus.value = "O Android não conseguiu abrir o controlador"
+                    scheduleReconnect()
+                    return@openDevice
+                }
+
+                val openedPorts = mutableListOf<Pair<MidiOutputPort, MidiReceiver>>()
                 for (portIndex in 0 until info.outputPortCount) {
                     val receiver = createMidiReceiver(portIndex)
                     val port = runCatching { device.openOutputPort(portIndex) }.getOrNull() ?: continue
-                    val connected = runCatching { port.connect(receiver) }.isSuccess
-                    if (connected) activeOutputPorts += port to receiver else runCatching { port.close() }
+                    if (runCatching { port.connect(receiver) }.isSuccess) {
+                        openedPorts += port to receiver
+                    } else {
+                        runCatching { port.close() }
+                    }
                 }
-            }
-            if (info.inputPortCount > 0) {
-                activeInputPort = device.openInputPort(0)
-            }
 
-            val label = info.properties.getString(MidiDeviceInfo.PROPERTY_PRODUCT)
-                ?: info.properties.getString(MidiDeviceInfo.PROPERTY_NAME)
-                ?: "SMK-37 Pro"
-            val transport = if (info.type == MidiDeviceInfo.TYPE_BLUETOOTH) "BLE" else if (info.type == MidiDeviceInfo.TYPE_USB) "USB" else "MIDI"
-            _connectedDeviceName.value = "$label · $transport"
-            _isConnected.value = true
-        }, mainHandler)
+                if (openedPorts.isEmpty()) {
+                    runCatching { device.close() }
+                    pendingOpenDeviceId = null
+                    _isConnecting.value = false
+                    _connectionStatus.value = "Controlador abriu sem porta MIDI de saída"
+                    scheduleReconnect()
+                    return@openDevice
+                }
+
+                val inputPort = if (info.inputPortCount > 0) {
+                    runCatching { device.openInputPort(0) }.getOrNull()
+                } else {
+                    null
+                }
+
+                pendingOpenDeviceId = null
+                activeDeviceInfo = info
+                activeDevice = device
+                activeOutputPorts.addAll(openedPorts)
+                activeInputPort = inputPort
+
+                val label = info.properties.getString(MidiDeviceInfo.PROPERTY_PRODUCT)
+                    ?: info.properties.getString(MidiDeviceInfo.PROPERTY_NAME)
+                    ?: "Controlador MIDI"
+                val transport = when (info.type) {
+                    MidiDeviceInfo.TYPE_BLUETOOTH -> "BLE"
+                    MidiDeviceInfo.TYPE_USB -> "USB"
+                    else -> "MIDI"
+                }
+                _connectedDeviceName.value = "$label · $transport"
+                _isConnecting.value = false
+                _isConnected.value = true
+                _connectionStatus.value = "Conectado · $label"
+                retryAttempt = 0
+            }, mainHandler)
+        } catch (error: Exception) {
+            pendingOpenDeviceId = null
+            _isConnecting.value = false
+            _connectionStatus.value = "Falha ao iniciar MIDI: ${error.message ?: "erro do Android"}"
+            scheduleReconnect()
+        }
+    }
+
+    private fun scheduleReconnect() {
+        if (!connectionEnabled || retryTask != null || _isConnected.value || _isConnecting.value) return
+        if (retryAttempt >= retryDelaysMs.size) {
+            _connectionStatus.value = "Sem conexão · toque para tentar novamente"
+            return
+        }
+        val delayMs = retryDelaysMs[retryAttempt++]
+        _connectionStatus.value = "Reconectando… tentativa $retryAttempt"
+        val task = Runnable {
+            retryTask = null
+            if (connectionEnabled && !_isConnected.value && !_isConnecting.value) {
+                connectPreferredOrSmk()
+            }
+        }
+        retryTask = task
+        mainHandler.postDelayed(task, delayMs)
+    }
+
+    private fun cancelReconnect(resetAttempts: Boolean) {
+        retryTask?.let(mainHandler::removeCallbacks)
+        retryTask = null
+        if (resetAttempts) retryAttempt = 0
     }
 
     fun sendMidiBytes(bytes: ByteArray): Boolean {
@@ -344,9 +453,15 @@ class MidiController(
     }
 
     fun disconnect() {
+        disconnectInternal(clearPreferred = false)
+        _connectionStatus.value = if (connectionEnabled) "Desconectado" else "Conexão MIDI desativada"
+    }
+
+    private fun disconnectInternal(clearPreferred: Boolean) {
         connectionGeneration += 1L
+        cancelReconnect(resetAttempts = true)
         pendingOpenDeviceId = null
-        synchronized(recentMidiEvents) { recentMidiEvents.clear() }
+        midiEventDeduplicator.clear()
         activeOutputPorts.forEach { (port, receiver) ->
             runCatching { port.disconnect(receiver) }
             runCatching { port.close() }
@@ -357,12 +472,16 @@ class MidiController(
         activeInputPort = null
         activeDevice = null
         activeDeviceInfo = null
+        if (clearPreferred) preferredDeviceKey = null
+        _isConnecting.value = false
         _isConnected.value = false
         _connectedDeviceName.value = null
     }
 
     fun release() {
-        disconnect()
-        midiManager?.unregisterDeviceCallback(deviceCallback)
+        connectionEnabled = false
+        disconnectInternal(clearPreferred = true)
+        midiManager?.let { manager -> runCatching { manager.unregisterDeviceCallback(deviceCallback) } }
+        _connectionStatus.value = "Desconectado"
     }
 }
