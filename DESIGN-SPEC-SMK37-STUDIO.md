@@ -118,3 +118,12 @@ Aprovação: sem texto cortado, sobreposição, rolagem horizontal não intencio
 O Windows está recebendo uma implementação real de oito camadas: sintetizadores isolados por instrumento, volume/pan/mute/solo/oitava, quatro faders físicos atribuíveis a oito layers e insert FX independente com barramento Master separado. Esta revisão não deve ser considerada concluída até o build x64, os testes de MIDI/áudio e a verificação visual em resoluções desktop passarem.
 
 A paridade total ainda depende de levar ao Windows os fluxos completos de biblioteca/packs/favoritos, editor e importação WAV dos pads, gravação de áudio/vídeo e backup/importação de dados. Nenhuma função deve ser anunciada como equivalente antes de estar implementada e validada.
+
+
+## Identidade do produto e biblioteca de Pads — 2026-12-23
+
+O nome de produto exibido no Android e a identidade principal da experiência passam a ser **SMK37 Studio**. “Oficial” descreve o aplicativo oficial deste repositório/projeto independente; não representa autorização, parceria ou certificação da M-VAVE.
+
+O Windows agora oferece importação de um kit personalizado com 16 WAVs PCM 16-bit. O usuário seleciona `pad01.wav` dentro da pasta e o mecanismo valida/carrega `pad01.wav` até `pad16.wav`. O banco é imutável após publicação; novas versões são trocadas atomicamente, e cada voz ativa mantém referência ao banco original até terminar de tocar.
+
+Ainda não existe equivalência completa do editor individual de pads, da gravação mobile, do backup/importação e dos filtros/favoritos completos do browser SoundFont.

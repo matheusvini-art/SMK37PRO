@@ -26,9 +26,7 @@ A equivalência visual não deve esconder recursos que ainda não foram portados
 
 - O motor Windows agora implementa oito sintetizadores/camadas independentes e insert FX por instrumento; a validação automática de compilação está em andamento e o teste físico de áudio/MIDI ainda é necessário.
 - O Studio de gravação de vídeo + áudio interno e o backup/importação completos ainda não estão disponíveis no Windows.
-- O importador de packs WAV por pasta também não está disponível; os kits que já acompanham o ZIP continuam utilizáveis.
-- O catálogo completo de packs/favoritos SoundFont e todos os timbres/geradores exclusivos do Android ainda não foram portados integralmente.
-- O editor avançado de pads, importação WAV por pasta e os fluxos de gravação/backup ainda não possuem equivalência completa no Windows.
+- O editor avançado de pads, catálogo completo de packs/favoritos SoundFont e todos os timbres/geradores exclusivos do Android ainda não foram portados integralmente.
 
 Esses itens são lacunas funcionais, não mudanças de layout. Não devem aparecer como controles ativos até serem implementados e validados.
 
@@ -38,7 +36,17 @@ A tela **PADS** agora oferece os 23 nomes de kits do catálogo Android, com sele
 
 Os seguintes bancos acompanham o pacote Windows: **Virtuosity Jazz — Live**, **Urban 808 — CC0** e **House Core — CC0**, com 16 WAVs cada. Além deles, **Worship Atmos** e **Booms & Transitions Pro** agora usam os geradores de efeitos longos portados do aplicativo Android: booms cinematográficos, thunder, risers, reverse hits, swells, shimmer, build rolls e crash cymbal com cauda longa. O kit Worship Atmos oferece o **Eagle Call** e a versão **Eagle Echo** nos pads 11 e 12, e o **Wide Crash** no pad 15. Booms & Transitions também oferece o Eagle Call no pad 11 e o crash de abertura no pad 12. Os efeitos são disparados diretamente pelos pads virtuais ou físicos e não alteram o timbre das oito camadas de teclado.
 
-Os kits **Worship FX**, **Trap 808**, **Stage Drums Pro**, **Chromatic Pads** e **Booms & Transitions Pro** aparecem no catálogo e usam o fallback de percussão SoundFont no Windows nesta versão. Os sons sintetizados internamente pelo motor Android ainda não foram portados integralmente para o Windows. **Worship · Morada WAV Pack** e **Estações · Dunamis WAVs** aparecem como slots de catálogo; os WAVs personalizados desses packs precisam ser adicionados pelo usuário e ainda não existe importador de pastas dedicado na versão Windows.
+Os kits **Worship FX**, **Trap 808**, **Stage Drums Pro**, **Chromatic Pads** e **Booms & Transitions Pro** aparecem no catálogo e usam o fallback de percussão SoundFont no Windows nesta versão. Os sons sintetizados internamente pelo motor Android ainda não foram portados integralmente para o Windows. **Worship · Morada WAV Pack** e **Estações · Dunamis WAVs** aparecem como slots de catálogo. A importação de um kit próprio com 16 arquivos WAV já está disponível na tela PADS.
+
+## Importar um kit próprio de 16 pads
+
+1. Prepare uma pasta com os arquivos `pad01.wav` até `pad16.wav`.
+2. Use arquivos WAV PCM 16-bit, mono ou estéreo, com os 16 arquivos presentes.
+3. Em **PADS**, clique em **IMPORTAR PACK WAV · 16 PADS**.
+4. Selecione o arquivo `pad01.wav` dentro da pasta; os outros quinze arquivos serão carregados automaticamente.
+5. O caminho e o nome do kit ficam salvos localmente. Depois, você pode reativá-lo pelo seletor de kits ou substituí-lo.
+
+O banco é trocado sem invalidar samples que já estejam tocando. A edição individual de parâmetros por pad ainda é uma etapa separada de paridade.
 
 ## Layers e MIDI Learn físico
 

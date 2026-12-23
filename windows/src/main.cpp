@@ -8,6 +8,7 @@
 #include <array>
 #include <cmath>
 #include <cwchar>
+#include <cwctype>
 #include <memory>
 #include <random>
 #include <set>
@@ -80,6 +81,18 @@ constexpr int BtnFxMaster = 568;
 constexpr int BtnLayerMuteBase = 570;
 constexpr int BtnLayerSoloBase = 580;
 constexpr int BtnDrumKitSelect = 470;
+constexpr int BtnImportPadWav = 471;
+constexpr int BtnPresetTabLibrary = 620;
+constexpr int BtnPresetTabPacks = 621;
+constexpr int BtnPresetTabKeyboard = 622;
+constexpr int BtnPresetCategory = 623;
+constexpr int BtnPresetFavoriteFilter = 624;
+constexpr int BtnPresetFavoriteToggle = 625;
+constexpr int BtnPresetPack = 626;
+constexpr int PresetSearchControlId = 627;
+constexpr int PresetCategoryMenuBase = 13200;
+constexpr int PresetPackMenuBase = 13220;
+constexpr int PresetMenuCommandBase = 7000;
 constexpr int BtnMasterOctPlus = 241;
 
 enum class Section { Stage, Timbres, Pads, Mixer, Effects, Rgb, System };
@@ -261,6 +274,16 @@ int gSelectedFxLayer = 0;
 bool gFxMasterTab = false;
 int gMasterOctave = 0;
 int gSelectedPreset = 0;
+int gPresetWorkspaceTab = 0; // 0 Biblioteca, 1 Packs, 2 Teclado
+int gPresetCategoryIndex = 0;
+int gPresetPackIndex = 0;
+bool gPresetFavoritesOnly = false;
+std::wstring gPresetSearchQuery;
+std::set<int> gFavoritePresetIndices;
+HWND gPresetSearchEdit = nullptr;
+HBRUSH gPresetSearchBrush = nullptr;
+RectF gPresetSearchRect;
+bool gPresetSearchControlVisible = false;
 int gSelectedPad = 0;
 bool gFavorite = false;
 bool gDragging = false;
@@ -292,6 +315,10 @@ std::wstring gSoundFontName = L"GeneralUser GS";
 std::array<int, 4> gFaderMidiCc{-1, -1, -1, -1};
 int gMidiLearnFader = -1;
 int gSelectedDrumKit = 6;
+bool gCustomPadPackLoaded = false;
+bool gCustomPadPackActive = false;
+std::wstring gCustomPadPackDirectory;
+std::wstring gCustomPadPackName;
 struct DrumKitInfo { const wchar_t* name; int nativeKitId; int sampleBank; };
 const std::array<DrumKitInfo, 23> DrumKitCatalog{{
     {L"SoundFont GM", 0, -1}, {L"Worship FX", 1, -1}, {L"Trap 808", 2, -1},
@@ -306,6 +333,10 @@ const std::array<DrumKitInfo, 23> DrumKitCatalog{{
 }};
 
 std::wstring drumPadLabel(int kitIndex, int padIndex) {
+    if (gCustomPadPackActive && padIndex >= 0 && padIndex < 16) {
+        const std::wstring number = padIndex + 1 < 10 ? L"0" + std::to_wstring(padIndex + 1) : std::to_wstring(padIndex + 1);
+        return L"WAV · PAD " + number;
+    }
     static constexpr const wchar_t* gm[16] = {L"KICK",L"RIM",L"SNARE",L"CLAP",L"SNARE 2",L"LOW TOM",L"CLOSED HAT",L"FLOOR TOM",L"PEDAL HAT",L"TOM 2",L"OPEN HAT",L"MID TOM",L"MID TOM 2",L"CRASH",L"HIGH TOM",L"RIDE"};
     static constexpr const wchar_t* worship[16] = {L"KICK WARM",L"KICK DEEP",L"SNARE WIDE",L"CLAP ARENA",L"FLOOR TOM",L"HIGH TOM",L"RIM CLICK",L"CRASH WASH",L"OPEN HAT",L"SHAKER",L"TAMBORIM",L"CHIME",L"IMPACT",L"REVERSE",L"WHOOSH",L"SNARE ROLL"};
     static constexpr const wchar_t* trap[16] = {L"808 SHORT",L"808 LONG",L"KICK PUNCH",L"SNARE TRAP",L"CLAP",L"RIMSHOT",L"CLOSED HAT",L"OPEN HAT",L"PERC CLICK",L"COWBELL",L"SHAKER",L"HAT ROLL",L"SUB DROP",L"CRASH",L"LASER FX",L"PERC FILL"};
@@ -851,12 +882,13 @@ void drawPadPage(Graphics& g, const Layout& l) {
 
     const float rx = infoCard.X + 20.0f;
     const float rw = infoCard.Width - 40.0f;
-    const std::wstring activeKit = gSelectedDrumKit >= 0 && gSelectedDrumKit < static_cast<int>(DrumKitCatalog.size())
-        ? DrumKitCatalog[static_cast<size_t>(gSelectedDrumKit)].name : L"Worship Atmos";
+    const std::wstring activeKit = gCustomPadPackActive ? (L"Meu Pack WAV · " + gCustomPadPackName) :
+        (gSelectedDrumKit >= 0 && gSelectedDrumKit < static_cast<int>(DrumKitCatalog.size())
+            ? DrumKitCatalog[static_cast<size_t>(gSelectedDrumKit)].name : L"Worship Atmos");
     drawText(g, L"BANCO ATIVO", rx, infoCard.Y + 76.0f, 9.5f, C_GRAY, true);
     drawButton(g, BtnDrumKitSelect,
         RectF(rx, infoCard.Y + 96.0f, rw, 42.0f), activeKit + L"  ▾", true, false, 10.5f);
-    drawTextBox(g, L"2 coleções dedicadas a efeitos de worship",
+    drawTextBox(g, gCustomPadPackActive ? L"Pack próprio · 16 arquivos WAV carregados" : L"2 coleções dedicadas a efeitos de worship",
         RectF(rx, infoCard.Y + 142.0f, rw, 22.0f), 9.5f, C_GRAY, false, Gdiplus::StringAlignmentNear);
 
     drawText(g, L"EFEITO SELECIONADO", rx, infoCard.Y + 190.0f, 9.5f, C_GRAY, true);
@@ -865,9 +897,14 @@ void drawPadPage(Graphics& g, const Layout& l) {
     drawTextBox(g, drumPadLabel(gSelectedDrumKit, gSelectedPad),
                 RectF(rx, infoCard.Y + 240.0f, rw, 38.0f), 17.0f, C_WHITE, true,
                 Gdiplus::StringAlignmentNear);
-    drawTextBox(g, L"Toque no pad para disparar o efeito. O pad físico e a matriz virtual usam o mesmo mapeamento MIDI.",
-                RectF(rx, infoCard.Y + 286.0f, rw, 62.0f), 10.0f, C_GRAY, false,
-                Gdiplus::StringAlignmentNear);
+    drawTextBox(g, gCustomPadPackActive
+        ? L"Cada arquivo pad01.wav até pad16.wav é carregado no pad correspondente. Toque para testar a resposta do kit."
+        : L"Toque no pad para disparar o efeito. O pad físico e a matriz virtual usam o mesmo mapeamento MIDI.",
+        RectF(rx, infoCard.Y + 286.0f, rw, 62.0f), 10.0f, C_GRAY, false,
+        Gdiplus::StringAlignmentNear);
+    drawButton(g, BtnImportPadWav, RectF(rx, infoCard.Y + 350.0f, rw, 32.0f),
+        gCustomPadPackLoaded ? L"SUBSTITUIR PACK WAV" : L"IMPORTAR PACK WAV · 16 PADS",
+        false, gCustomPadPackLoaded, 9.0f);
 
     const float statusY = infoCard.Y + bodyH - 94.0f;
     fillRound(g, RectF(rx, statusY, rw, 74.0f), C_CARD, C_BORDER, 9.0f, 0.8f);
@@ -935,31 +972,185 @@ void drawMixerPage(Graphics& g, const Layout& l) {
     }
 }
 
+struct PresetStylePack {
+    const wchar_t* name;
+    const wchar_t* description;
+    std::array<const wchar_t*, 9> terms;
+};
+
+const std::array<const wchar_t*, 7> PresetCategories{
+    L"Todos", L"Piano", L"Baixo", L"Teclados", L"Strings", L"Synths / Pads", L"Efeitos"
+};
+
+const std::array<PresetStylePack, 8> PresetStylePacks{{
+    {L"Worship / Gospel", L"Pianos, órgãos, cordas, coral e pads de ambiência.",
+        {L"piano",L"pad",L"choir",L"church",L"string",L"organ",L"warm",L"atmosphere",nullptr}},
+    {L"Jazz", L"Pianos elétricos, baixos, metais, órgãos e instrumentos acústicos.",
+        {L"jazz",L"piano",L"bass",L"sax",L"trumpet",L"muted",L"vibes",L"organ",nullptr}},
+    {L"Pop", L"Timbres versáteis para teclas, synths, cordas e bases.",
+        {L"piano",L"electric",L"pad",L"string",L"synth",L"bass",L"choir",L"organ",nullptr}},
+    {L"Rock", L"Órgãos, guitarras, baixos e synths de presença.",
+        {L"rock",L"organ",L"guitar",L"distortion",L"power",L"synth",L"bass",L"lead",nullptr}},
+    {L"Trap / Hip-Hop", L"Synth bass, leads, pads e timbres eletrônicos.",
+        {L"synth bass",L"bass",L"808",L"lead",L"sweep",L"fx",L"pad",L"sub",nullptr}},
+    {L"Electronic", L"Leads, basses, synths e texturas digitais.",
+        {L"synth",L"lead",L"bass",L"square",L"saw",L"fx",L"pad",L"sequence",nullptr}},
+    {L"Ambient", L"Pads, vozes, texturas longas e camadas atmosféricas.",
+        {L"pad",L"atmosphere",L"choir",L"warm",L"sweep",L"string",L"rain",L"crystal",nullptr}},
+    {L"Cinematic", L"Orquestra, coral, pads e efeitos de trilha.",
+        {L"string",L"choir",L"orchestra",L"pad",L"impact",L"soundtrack",L"fx",L"halo",nullptr}}
+}};
+
+std::wstring lowerPresetText(std::wstring text) {
+    std::transform(text.begin(), text.end(), text.begin(),
+        [](wchar_t ch) { return static_cast<wchar_t>(towlower(ch)); });
+    return text;
+}
+
+bool presetContainsAny(const std::wstring& name, std::initializer_list<const wchar_t*> terms) {
+    const std::wstring lower = lowerPresetText(name);
+    for (const wchar_t* term : terms) {
+        if (term && lower.find(term) != std::wstring::npos) return true;
+    }
+    return false;
+}
+
+bool presetMatchesCategory(const std::wstring& name, int category) {
+    switch (category) {
+    case 1: return presetContainsAny(name, {L"piano",L"grand",L"bright",L"honky",L"celesta",L"harpsi"});
+    case 2: return presetContainsAny(name, {L"bass",L"baixo",L"sub"});
+    case 3: return presetContainsAny(name, {L"organ",L"órgão",L"clav",L"accordion",L"harmonica",L"harpsi",L"electric piano"});
+    case 4: return presetContainsAny(name, {L"string",L"violin",L"viola",L"cello",L"harp",L"pizz",L"tremolo",L"orchestra"});
+    case 5: return presetContainsAny(name, {L"synth",L"pad",L"lead",L"square",L"saw",L"sweep",L"polysynth"});
+    case 6: return presetContainsAny(name, {L"fx",L"rain",L"echo",L"soundtrack",L"crystal",L"goblins",L"sci-fi",L"brightness"});
+    default: return true;
+    }
+}
+
+bool presetMatchesPack(const std::wstring& name, int packIndex) {
+    if (packIndex < 0 || packIndex >= static_cast<int>(PresetStylePacks.size())) return true;
+    const std::wstring lower = lowerPresetText(name);
+    for (const wchar_t* term : PresetStylePacks[static_cast<size_t>(packIndex)].terms) {
+        if (term && lower.find(term) != std::wstring::npos) return true;
+    }
+    return false;
+}
+
+bool presetMatchesCurrentFilter(int index, const std::wstring& name) {
+    if (gPresetFavoritesOnly && gFavoritePresetIndices.find(index) == gFavoritePresetIndices.end()) return false;
+    if (gPresetWorkspaceTab == 0 && !presetMatchesCategory(name, gPresetCategoryIndex)) return false;
+    if (gPresetWorkspaceTab == 1 && !presetMatchesPack(name, gPresetPackIndex)) return false;
+    if (!gPresetSearchQuery.empty()) {
+        const std::wstring lowerQuery = lowerPresetText(gPresetSearchQuery);
+        if (lowerPresetText(name).find(lowerQuery) == std::wstring::npos) return false;
+    }
+    return true;
+}
+
+int countMatchingPresets() {
+    if (!gAudio) return 0;
+    const int count = std::clamp(gAudio->presetCount(), 0, 8192);
+    int matches = 0;
+    for (int i = 0; i < count; ++i) {
+        if (presetMatchesCurrentFilter(i, gAudio->presetName(i))) ++matches;
+    }
+    return matches;
+}
+
+
 void drawTimbresPage(Graphics& g, const Layout& l) {
-    const float top = l.body.Y;
-    const float cardH = std::min(390.0f, l.body.Height - 150.0f);
-    const float leftW = l.body.Width * 0.38f;
+    const float tabGap = 8.0f;
+    const float tabW = (l.body.Width - tabGap * 2.0f) / 3.0f;
+    drawButton(g, BtnPresetTabLibrary, RectF(l.body.X, l.body.Y, tabW, 32.0f),
+        L"BIBLIOTECA", gPresetWorkspaceTab == 0, false, 10.0f);
+    drawButton(g, BtnPresetTabPacks, RectF(l.body.X + tabW + tabGap, l.body.Y, tabW, 32.0f),
+        L"PACKS POR ESTILO", gPresetWorkspaceTab == 1, false, 10.0f);
+    drawButton(g, BtnPresetTabKeyboard, RectF(l.body.X + (tabW + tabGap) * 2.0f, l.body.Y, tabW, 32.0f),
+        L"TECLADO", gPresetWorkspaceTab == 2, false, 10.0f);
+
+    const float top = l.body.Y + 42.0f;
+    const float cardH = std::min(360.0f, std::max(280.0f, l.body.Height * 0.62f));
+    const float leftW = l.body.Width * 0.35f;
     RectF soundCard(l.body.X, top, leftW - 8.0f, cardH);
     RectF layerCard(l.body.X + leftW + 8.0f, top, l.body.Width - leftW - 8.0f, cardH);
-    drawCard(g, soundCard, L"TIMBRES", L"Biblioteca SoundFont e instrumento principal");
+    drawCard(g, soundCard, L"TIMBRES", L"Biblioteca e seleção de instrumentos");
     drawCard(g, layerCard, L"CAMADAS DE PERFORMANCE", L"Oito instrumentos independentes · seleção por banco");
-    drawText(g, L"SOUNDFONT CARREGADO", soundCard.X + 20.0f, soundCard.Y + 76.0f, 10.0f, C_GRAY, true);
-    drawTextBox(g, gSoundFontName, RectF(soundCard.X + 20.0f, soundCard.Y + 91.0f, soundCard.Width - 40.0f, 28.0f),
-                14.0f, C_WHITE, true, Gdiplus::StringAlignmentNear);
-    drawButton(g, BtnLoadSf2, RectF(soundCard.X + 18.0f, soundCard.Y + 126.0f, soundCard.Width - 36.0f, 36.0f),
-               L"ABRIR SOUNDFONT (.SF2)", false, false, 10.0f);
-    drawText(g, L"PRESET PRINCIPAL", soundCard.X + 20.0f, soundCard.Y + 183.0f, 10.0f, C_GRAY, true);
-    std::wstring presetName = gAudio ? gAudio->presetName(gSelectedPreset) : L"";
-    if (presetName.empty()) presetName = L"Acoustic Grand Piano";
-    drawButton(g, BtnPreset, RectF(soundCard.X + 18.0f, soundCard.Y + 204.0f, soundCard.Width - 36.0f, 38.0f),
-               presetName, false, true, 10.0f);
-    drawSlider(g, SliderMaster, soundCard.X + 20.0f, soundCard.Y + 260.0f,
-               soundCard.Width - 40.0f, 0.0f, 1.0f, gMasterVolume, L"VOLUME GERAL", percentText(gMasterVolume));
-    drawText(g, L"TRANSPOSIÇÃO", soundCard.X + 20.0f, soundCard.Y + 315.0f, 10.0f, C_GRAY, true);
-    drawButton(g, BtnMasterOctMinus, RectF(soundCard.X + 20.0f, soundCard.Y + 337.0f, 42.0f, 32.0f), L"−");
-    drawPill(g, RectF(soundCard.X + 70.0f, soundCard.Y + 340.0f, 90.0f, 26.0f),
-             (gMasterOctave > 0 ? L"+" : L"") + std::to_wstring(gMasterOctave), C_CARD_ALT, C_CYAN);
-    drawButton(g, BtnMasterOctPlus, RectF(soundCard.X + 168.0f, soundCard.Y + 337.0f, 42.0f, 32.0f), L"+");
+
+    const float sx = soundCard.X + 18.0f;
+    const float sw = soundCard.Width - 36.0f;
+    const std::wstring selectedName = gAudio ? gAudio->presetName(gSelectedPreset) : L"";
+    const std::wstring activePreset = selectedName.empty() ? L"Acoustic Grand Piano" : selectedName;
+
+    if (gPresetWorkspaceTab == 0) {
+        drawText(g, L"SOUNDFONT CARREGADO", sx, soundCard.Y + 66.0f, 9.5f, C_GRAY, true);
+        drawTextBox(g, gSoundFontName, RectF(sx, soundCard.Y + 80.0f, sw, 20.0f),
+                    12.0f, C_WHITE, true, Gdiplus::StringAlignmentNear);
+        drawButton(g, BtnLoadSf2, RectF(sx, soundCard.Y + 105.0f, sw, 28.0f),
+                   L"ABRIR SOUNDFONT (.SF2)", false, false, 9.0f);
+        drawText(g, L"BUSCAR TIMBRE", sx, soundCard.Y + 145.0f, 9.5f, C_GRAY, true);
+        gPresetSearchRect = RectF(sx, soundCard.Y + 163.0f, sw, 28.0f);
+        fillRound(g, gPresetSearchRect, C_CARD_ALT, C_BORDER, 6.0f, 1.0f);
+        gPresetSearchControlVisible = true;
+        const int categoryIndex = std::clamp(gPresetCategoryIndex, 0,
+            static_cast<int>(PresetCategories.size()) - 1);
+        drawButton(g, BtnPresetCategory, RectF(sx, soundCard.Y + 200.0f, sw, 28.0f),
+            L"CATEGORIA · " + std::wstring(PresetCategories[static_cast<size_t>(categoryIndex)]),
+            false, false, 9.0f);
+        drawButton(g, BtnPresetFavoriteFilter, RectF(sx, soundCard.Y + 236.0f, sw, 28.0f),
+            gPresetFavoritesOnly ? L"★ MOSTRANDO FAVORITOS" : L"☆ FILTRAR FAVORITOS",
+            gPresetFavoritesOnly, false, 9.0f);
+        drawText(g, std::to_wstring(countMatchingPresets()) + L" timbres encontrados",
+            sx, soundCard.Y + 273.0f, 9.0f, C_GRAY);
+        drawButton(g, BtnPreset, RectF(sx, soundCard.Y + 294.0f, sw, 28.0f),
+            activePreset, false, true, 9.0f);
+        const bool favorite = gFavoritePresetIndices.find(gSelectedPreset) != gFavoritePresetIndices.end();
+        drawButton(g, BtnPresetFavoriteToggle, RectF(sx, soundCard.Y + 328.0f, sw, 25.0f),
+            favorite ? L"★ REMOVER DOS FAVORITOS" : L"☆ ADICIONAR AOS FAVORITOS",
+            favorite, false, 8.5f);
+    } else if (gPresetWorkspaceTab == 1) {
+        const int packIndex = std::clamp(gPresetPackIndex, 0,
+            static_cast<int>(PresetStylePacks.size()) - 1);
+        const auto& pack = PresetStylePacks[static_cast<size_t>(packIndex)];
+        drawText(g, L"SOUNDFONT CARREGADO", sx, soundCard.Y + 66.0f, 9.5f, C_GRAY, true);
+        drawTextBox(g, gSoundFontName, RectF(sx, soundCard.Y + 80.0f, sw, 20.0f),
+                    12.0f, C_WHITE, true, Gdiplus::StringAlignmentNear);
+        drawButton(g, BtnLoadSf2, RectF(sx, soundCard.Y + 105.0f, sw, 28.0f),
+                   L"ABRIR SOUNDFONT (.SF2)", false, false, 9.0f);
+        drawText(g, L"PACK DE ESTILO", sx, soundCard.Y + 148.0f, 9.5f, C_GRAY, true);
+        drawButton(g, BtnPresetPack, RectF(sx, soundCard.Y + 166.0f, sw, 32.0f),
+                   pack.name, true, false, 10.0f);
+        drawTextBox(g, std::wstring(pack.description), RectF(sx, soundCard.Y + 207.0f, sw, 42.0f),
+                    9.5f, C_GRAY, false, Gdiplus::StringAlignmentNear);
+        drawButton(g, BtnPresetFavoriteFilter, RectF(sx, soundCard.Y + 254.0f, sw, 28.0f),
+            gPresetFavoritesOnly ? L"★ MOSTRANDO FAVORITOS" : L"☆ FILTRAR FAVORITOS",
+            gPresetFavoritesOnly, false, 9.0f);
+        drawText(g, std::to_wstring(countMatchingPresets()) + L" timbres disponíveis neste SoundFont",
+            sx, soundCard.Y + 289.0f, 8.5f, C_GRAY);
+        drawButton(g, BtnPreset, RectF(sx, soundCard.Y + 310.0f, sw, 28.0f),
+                   activePreset, false, true, 9.0f);
+        const bool favorite = gFavoritePresetIndices.find(gSelectedPreset) != gFavoritePresetIndices.end();
+        drawButton(g, BtnPresetFavoriteToggle, RectF(sx, soundCard.Y + 342.0f, sw, 18.0f),
+            favorite ? L"★ FAVORITO" : L"☆ FAVORITAR", favorite, false, 8.0f);
+        drawText(g, L"Filtros de estilo sobre os programas disponíveis no SoundFont carregado.",
+                 sx, soundCard.Y + cardH - 3.0f, 8.0f, C_GRAY);
+    } else {
+        drawText(g, L"INSTRUMENTO SELECIONADO", sx, soundCard.Y + 70.0f, 9.5f, C_GRAY, true);
+        drawButton(g, BtnPreset, RectF(sx, soundCard.Y + 92.0f, sw, 36.0f),
+                   activePreset, false, true, 10.0f);
+        const bool favorite = gFavoritePresetIndices.find(gSelectedPreset) != gFavoritePresetIndices.end();
+        drawButton(g, BtnPresetFavoriteToggle, RectF(sx, soundCard.Y + 137.0f, sw, 28.0f),
+            favorite ? L"★ REMOVER FAVORITO" : L"☆ ADICIONAR FAVORITO",
+            favorite, false, 9.0f);
+        drawSlider(g, SliderMaster, sx, soundCard.Y + 192.0f, sw,
+                   0.0f, 1.0f, gMasterVolume, L"VOLUME GERAL", percentText(gMasterVolume));
+        drawText(g, L"TRANSPOSIÇÃO", sx, soundCard.Y + 254.0f, 9.5f, C_GRAY, true);
+        drawButton(g, BtnMasterOctMinus, RectF(sx, soundCard.Y + 274.0f, 42.0f, 30.0f), L"−");
+        drawPill(g, RectF(sx + 51.0f, soundCard.Y + 277.0f, 75.0f, 24.0f),
+            (gMasterOctave > 0 ? L"+" : L"") + std::to_wstring(gMasterOctave), C_CARD_ALT, C_CYAN);
+        drawButton(g, BtnMasterOctPlus, RectF(sx + 135.0f, soundCard.Y + 274.0f, 42.0f, 30.0f), L"+");
+        drawText(g, L"Use as teclas virtuais abaixo ou o controlador físico.",
+                 sx, soundCard.Y + 322.0f, 9.0f, C_GRAY);
+    }
 
     const float bankY = layerCard.Y + 54.0f;
     const float bankW = (layerCard.Width - 52.0f) * 0.5f;
@@ -968,7 +1159,7 @@ void drawTimbresPage(Graphics& g, const Layout& l) {
     drawButton(g, BtnLayerBankTwo, RectF(layerCard.X + 26.0f + bankW, bankY, bankW, 30.0f),
                L"BANCO 2 · 5–8", gSelectedMixerBank == 1, false, 9.0f);
     const float rowY = layerCard.Y + 96.0f;
-    const float rowStep = std::min(70.0f, (cardH - 108.0f) / 4.0f);
+    const float rowStep = std::min(63.0f, (cardH - 104.0f) / 4.0f);
     static constexpr const wchar_t* names[8] = {
         L"PIANO ACÚSTICO", L"SYNTH / PAD", L"PIANO ELÉTRICO", L"BAIXO",
         L"CORDAS", L"CORAL", L"ÓRGÃO", L"ATMOSFERA"
@@ -976,25 +1167,30 @@ void drawTimbresPage(Graphics& g, const Layout& l) {
     for (int slot = 0; slot < 4; ++slot) {
         const int layer = std::clamp(gFaderLayerTargets[slot], 0, 7);
         const float y = rowY + slot * rowStep;
-        drawText(g, names[layer], layerCard.X + 20.0f, y, 10.5f, C_WHITE, true);
+        drawText(g, names[layer], layerCard.X + 20.0f, y, 9.5f, C_WHITE, true);
         drawText(g, percentText(gLayerVolumes[layer]), layerCard.X + layerCard.Width - 20.0f,
-                 y, 10.5f, C_AMBER, true, Gdiplus::StringAlignmentFar);
+                 y, 9.5f, C_AMBER, true, Gdiplus::StringAlignmentFar);
         drawButton(g, BtnFaderTargetBase + slot,
-            RectF(layerCard.X + 18.0f, y + 13.0f, std::min(118.0f, layerCard.Width * 0.26f), 24.0f),
-            L"CAMADA " + std::to_wstring(layer + 1), false, false, 8.5f);
+            RectF(layerCard.X + 18.0f, y + 12.0f, std::min(118.0f, layerCard.Width * 0.26f), 22.0f),
+            L"CAMADA " + std::to_wstring(layer + 1), false, false, 8.0f);
         const float controlX = layerCard.X + 142.0f;
         const float controlW = layerCard.Width - 162.0f;
-        drawButton(g, BtnLayerProgramBase + slot, RectF(controlX, y + 13.0f, controlW, 24.0f),
-                   layerProgramName(layer), false, false, 8.7f);
-        drawSlider(g, SliderLayer0 + slot, controlX, y + 44.0f, controlW, 0.0f, 1.0f, gLayerVolumes[layer], L"");
+        drawButton(g, BtnLayerProgramBase + slot, RectF(controlX, y + 12.0f, controlW, 22.0f),
+                   layerProgramName(layer), false, false, 8.0f);
+        drawSlider(g, SliderLayer0 + slot, controlX, y + 37.0f,
+                   controlW, 0.0f, 1.0f, gLayerVolumes[layer], L"");
     }
-    const float keyboardY = top + cardH + 30.0f;
-    drawText(g, L"TECLADO VIRTUAL · 37 TECLAS", l.body.X + 4.0f, keyboardY - 20.0f, 10.0f, C_GRAY, true);
+
+    const float keyboardY = top + cardH + 25.0f;
+    const float keyboardHeight = std::max(62.0f, l.body.Y + l.body.Height - keyboardY - 8.0f);
+    drawText(g, L"TECLADO VIRTUAL · 37 TECLAS", l.body.X + 4.0f, keyboardY - 19.0f,
+             9.0f, C_GRAY, true);
     RectF keyboard(l.body.X + 4.0f, keyboardY, l.body.Width - 8.0f,
-                   std::min(250.0f, l.body.Height - cardH - 34.0f));
+                   std::min(150.0f, keyboardHeight));
     gLayout.keyboard = keyboard;
     drawVirtualKeyboard(g, keyboard);
 }
+
 const RgbModeItem* findRgbModeItem(RgbMode mode) {
     for (const auto& item : RgbModeItems) if (item.mode == mode) return &item;
     return &RgbModeItems[0];
@@ -1208,6 +1404,22 @@ Layout makeLayout(HWND window) {
     return l;
 }
 
+void syncPresetSearchControl(HWND hwnd) {
+    if (!gPresetSearchEdit) return;
+    if (!gPresetSearchControlVisible || gSection != Section::Timbres ||
+        gPresetSearchRect.Width <= 0.0f || gPresetSearchRect.Height <= 0.0f) {
+        ShowWindow(gPresetSearchEdit, SW_HIDE);
+        return;
+    }
+    const int x = static_cast<int>(std::lround(gPresetSearchRect.X * gUiScale));
+    const int y = static_cast<int>(std::lround(gPresetSearchRect.Y * gUiScale));
+    const int width = std::max(40, static_cast<int>(std::lround(gPresetSearchRect.Width * gUiScale)));
+    const int height = std::max(24, static_cast<int>(std::lround(gPresetSearchRect.Height * gUiScale)));
+    SetWindowPos(gPresetSearchEdit, nullptr, x, y, width, height,
+        SWP_NOZORDER | SWP_NOACTIVATE);
+    ShowWindow(gPresetSearchEdit, SW_SHOWNA);
+}
+
 void drawApp(HWND hwnd, HDC hdc) {
     gButtonHits.clear();
     gSliderHits.clear();
@@ -1219,6 +1431,7 @@ void drawApp(HWND hwnd, HDC hdc) {
     g.ScaleTransform(gUiScale, gUiScale);
     gLayout = makeLayout(hwnd);
     gLayout.keyboard = RectF(0.0f, 0.0f, 0.0f, 0.0f);
+    gPresetSearchControlVisible = false;
 
     SolidBrush background(C_BG);
     g.FillRectangle(&background, 0, 0, gLayout.width, gLayout.height);
@@ -1245,6 +1458,7 @@ void drawApp(HWND hwnd, HDC hdc) {
     drawText(g, gAudio ? gAudio->diagnostics() : L"Áudio indisponível",
              static_cast<float>(gLayout.width - 20), static_cast<float>(gLayout.height - 19),
              9.0f, C_GRAY, false, Gdiplus::StringAlignmentFar);
+    syncPresetSearchControl(hwnd);
 }
 
 void publishLayerFx(int layer) {
@@ -1579,26 +1793,106 @@ void showAudioMenu(HWND window, int x, int y) {
     InvalidateRect(window, nullptr, FALSE);
 }
 
+void loadPresetFavorites() {
+    gFavoritePresetIndices.clear();
+    const std::wstring ini = appDirectory() + L"\\SMK37Pro.ini";
+    wchar_t buffer[4096]{};
+    GetPrivateProfileStringW(L"SoundFont", L"FavoritePrograms", L"", buffer,
+        static_cast<DWORD>(std::size(buffer)), ini.c_str());
+    const wchar_t* cursor = buffer;
+    while (*cursor) {
+        wchar_t* end = nullptr;
+        const long value = std::wcstol(cursor, &end, 10);
+        if (end == cursor) break;
+        if (value >= 0 && value < 8192) gFavoritePresetIndices.insert(static_cast<int>(value));
+        cursor = *end == L',' ? end + 1 : end;
+    }
+}
+
+void savePresetFavorites() {
+    const std::wstring ini = appDirectory() + L"\\SMK37Pro.ini";
+    std::wstring serialized;
+    for (const int index : gFavoritePresetIndices) {
+        if (!serialized.empty()) serialized += L",";
+        serialized += std::to_wstring(index);
+    }
+    WritePrivateProfileStringW(L"SoundFont", L"FavoritePrograms", serialized.c_str(), ini.c_str());
+}
+
+void showPresetCategoryMenu(HWND window, int x, int y) {
+    HMENU menu = CreatePopupMenu();
+    for (size_t index = 0; index < PresetCategories.size(); ++index) {
+        AppendMenuW(menu, MF_STRING | (gPresetCategoryIndex == static_cast<int>(index) ? MF_CHECKED : 0),
+            PresetCategoryMenuBase + static_cast<UINT>(index), PresetCategories[index]);
+    }
+    POINT point{ x, y };
+    ClientToScreen(window, &point);
+    const UINT selected = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON,
+        point.x, point.y, 0, window, nullptr);
+    DestroyMenu(menu);
+    if (selected >= PresetCategoryMenuBase &&
+        selected < PresetCategoryMenuBase + PresetCategories.size()) {
+        gPresetCategoryIndex = static_cast<int>(selected - PresetCategoryMenuBase);
+    }
+    InvalidateRect(window, nullptr, FALSE);
+}
+
+void showPresetPackMenu(HWND window, int x, int y) {
+    HMENU menu = CreatePopupMenu();
+    for (size_t index = 0; index < PresetStylePacks.size(); ++index) {
+        AppendMenuW(menu, MF_STRING | (gPresetPackIndex == static_cast<int>(index) ? MF_CHECKED : 0),
+            PresetPackMenuBase + static_cast<UINT>(index), PresetStylePacks[index].name);
+    }
+    POINT point{ x, y };
+    ClientToScreen(window, &point);
+    const UINT selected = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON,
+        point.x, point.y, 0, window, nullptr);
+    DestroyMenu(menu);
+    if (selected >= PresetPackMenuBase &&
+        selected < PresetPackMenuBase + PresetStylePacks.size()) {
+        gPresetPackIndex = static_cast<int>(selected - PresetPackMenuBase);
+        gPresetWorkspaceTab = 1;
+        gPresetFavoritesOnly = false;
+    }
+    InvalidateRect(window, nullptr, FALSE);
+}
+
 void showPresetMenu(HWND window, int x, int y) {
     if (!gAudio) return;
     HMENU menu = CreatePopupMenu();
-    const int count = std::min(gAudio->presetCount(), 128);
-    for (int i = 0; i < count; ++i) {
-        const std::wstring name = gAudio->presetName(i);
-        AppendMenuW(menu, MF_STRING | (i == gSelectedPreset ? MF_CHECKED : 0),
-                    7000 + static_cast<UINT>(i), name.empty() ? L"Preset" : name.c_str());
+    std::vector<int> visiblePresets;
+    const int count = std::clamp(gAudio->presetCount(), 0, 8192);
+    for (int index = 0; index < count; ++index) {
+        const std::wstring name = gAudio->presetName(index);
+        if (!presetMatchesCurrentFilter(index, name)) continue;
+        visiblePresets.push_back(index);
+        const UINT command = PresetMenuCommandBase + static_cast<UINT>(visiblePresets.size() - 1);
+        const std::wstring label = (gFavoritePresetIndices.find(index) != gFavoritePresetIndices.end() ? L"★ " : L"") +
+            (name.empty() ? L"Preset " + std::to_wstring(index + 1) : name);
+        AppendMenuW(menu, MF_STRING | (index == gSelectedPreset ? MF_CHECKED : 0),
+            command, label.c_str());
     }
+    if (visiblePresets.empty()) {
+        AppendMenuW(menu, MF_GRAYED, 1, L"Nenhum timbre corresponde aos filtros");
+    }
+    POINT point{ x, y };
+    ClientToScreen(window, &point);
     const UINT selected = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON,
-        x, y, 0, window, nullptr);
+        point.x, point.y, 0, window, nullptr);
     DestroyMenu(menu);
-    if (selected >= 7000 && selected < 7128) {
-        gSelectedPreset = static_cast<int>(selected - 7000);
+    const size_t picked = selected >= PresetMenuCommandBase
+        ? static_cast<size_t>(selected - PresetMenuCommandBase)
+        : visiblePresets.size();
+    if (picked < visiblePresets.size()) {
+        gSelectedPreset = visiblePresets[picked];
         gAudio->selectPreset(gSelectedPreset);
         gActivePresetName = gAudio->presetName(gSelectedPreset);
         if (gActivePresetName.empty()) gActivePresetName = L"Preset " + std::to_wstring(gSelectedPreset + 1);
     }
     InvalidateRect(window, nullptr, FALSE);
 }
+
+
 
 void showLayerProgramMenu(HWND window, int x, int y, int layer) {
     if (layer < 0 || layer >= 8) return;
@@ -1686,6 +1980,60 @@ void openSoundFont(HWND window) {
     } else {
         MessageBoxW(window, error.c_str(), L"Não foi possível carregar o SoundFont", MB_ICONERROR | MB_OK);
     }
+    InvalidateRect(window, nullptr, FALSE);
+}
+
+void saveCustomPadPackSettings() {
+    const std::wstring ini = appDirectory() + L"\\SMK37Pro.ini";
+    WritePrivateProfileStringW(L"DrumPads", L"CustomPackDirectory", gCustomPadPackDirectory.c_str(), ini.c_str());
+    WritePrivateProfileStringW(L"DrumPads", L"CustomPackName", gCustomPadPackName.c_str(), ini.c_str());
+    WritePrivateProfileStringW(L"DrumPads", L"CustomPackActive", gCustomPadPackActive ? L"1" : L"0", ini.c_str());
+}
+
+void openCustomPadPack(HWND window) {
+    wchar_t path[MAX_PATH]{};
+    OPENFILENAMEW ofn{};
+    static constexpr wchar_t filter[] = L"Arquivo obrigatório pad01.wav\0pad01.wav\0Arquivos WAV (*.wav)\0*.wav\0Todos os arquivos (*.*)\0*.*\0";
+    ofn.lStructSize = sizeof(ofn);
+    ofn.hwndOwner = window;
+    ofn.lpstrFilter = filter;
+    ofn.lpstrFile = path;
+    ofn.nMaxFile = MAX_PATH;
+    ofn.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_EXPLORER;
+    ofn.lpstrTitle = L"Selecione pad01.wav da pasta que contém pad01.wav até pad16.wav";
+    if (!GetOpenFileNameW(&ofn)) return;
+
+    std::wstring selectedFile(path);
+    const size_t slash = selectedFile.find_last_of(L"\\/");
+    const std::wstring fileName = slash == std::wstring::npos ? selectedFile : selectedFile.substr(slash + 1);
+    std::wstring normalizedName = fileName;
+    std::transform(normalizedName.begin(), normalizedName.end(), normalizedName.begin(),
+        [](wchar_t c) { return static_cast<wchar_t>(towlower(c)); });
+    if (normalizedName != L"pad01.wav" || slash == std::wstring::npos) {
+        MessageBoxW(window, L"Escolha exatamente o arquivo pad01.wav. A pasta precisa conter os 16 arquivos pad01.wav até pad16.wav em PCM WAV 16-bit.", L"Importar pack de pads", MB_ICONINFORMATION | MB_OK);
+        return;
+    }
+
+    std::wstring directory = selectedFile.substr(0, slash);
+    std::wstring error;
+    if (!gAudio || !gAudio->loadDrumSamplePack(2, directory, error)) {
+        const std::wstring message = error.empty() ? L"Motor de áudio indisponível." : error;
+        MessageBoxW(window, message.c_str(), L"Não foi possível importar o pack WAV", MB_ICONERROR | MB_OK);
+        return;
+    }
+
+    gCustomPadPackDirectory = directory;
+    const size_t nameSlash = directory.find_last_of(L"\\/");
+    gCustomPadPackName = nameSlash == std::wstring::npos ? directory : directory.substr(nameSlash + 1);
+    if (gCustomPadPackName.empty()) gCustomPadPackName = L"Meu Pack WAV";
+    gCustomPadPackLoaded = true;
+    gCustomPadPackActive = true;
+    gSelectedDrumKit = 20;
+    gAudio->setDrumKit(gSelectedDrumKit, 13, 2);
+    const std::wstring ini = appDirectory() + L"\\SMK37Pro.ini";
+    WritePrivateProfileStringW(L"DrumPads", L"SelectedKit", L"20", ini.c_str());
+    saveCustomPadPackSettings();
+    gStatusMessage = L"Pack WAV importado: " + gCustomPadPackName + L" · 16 pads";
     InvalidateRect(window, nullptr, FALSE);
 }
 
@@ -2334,13 +2682,18 @@ void flashRgbPad(HWND hwnd, int pad) {
 
 void showDrumKitMenu(HWND window, int x, int y) {
     HMENU menu = CreatePopupMenu();
-    // Keep this screen focused on effect collections; acoustic and electronic drum kits are not offered here.
     const std::array<int, 2> worshipCollections{5, 6};
     for (const int index : worshipCollections) {
         const UINT id = 12000u + static_cast<UINT>(index);
-        AppendMenuW(menu, MF_STRING | (gSelectedDrumKit == index ? MF_CHECKED : 0),
+        AppendMenuW(menu, MF_STRING | (!gCustomPadPackActive && gSelectedDrumKit == index ? MF_CHECKED : 0),
                     id, DrumKitCatalog[static_cast<size_t>(index)].name);
     }
+    if (gCustomPadPackLoaded) {
+        const std::wstring label = L"Meu Pack WAV · " + gCustomPadPackName;
+        AppendMenuW(menu, MF_STRING | (gCustomPadPackActive ? MF_CHECKED : 0), 12007u, label.c_str());
+    }
+    AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(menu, MF_STRING, 12050u, L"Importar pack WAV · 16 arquivos");
     POINT screenPoint{ x, y };
     ClientToScreen(window, &screenPoint);
     const UINT selected = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON,
@@ -2348,17 +2701,56 @@ void showDrumKitMenu(HWND window, int x, int y) {
     DestroyMenu(menu);
     if (selected == 12000u + 5u || selected == 12000u + 6u) {
         gSelectedDrumKit = static_cast<int>(selected - 12000u);
+        gCustomPadPackActive = false;
         const auto& kit = DrumKitCatalog[static_cast<size_t>(gSelectedDrumKit)];
         if (gAudio) gAudio->setDrumKit(gSelectedDrumKit, kit.nativeKitId, kit.sampleBank);
         const std::wstring ini = appDirectory() + L"\\SMK37Pro.ini";
         const std::wstring kitValue = std::to_wstring(gSelectedDrumKit);
         WritePrivateProfileStringW(L"DrumPads", L"SelectedKit", kitValue.c_str(), ini.c_str());
+        saveCustomPadPackSettings();
         gStatusMessage = L"Kit carregado: " + std::wstring(kit.name);
+    } else if (selected == 12007u && gCustomPadPackLoaded) {
+        gSelectedDrumKit = 20;
+        gCustomPadPackActive = true;
+        if (gAudio) gAudio->setDrumKit(20, 13, 2);
+        saveCustomPadPackSettings();
+        gStatusMessage = L"Pack ativado: " + gCustomPadPackName;
+    } else if (selected == 12050u) {
+        openCustomPadPack(window);
     }
     InvalidateRect(window, nullptr, FALSE);
 }
 
 void applyButton(HWND hwnd, int id, int x, int y) {
+    if (id == BtnPresetTabLibrary) {
+        gPresetWorkspaceTab = 0;
+        gPresetFavoritesOnly = false;
+    }
+    else if (id == BtnPresetTabPacks) {
+        gPresetWorkspaceTab = 1;
+        gPresetFavoritesOnly = false;
+    }
+    else if (id == BtnPresetTabKeyboard) {
+        gPresetWorkspaceTab = 2;
+    }
+    else if (id == BtnPresetCategory) {
+        showPresetCategoryMenu(hwnd, x, y);
+    }
+    else if (id == BtnPresetPack) {
+        showPresetPackMenu(hwnd, x, y);
+    }
+    else if (id == BtnPresetFavoriteFilter) {
+        gPresetFavoritesOnly = !gPresetFavoritesOnly;
+    }
+    else if (id == BtnPresetFavoriteToggle) {
+        if (gFavoritePresetIndices.find(gSelectedPreset) == gFavoritePresetIndices.end())
+            gFavoritePresetIndices.insert(gSelectedPreset);
+        else
+            gFavoritePresetIndices.erase(gSelectedPreset);
+        savePresetFavorites();
+        gStatusMessage = gFavoritePresetIndices.find(gSelectedPreset) != gFavoritePresetIndices.end()
+            ? L"Timbre adicionado aos favoritos" : L"Timbre removido dos favoritos";
+    }
     if (id == BtnLayerBankOne || id == BtnLayerBankTwo) {
         gSelectedMixerBank = id == BtnLayerBankOne ? 0 : 1;
         for (int slot = 0; slot < 4; ++slot)
@@ -2391,6 +2783,7 @@ void applyButton(HWND hwnd, int id, int x, int y) {
         saveLayerMixerSettings();
     }
     else if (id == BtnDrumKitSelect) showDrumKitMenu(hwnd, x, y);
+    else if (id == BtnImportPadWav) openCustomPadPack(hwnd);
     else if (id >= BtnLayerMidiLearnBase && id < BtnLayerMidiLearnBase + 4) {
         gMidiLearnFader = id - BtnLayerMidiLearnBase;
         gStatusMessage = L"Aprendendo Fader " + std::to_wstring(gMidiLearnFader + 1) + L" · mova o controle físico do SMK-37.";
@@ -2627,6 +3020,17 @@ LRESULT CALLBACK windowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPara
         return 0;
     }
     case WM_CREATE: {
+        gPresetSearchBrush = CreateSolidBrush(RGB(26, 31, 40));
+        gPresetSearchEdit = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"",
+            WS_CHILD | ES_LEFT | ES_AUTOHSCROLL | WS_TABSTOP,
+            0, 0, 1, 1, hwnd,
+            reinterpret_cast<HMENU>(static_cast<INT_PTR>(PresetSearchControlId)),
+            GetModuleHandleW(nullptr), nullptr);
+        if (gPresetSearchEdit) {
+            SendMessageW(gPresetSearchEdit, WM_SETFONT,
+                reinterpret_cast<WPARAM>(GetStockObject(DEFAULT_GUI_FONT)), TRUE);
+            SendMessageW(gPresetSearchEdit, EM_SETLIMITTEXT, 120, 0);
+        }
         gAudio = std::make_unique<AudioEngine>();
         gMidi = std::make_unique<MidiInput>(*gAudio);
         gMidi->setMessageHandler([hwnd](uint32_t packed) {
@@ -2651,6 +3055,21 @@ LRESULT CALLBACK windowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPara
         gAudio->loadDrumSamplePack(0, assets + L"jazz_live", drumError);
         gAudio->loadDrumSamplePack(1, assets + L"urban_808", drumError);
         gAudio->loadDrumSamplePack(2, assets + L"house_core", drumError);
+        wchar_t customPackPath[MAX_PATH]{};
+        wchar_t customPackName[MAX_PATH]{};
+        GetPrivateProfileStringW(L"DrumPads", L"CustomPackDirectory", L"", customPackPath,
+            static_cast<DWORD>(std::size(customPackPath)), ini.c_str());
+        GetPrivateProfileStringW(L"DrumPads", L"CustomPackName", L"", customPackName,
+            static_cast<DWORD>(std::size(customPackName)), ini.c_str());
+        if (customPackPath[0]) {
+            if (gAudio->loadDrumSamplePack(2, customPackPath, drumError)) {
+                gCustomPadPackDirectory = customPackPath;
+                gCustomPadPackName = customPackName[0] ? customPackName : L"Meu Pack WAV";
+                gCustomPadPackLoaded = true;
+                gCustomPadPackActive = GetPrivateProfileIntW(L"DrumPads", L"CustomPackActive", 0, ini.c_str()) != 0;
+                if (gCustomPadPackActive) gSelectedDrumKit = 20;
+            }
+        }
         gAudio->loadFactoryPadKit(3, 3, drumError); // Worship Atmos: long impacts, transitions and cymbal wash.
         gAudio->loadFactoryPadKit(4, 6, drumError); // Booms & Transitions: stage effects and crash.
         gAudio->loadWorshipAtmosSamples(appDirectory() + L"\\assets\\drumkits\\eagle_call.wav",
@@ -2659,8 +3078,13 @@ LRESULT CALLBACK windowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPara
         gMidi->refresh();
         connectBestMidiDevice();
         loadBundledSoundFont();
-        const auto& selectedKit = DrumKitCatalog[static_cast<size_t>(gSelectedDrumKit)];
-        gAudio->setDrumKit(gSelectedDrumKit, selectedKit.nativeKitId, selectedKit.sampleBank);
+        loadPresetFavorites();
+        if (gCustomPadPackActive) {
+            gAudio->setDrumKit(20, 13, 2);
+        } else {
+            const auto& selectedKit = DrumKitCatalog[static_cast<size_t>(gSelectedDrumKit)];
+            gAudio->setDrumKit(gSelectedDrumKit, selectedKit.nativeKitId, selectedKit.sampleBank);
+        }
         setRgbMode(hwnd, gRgbMode);
         gAudio->setMasterVolume(gMasterVolume);
         if (gStartupSoundEnabled) gAudio->triggerStartupChime();
@@ -2678,6 +3102,22 @@ LRESULT CALLBACK windowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPara
         SetTimer(hwnd, StatusTimer, 500, nullptr);
         return 0;
     }
+    case WM_COMMAND:
+        if (LOWORD(wParam) == PresetSearchControlId && HIWORD(wParam) == EN_CHANGE && gPresetSearchEdit) {
+            wchar_t query[128]{};
+            GetWindowTextW(gPresetSearchEdit, query, static_cast<int>(std::size(query)));
+            gPresetSearchQuery = query;
+            InvalidateRect(hwnd, nullptr, FALSE);
+            return 0;
+        }
+        break;
+    case WM_CTLCOLOREDIT:
+        if (reinterpret_cast<HWND>(lParam) == gPresetSearchEdit && gPresetSearchBrush) {
+            SetTextColor(reinterpret_cast<HDC>(wParam), RGB(236, 240, 245));
+            SetBkColor(reinterpret_cast<HDC>(wParam), RGB(26, 31, 40));
+            return reinterpret_cast<LRESULT>(gPresetSearchBrush);
+        }
+        break;
     case WM_GETMINMAXINFO: {
         auto* limits = reinterpret_cast<MINMAXINFO*>(lParam);
         const UINT dpi = dpiForWindow(hwnd);
@@ -2773,6 +3213,8 @@ LRESULT CALLBACK windowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPara
     case WM_ERASEBKGND:
         return 1;
     case WM_DESTROY:
+        if (gPresetSearchBrush) { DeleteObject(gPresetSearchBrush); gPresetSearchBrush = nullptr; }
+        gPresetSearchEdit = nullptr;
         KillTimer(hwnd, StatusTimer);
         KillTimer(hwnd, RgbAnimationTimer);
         for (int pad = 0; pad < 16; ++pad) KillTimer(hwnd, RgbTouchTimerBase + pad);

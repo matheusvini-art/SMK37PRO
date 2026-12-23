@@ -44,9 +44,9 @@ A paridade de layout não deve ser confundida com paridade completa de recursos:
 
 - O motor Windows foi ampliado para oito camadas independentes, com uma instância TinySoundFont por instrumento, renderização separada, pan, mute/solo e banco de faders 1–4/5–8.
 - Studio de gravação de vídeo + áudio interno e backup/importação completos ainda não estão disponíveis no Windows.
-- O importador de packs WAV por pasta ainda não está disponível no Windows.
+- O importador Windows de packs WAV está implementado: seleciona `pad01.wav`, valida a pasta de `pad01.wav` até `pad16.wav` e restaura o kit personalizado na próxima inicialização.
 - O catálogo de packs/favoritos, geradores de pads, editor avançado de pads, importação WAV, gravação e backup ainda não têm paridade funcional completa no Windows.
-- A revisão desta branch adiciona insert FX isolado por instrumento e FX Master independente; o build e a validação física permanecem pendentes.
+- Os oito insert FX independentes, os bancos de fader e o importador de WAV têm contratos automáticos; o carregamento de bancos é feito por troca atômica para não invalidar samples que estejam tocando.
 
 Essas lacunas precisam ser resolvidas em etapas próprias; a interface não deve simular funções inexistentes.
 
@@ -68,10 +68,10 @@ Essas lacunas precisam ser resolvidas em etapas próprias; a interface não deve
 - Contratos de paridade Windows para oito camadas, bancos, mapeamento CC e insert FX por camada.
 - A validação de contratos de MIDI/áudio e dos arquivos/assets passou na execução Android anterior à compilação do APK.
 - Uma execução Android identificou imports ausentes nos componentes de Mixer e Timbres; esses imports foram corrigidos e uma nova compilação está em andamento.
-- A compilação Windows anterior passou para a navegação e shell. A ampliação atual do motor para oito camadas e FX por instrumento está na branch `windows-full-parity-layerengine-20261223`, com build x64 e QA específico em execução.
+- A compilação Windows anterior passou para a navegação e shell. A ampliação do Windows para oito camadas e FX independentes foi integrada à `main`. A branch `smk37-studio-product-parity-20261223` está fechando o importador de kits WAV e o alinhamento da identidade SMK37 Studio; as novas execuções de CI ainda precisam passar.
 
 Consulte as execuções atuais:
-- [Android CI](https://github.com/matheusvini-art/SMK37PRO/actions/workflows/android.yml?query=branch%3Amobile-first-workspace-parity-20261223)
+- [Android CI](https://github.com/matheusvini-art/SMK37PRO/actions/workflows/android.yml?query=branch%3Asmk37-studio-product-parity-20261223)
 - [Windows CI](https://github.com/matheusvini-art/SMK37PRO/actions/workflows/build-windows.yml?query=branch%3Amobile-first-workspace-parity-20261223)
 
 ## Validação ainda necessária em aparelhos e computadores reais

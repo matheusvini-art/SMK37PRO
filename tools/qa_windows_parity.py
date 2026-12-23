@@ -11,6 +11,7 @@ def read(path: str) -> str:
     return file.read_text(encoding="utf-8")
 
 header = read("windows/src/AudioEngine.h")
+app_strings = read("app/src/main/res/values/strings.xml")
 engine = read("windows/src/AudioEngine.cpp")
 ui = read("windows/src/main.cpp")
 
@@ -28,6 +29,19 @@ checks = {
     "Eight layer insert FX controls are shown": "BtnFxLayerBase + layer" in ui and "SliderFxLayerEqHigh" in ui,
     "Per-layer mixer and FX settings persist": "void loadLayerMixerSettings" in ui and "void loadLayerFxSettings" in ui,
     "Master FX remain separate from layer insert FX": "MASTER · EQUALIZADOR" in ui and "Insert independente deste instrumento" in ui,
+    "WAV importer requires the canonical pad01.wav entry point": 'normalizedName != L"pad01.wav"' in ui and "pad01.wav até pad16.wav" in ui,
+    "WAV importer uses the actual engine sample-bank loader": "gAudio->loadDrumSamplePack(2, directory, error)" in ui and "BtnImportPadWav" in ui,
+    "Custom kit directory and active selection persist": "CustomPackDirectory" in ui and "CustomPackActive" in ui and "gAudio->setDrumKit(20, 13, 2)" in ui,
+    "Sample banks are atomically replaceable during playback": "std::array<std::shared_ptr<const PadSampleBank>, 5> padSampleBanks_" in header and "std::atomic_store_explicit(&padSampleBanks_" in engine,
+    "Active pad voices retain old immutable banks until shutdown": "std::shared_ptr<const PadSampleBank> samples" in header and "retiredPadSampleBanks_" in header and "retiredPadSampleBanks_.push_back" in engine and "voice.samples" in engine,
+    "Legacy four-layer MIDI mapping saver is not duplicated": ui.count("void saveLayerMidiMappings() {") == 1,
+    "Android launcher is branded SMK37 Studio": '<string name="app_name">SMK37 Studio</string>' in app_strings,
+    "Windows preset browser exposes library, style packs and keyboard tabs": "BtnPresetTabLibrary" in ui and "BtnPresetTabPacks" in ui and "BtnPresetTabKeyboard" in ui,
+    "Windows preset browser has seven instrument categories": "PresetCategories" in ui and "Synths / Pads" in ui and "Efeitos" in ui,
+    "Windows style packs filter the loaded SoundFont programs": "PresetStylePacks" in ui and "presetMatchesPack" in ui and "Filtros de estilo sobre os programas" in ui,
+    "Windows preset name search is a native editable field with EN_CHANGE": 'CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT"' in ui and "PresetSearchControlId" in ui and "HIWORD(wParam) == EN_CHANGE" in ui,
+    "Windows preset favorites load, toggle and persist": "loadPresetFavorites();" in ui and "savePresetFavorites();" in ui and "gFavoritePresetIndices.insert(gSelectedPreset)" in ui,
+    "Windows preset browser remains C++17 compatible": "gFavoritePresetIndices.contains(" not in ui,
 }
 
 failed = [name for name, passed in checks.items() if not passed]
