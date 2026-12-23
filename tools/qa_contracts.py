@@ -182,6 +182,17 @@ class Smk37SourceContracts(unittest.TestCase):
         self.assertIn("maxHeight", stage)
 
 
+    def test_compose_workspace_helpers_are_top_level_and_well_typed(self):
+        rgb = read("ui/RgbControlScreen.kt")
+        navigation = read("ui/WorkspaceNavigation.kt")
+        synth = read("ui/components/SynthSection.kt")
+        self.assertIn("import androidx.compose.ui.text.font.FontWeight", rgb)
+        self.assertIn("\\n}\\n\\n@Composable\\nprivate fun RgbHardwarePreview(", rgb)
+        self.assertIn("import androidx.compose.ui.unit.sp", navigation)
+        self.assertIn("letterSpacing = 1.2.sp", navigation)
+        self.assertIn("\\n}\\n\\nprivate fun presetMatchesCategory(", synth)
+
+
 if __name__ == "__main__":
     result = unittest.main(verbosity=2, exit=False)
     raise SystemExit(0 if result.result.wasSuccessful() else 1)
