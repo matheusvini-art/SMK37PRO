@@ -258,7 +258,6 @@ fun StageScreen(
                                 )
                             }
                         }
-                    }
                         item {
                             PerformanceToolsSection(
                                 preset = preset,
@@ -286,6 +285,7 @@ fun StageScreen(
                                 onToggleSequencerPlayback = onToggleSequencerPlayback
                             )
                         }
+                    }
                     WorkspaceSection.SONS -> {
                         item {
                             SynthSection(
