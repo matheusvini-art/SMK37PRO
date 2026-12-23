@@ -197,7 +197,6 @@ class Smk37SourceContracts(unittest.TestCase):
         self.assertIn("SMK37 STUDIO", top_bar)
         self.assertIn("CATÁLOGO DE INSTRUMENTOS", synth)
         self.assertIn("Camadas 1–4", mixer)
-        self.assertIn("shadowElevation", navigation if False else stage) if False else None
 
     def test_compose_workspace_helpers_are_top_level_and_well_typed(self):
         rgb = read("ui/RgbControlScreen.kt")
