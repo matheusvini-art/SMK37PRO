@@ -215,6 +215,7 @@ fun StageScreen(
 ) {
     val preset = uiState.activePreset
     var effectsWorkspaceTab by rememberSaveable { mutableIntStateOf(0) }
+    var padWorkspaceTab by rememberSaveable { mutableIntStateOf(0) }
     var systemWorkspaceTab by rememberSaveable { mutableIntStateOf(0) }
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val phone = maxWidth < 600.dp
@@ -315,47 +316,82 @@ fun StageScreen(
                     }
                     WorkspaceSection.PADS -> {
                         item {
-                            SectionIntro("16 DRUM PADS", "Kits, WAVs e ajustes dos pads físicos em um espaço dedicado.")
-                            Surface(
-                                modifier = Modifier.fillMaxWidth().height(padHeight),
-                                color = GraphiteSurface,
-                                shape = RoundedCornerShape(22.dp),
-                                border = androidx.compose.foundation.BorderStroke(1.dp, GraphiteBorder)
-                            ) {
-                                DrumPadGrid(
-                                    landscapeLayout = landscapeLayout,
-                                    showKitManagement = false,
-                                    pads = preset.pads,
-                                    lastTriggeredPad = uiState.lastTriggeredPad,
-                                    activePadFlashes = uiState.activePadFlashes,
-                                    animatedPadIndex = uiState.animatedPadIndex,
-                                    padMidiChannel = padMidiChannel,
-                                    padBaseNote = padBaseNote,
-                                    padKitId = preset.padKitId,
-                                    padPackLabels = preset.padPackSamples.filter { it.kitId == preset.padKitId }.associate { it.padIndex to it.label },
-                                    loadedPackSampleCount = preset.padPackSamples.count { it.kitId == preset.padKitId },
-                                    onSelectPadKit = onSelectPadKit,
-                                    onPadMidiChannelChange = onPadMidiChannelChange,
-                                    onPadBaseNoteChange = onPadBaseNoteChange,
-                                    onTriggerPad = onTriggerPad,
-                                    onReleasePad = onReleasePad,
-                                    onUpdatePadSettings = onUpdatePadSettings,
-                                    onPickWavForPad = onPickWavForPad,
-                                    onImportWavPack = onImportWavPack,
-                                    onPadVolumeChange = onPadVolumeChange,
-                                    modifier = Modifier.fillMaxSize().padding(8.dp)
+                            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                                SectionIntro(
+                                    "PAD STATION",
+                                    "Escolha entre tocar na matriz 4×4 ou administrar kits e samples personalizados."
                                 )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    listOf("MATRIZ DE PERFORMANCE", "KITS E SAMPLES").forEachIndexed { index, label ->
+                                        val active = padWorkspaceTab == index
+                                        Surface(
+                                            onClick = { padWorkspaceTab = index },
+                                            color = if (active) LimeAccent.copy(alpha = 0.14f) else GraphiteSurface,
+                                            contentColor = if (active) LimeAccent else SoftGray,
+                                            shape = RoundedCornerShape(12.dp),
+                                            border = androidx.compose.foundation.BorderStroke(
+                                                if (active) 1.5.dp else 1.dp,
+                                                if (active) LimeAccent else GraphiteBorder
+                                            )
+                                        ) {
+                                            Text(
+                                                label,
+                                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                                                style = MaterialTheme.typography.labelMedium,
+                                                fontWeight = FontWeight.Bold,
+                                                maxLines = 1
+                                            )
+                                        }
+                                    }
+                                }
+                                if (padWorkspaceTab == 0) {
+                                    SectionIntro("16 PADS FÍSICOS", "Toque nos pads da tela ou no controlador. A resposta visual acompanha os disparos recebidos.")
+                                    Surface(
+                                        modifier = Modifier.fillMaxWidth().height(padHeight),
+                                        color = GraphiteSurface,
+                                        shape = RoundedCornerShape(22.dp),
+                                        border = androidx.compose.foundation.BorderStroke(1.dp, GraphiteBorder)
+                                    ) {
+                                        DrumPadGrid(
+                                            landscapeLayout = landscapeLayout,
+                                            showKitManagement = false,
+                                            pads = preset.pads,
+                                            lastTriggeredPad = uiState.lastTriggeredPad,
+                                            activePadFlashes = uiState.activePadFlashes,
+                                            animatedPadIndex = uiState.animatedPadIndex,
+                                            padMidiChannel = padMidiChannel,
+                                            padBaseNote = padBaseNote,
+                                            padKitId = preset.padKitId,
+                                            padPackLabels = preset.padPackSamples.filter { it.kitId == preset.padKitId }.associate { it.padIndex to it.label },
+                                            loadedPackSampleCount = preset.padPackSamples.count { it.kitId == preset.padKitId },
+                                            onSelectPadKit = onSelectPadKit,
+                                            onPadMidiChannelChange = onPadMidiChannelChange,
+                                            onPadBaseNoteChange = onPadBaseNoteChange,
+                                            onTriggerPad = onTriggerPad,
+                                            onReleasePad = onReleasePad,
+                                            onUpdatePadSettings = onUpdatePadSettings,
+                                            onPickWavForPad = onPickWavForPad,
+                                            onImportWavPack = onImportWavPack,
+                                            onPadVolumeChange = onPadVolumeChange,
+                                            modifier = Modifier.fillMaxSize().padding(10.dp)
+                                        )
+                                    }
+                                } else {
+                                    SectionIntro("BIBLIOTECA DE KITS", "Selecione um kit, importe packs WAV e personalize os sons atribuídos aos pads.")
+                                    PadKitLibrarySection(
+                                        selectedKitId = preset.padKitId,
+                                        loadedSampleCount = preset.padPackSamples.count { it.kitId == preset.padKitId },
+                                        onSelectKit = onSelectPadKit,
+                                        onImportPack = onImportWavPack,
+                                        onImportPad = onPickWavForPad,
+                                        onLoadOptionalEagle = onLoadOptionalEagleSample
+                                    )
+                                }
                             }
-                        }
-                        item {
-                            PadKitLibrarySection(
-                                selectedKitId = preset.padKitId,
-                                loadedSampleCount = preset.padPackSamples.count { it.kitId == preset.padKitId },
-                                onSelectKit = onSelectPadKit,
-                                onImportPack = onImportWavPack,
-                                onImportPad = onPickWavForPad,
-                                onLoadOptionalEagle = onLoadOptionalEagleSample
-                            )
                         }
                     }
                     WorkspaceSection.MIXER_E_FX -> {
