@@ -1,4 +1,4 @@
-name: SMK37 Companion 4.1.1 — Android Release
+name: SMK37 Companion — Android CI and Release
 
 on:
   push:
@@ -37,7 +37,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Prepare Android 4.1.1 source directory
+      - name: Prepare Android source and detect app version
         shell: bash
         run: |
           set -euo pipefail
@@ -47,10 +47,15 @@ jobs:
           test -f "$PROJECT_DIR/app/build.gradle.kts"
           test -f "$PROJECT_DIR/app/src/main/AndroidManifest.xml"
           test -x "$PROJECT_DIR/gradlew"
-          grep -q 'versionCode = 41' "$PROJECT_DIR/app/build.gradle.kts"
-          grep -q 'versionName = "4.1.1"' "$PROJECT_DIR/app/build.gradle.kts"
+          APP_VERSION_CODE="$(sed -nE 's/^[[:space:]]*versionCode[[:space:]]*=[[:space:]]*([0-9]+).*/\1/p' "$PROJECT_DIR/app/build.gradle.kts" | head -n 1)"
+          APP_VERSION_NAME="$(sed -nE 's/^[[:space:]]*versionName[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' "$PROJECT_DIR/app/build.gradle.kts" | head -n 1)"
+          [[ "$APP_VERSION_CODE" =~ ^[0-9]+$ ]] || { echo "Could not detect numeric Android versionCode"; exit 1; }
+          [[ -n "$APP_VERSION_NAME" ]] || { echo "Could not detect Android versionName"; exit 1; }
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           echo "RELEASE_COMMIT=$GITHUB_SHA" >> "$GITHUB_ENV"
+          echo "APP_VERSION_CODE=$APP_VERSION_CODE" >> "$GITHUB_ENV"
+          echo "APP_VERSION_NAME=$APP_VERSION_NAME" >> "$GITHUB_ENV"
+          echo "Building SMK37 Companion $APP_VERSION_NAME (versionCode $APP_VERSION_CODE)"
       - name: Validate committed SoundFont, pad kits, icons and UI fixes
         shell: bash
         run: |
@@ -178,7 +183,7 @@ jobs:
           APK_PATH="$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK_PATH"
           "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 -v 4 "$APK_PATH" > "$RUNNER_TEMP/zipalign-check.log"
-          "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" manifest version-name "$APK_PATH" | grep -Fx "4.1.1"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" manifest version-name "$APK_PATH" | grep -Fx "$APP_VERSION_NAME"
 
           NATIVE_CHECK_DIR="$RUNNER_TEMP/smk37-native-check"
           mkdir -p "$NATIVE_CHECK_DIR"
@@ -207,7 +212,7 @@ jobs:
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: SMK37-Companion-4.1.1-APK-Test
+          name: SMK37-Companion-${{ env.APP_VERSION_NAME }}-APK-Test
           path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
           archive: false
           retention-days: 30
@@ -275,8 +280,8 @@ jobs:
           if [[ "${{ steps.release-signing.outputs.configured }}" == "true" ]]; then
             cp "$SIGNED_RELEASE_APK" "$RUNNER_TEMP/smk37-public-release/SMK37-Companion.apk"
             echo "signed=true" >> "$GITHUB_OUTPUT"
-            cat > "$GITHUB_WORKSPACE/release-notes.md" <<'EOF'
-          ## SMK37 Companion 4.1.1
+            cat > "$GITHUB_WORKSPACE/release-notes.md" <<EOF
+          ## SMK37 Companion ${APP_VERSION_NAME}
 
           APK de lançamento assinado, com otimização R8 e recursos de release.
           O AAB correspondente é disponibilizado como artefato separado para publicação na Play Store.
@@ -287,7 +292,7 @@ jobs:
             cp "$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk" "$RUNNER_TEMP/smk37-public-release/SMK37-Companion.apk"
             echo "signed=false" >> "$GITHUB_OUTPUT"
             cat > "$GITHUB_WORKSPACE/release-notes.md" <<'EOF'
-          ## SMK37 Companion 4.1.1 — build de teste
+          ## SMK37 Companion ${APP_VERSION_NAME} — build de teste
 
           Este APK é assinado com a chave de depuração temporária do GitHub Actions. Serve para instalação e avaliação, mas **não é um release de produção nem pode ser publicado na Play Store**. Uma atualização assinada com outra chave pode exigir desinstalar a versão anterior e pode apagar dados locais.
 
@@ -298,13 +303,13 @@ jobs:
           fi
           test -s "$RUNNER_TEMP/smk37-public-release/SMK37-Companion.apk"
 
-      - name: Publish the single SMK37 4.1.1 download
+      - name: Publish the single SMK37 download
         if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.publish_release == true
         uses: softprops/action-gh-release@v2
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
-          tag_name: v4.1.1
-          name: SMK37 Companion 4.1.1
+          tag_name: v${{ env.APP_VERSION_NAME }}
+          name: SMK37 Companion ${{ env.APP_VERSION_NAME }}
           target_commitish: ${{ env.RELEASE_COMMIT }}
           body_path: release-notes.md
           files: ${{ runner.temp }}/smk37-public-release/SMK37-Companion.apk
@@ -318,7 +323,7 @@ jobs:
         if: steps.release-signing.outputs.configured == 'true' && github.event_name == 'workflow_dispatch' && inputs.publish_release == true
         uses: actions/upload-artifact@v4
         with:
-          name: SMK37-Play-Store-AAB-4.1.1
+          name: SMK37-Play-Store-AAB-${{ env.APP_VERSION_NAME }}
           path: ${{ env.SIGNED_RELEASE_AAB }}
           if-no-files-found: error
 
@@ -326,7 +331,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: SMK37-4.1.1-Build-Diagnostics
+          name: SMK37-${{ env.APP_VERSION_NAME }}-Build-Diagnostics
           path: |
             ${{ runner.temp }}/gradle-build.log
             ${{ runner.temp }}/gradle-release.log
