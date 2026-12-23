@@ -29,14 +29,21 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Download one-time source snapshot for initial consolidation
+      - name: Download latest internal source snapshot when source is not in Git
         if: ${{ hashFiles('app/src/main/AndroidManifest.xml') == '' }}
-        uses: actions/download-artifact@v4
-        with:
-          name: SMK37-Companion-Source-Snapshot
-          path: source-snapshot
-          run-id: "51234584532"
-          github-token: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p source-snapshot
+          LATEST_RUN="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/android.yml/runs?branch=main&status=success&per_page=10" --jq '.workflow_runs[] | select(.head_branch == "main") | .id' | head -n 1 || true)"
+          if [[ -n "$LATEST_RUN" ]]; then
+            gh run download "$LATEST_RUN" --name SMK37-Source-Internal --dir source-snapshot || true
+          fi
+          if [[ -z "$(find source-snapshot -type f -path '*/app/src/main/AndroidManifest.xml' -print -quit)" ]]; then
+            gh run download 51234584532 --name SMK37-Companion-Source-Snapshot --dir source-snapshot
+          fi
 
       - name: Prepare and consolidate Android 4.0.2 source
         shell: bash
@@ -69,14 +76,9 @@ jobs:
 
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add app
-          if ! git diff --cached --quiet; then
-            git commit -m "Consolidate SMK37 Companion 4.0.2 Android source [skip ci]"
-            git push origin HEAD:main
-          fi
-          echo "RELEASE_COMMIT=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+          # Source is built from the repository when available; otherwise this
+          # run uses the latest internal source snapshot and republishes it below.
+          echo "RELEASE_COMMIT=$GITHUB_SHA" >> "$GITHUB_ENV"
 
       - name: Restore the bundled GeneralUser GS SoundFont
         shell: bash
@@ -402,6 +404,15 @@ jobs:
           make_latest: ${{ steps.public-apk.outputs.signed == 'true' }}
           overwrite_files: true
           fail_on_unmatched_files: true
+
+      - name: Store the consolidated Android source for the next build
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: SMK37-Source-Internal
+          path: ${{ github.workspace }}/app
+          retention-days: 90
+          if-no-files-found: error
 
       - name: Upload signed Play Store AAB (internal build artifact)
         if: steps.release-signing.outputs.configured == 'true'
