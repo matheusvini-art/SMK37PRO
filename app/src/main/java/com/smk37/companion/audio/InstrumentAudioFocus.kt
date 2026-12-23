@@ -150,6 +150,15 @@ class InstrumentAudioFocus(context: Context) {
         routeHandler.postDelayed(task, 140L)
     }
 
+    private fun listSelectableOutputs(): List<AudioDeviceInfo> =
+        runCatching {
+            audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).filter {
+                it.isSink &&
+                    it.type != AudioDeviceInfo.TYPE_BLUETOOTH_A2DP &&
+                    it.type != AudioDeviceInfo.TYPE_BLUETOOTH_SCO
+            }
+        }.getOrDefault(emptyList())
+
     /**
      * Select a physical Android output by its device id. Passing null restores
      * automatic SMK-USB-first routing. The preference is stored by device type/name
@@ -157,7 +166,7 @@ class InstrumentAudioFocus(context: Context) {
      */
     fun selectOutputRoute(deviceId: Int?) {
         val outputs = runCatching {
-            audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).filter {\n                it.isSink && it.type != AudioDeviceInfo.TYPE_BLUETOOTH_A2DP &&\n                    it.type != AudioDeviceInfo.TYPE_BLUETOOTH_SCO\n            }
+            listSelectableOutputs()
         }.getOrDefault(emptyList())
         if (deviceId == null) {
             manualRouteType = -1
