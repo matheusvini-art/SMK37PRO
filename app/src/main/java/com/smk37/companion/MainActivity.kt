@@ -102,6 +102,7 @@ private fun SMK37CompanionApp(viewModel: MainViewModel = viewModel()) {
     var workspaceSection by remember { mutableStateOf(WorkspaceSection.TOCAR) }
     var onboardingStep by remember { mutableIntStateOf(0) }
     var exportBackupContents by remember { mutableStateOf<String?>(null) }
+    var pendingDiagnosticsReport by remember { mutableStateOf("") }
     var pendingBackupImport by remember { mutableStateOf<String?>(null) }
 
     val openStudio = {
@@ -199,6 +200,25 @@ private fun SMK37CompanionApp(viewModel: MainViewModel = viewModel()) {
                 }.onFailure {
                     android.util.Log.e("SMK37Backup", "Backup export failed", it)
                     withContext(Dispatchers.Main) { snackbarHostState.showSnackbar("Não foi possível salvar o backup.") }
+                }
+            }
+        }
+    }
+    val diagnosticsExportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("text/plain")
+    ) { uri: Uri? ->
+        if (uri != null) {
+            val payload = pendingDiagnosticsReport
+            coroutineScope.launch(Dispatchers.IO) {
+                runCatching {
+                    require(payload.isNotBlank())
+                    context.contentResolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)?.use { it.write(payload) }
+                        ?: error("Não foi possível criar o relatório")
+                }.onSuccess {
+                    withContext(Dispatchers.Main) { snackbarHostState.showSnackbar("Relatório de diagnóstico exportado.") }
+                }.onFailure {
+                    android.util.Log.e("SMK37Diagnostics", "Diagnostics report export failed", it)
+                    withContext(Dispatchers.Main) { snackbarHostState.showSnackbar("Não foi possível exportar o relatório.") }
                 }
             }
         }
@@ -446,6 +466,12 @@ private fun SMK37CompanionApp(viewModel: MainViewModel = viewModel()) {
                                     onToggleSequencerStep = viewModel::toggleSequencerStep,
                                     onClearSequencerPattern = viewModel::clearSequencerPattern,
                                     onToggleSequencerPlayback = viewModel::toggleSequencerPlayback,
+                                    onTestAudioOutput = viewModel::testAudioOutput,
+                                    onTestLedOutput = viewModel::testLedOutput,
+                                    onExportDiagnostics = {
+                                        pendingDiagnosticsReport = viewModel.buildDiagnosticsReport()
+                                        diagnosticsExportLauncher.launch("SMK37-Diagnostico-${System.currentTimeMillis()}.txt")
+                                    },
                                     modifier = Modifier.fillMaxSize(),
                                     section = workspaceSection,
                                     onNavigate = selectWorkspaceSection
