@@ -80,13 +80,16 @@ class Smk37SourceContracts(unittest.TestCase):
             "setArpeggiatorOctaves", "setArpeggiatorSwing", "setArpeggiatorHold",
             "setNoteRepeatEnabled", "setScaleEnabled", "setScaleRoot",
             "setScaleType", "setChordType", "toggleSequencerPlayback",
-            "toggleSequencerStep", "movePresetInSetlist"
+            "toggleSequencerStep", "copySequencerPatternToNext", "movePresetInSetlist"
         ):
             self.assertIn("fun " + method, vm)
         self.assertIn("PerformanceToolsSection(", stage)
         self.assertIn("ShowModeSection(", stage)
         self.assertIn("onArpeggiatorEnabled = viewModel::setArpeggiatorEnabled", activity)
         self.assertIn("onToggleSequencerPlayback = viewModel::toggleSequencerPlayback", activity)
+        self.assertIn("onCopySequencerPattern = viewModel::copySequencerPatternToNext", activity)
+        self.assertIn("TAP TEMPO", ui)
+        self.assertIn("triggerSequencerPad", vm)
         self.assertIn("onMovePresetInSetlist = viewModel::movePresetInSetlist", activity)
         self.assertNotIn("\\x24", ui)
 
