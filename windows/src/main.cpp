@@ -82,6 +82,17 @@ constexpr int BtnLayerMuteBase = 570;
 constexpr int BtnLayerSoloBase = 580;
 constexpr int BtnDrumKitSelect = 470;
 constexpr int BtnImportPadWav = 471;
+constexpr int BtnPresetTabLibrary = 620;
+constexpr int BtnPresetTabPacks = 621;
+constexpr int BtnPresetTabKeyboard = 622;
+constexpr int BtnPresetCategory = 623;
+constexpr int BtnPresetFavoriteFilter = 624;
+constexpr int BtnPresetFavoriteToggle = 625;
+constexpr int BtnPresetPack = 626;
+constexpr int PresetSearchControlId = 627;
+constexpr int PresetCategoryMenuBase = 13200;
+constexpr int PresetPackMenuBase = 13220;
+constexpr int PresetMenuCommandBase = 7000;
 constexpr int BtnMasterOctPlus = 241;
 
 enum class Section { Stage, Timbres, Pads, Mixer, Effects, Rgb, System };
@@ -263,6 +274,16 @@ int gSelectedFxLayer = 0;
 bool gFxMasterTab = false;
 int gMasterOctave = 0;
 int gSelectedPreset = 0;
+int gPresetWorkspaceTab = 0; // 0 Biblioteca, 1 Packs, 2 Teclado
+int gPresetCategoryIndex = 0;
+int gPresetPackIndex = 0;
+bool gPresetFavoritesOnly = false;
+std::wstring gPresetSearchQuery;
+std::set<int> gFavoritePresetIndices;
+HWND gPresetSearchEdit = nullptr;
+HBRUSH gPresetSearchBrush = nullptr;
+RectF gPresetSearchRect;
+bool gPresetSearchControlVisible = false;
 int gSelectedPad = 0;
 bool gFavorite = false;
 bool gDragging = false;
@@ -1595,26 +1616,191 @@ void showAudioMenu(HWND window, int x, int y) {
     InvalidateRect(window, nullptr, FALSE);
 }
 
+struct PresetStylePack {
+    const wchar_t* name;
+    const wchar_t* description;
+    std::array<const wchar_t*, 9> terms;
+};
+
+const std::array<const wchar_t*, 7> PresetCategories{
+    L"Todos", L"Piano", L"Baixo", L"Teclados", L"Strings", L"Synths / Pads", L"Efeitos"
+};
+
+const std::array<PresetStylePack, 8> PresetStylePacks{{
+    {L"Worship / Gospel", L"Pianos, órgãos, cordas, coral e pads de ambiência.",
+        {L"piano",L"pad",L"choir",L"church",L"string",L"organ",L"warm",L"atmosphere",nullptr}},
+    {L"Jazz", L"Pianos elétricos, baixos, metais, órgãos e instrumentos acústicos.",
+        {L"jazz",L"piano",L"bass",L"sax",L"trumpet",L"muted",L"vibes",L"organ",nullptr}},
+    {L"Pop", L"Timbres versáteis para teclas, synths, cordas e bases.",
+        {L"piano",L"electric",L"pad",L"string",L"synth",L"bass",L"choir",L"organ",nullptr}},
+    {L"Rock", L"Órgãos, guitarras, baixos e synths de presença.",
+        {L"rock",L"organ",L"guitar",L"distortion",L"power",L"synth",L"bass",L"lead",nullptr}},
+    {L"Trap / Hip-Hop", L"Synth bass, leads, pads e timbres eletrônicos.",
+        {L"synth bass",L"bass",L"808",L"lead",L"sweep",L"fx",L"pad",L"sub",nullptr}},
+    {L"Electronic", L"Leads, basses, synths e texturas digitais.",
+        {L"synth",L"lead",L"bass",L"square",L"saw",L"fx",L"pad",L"sequence",nullptr}},
+    {L"Ambient", L"Pads, vozes, texturas longas e camadas atmosféricas.",
+        {L"pad",L"atmosphere",L"choir",L"warm",L"sweep",L"string",L"rain",L"crystal",nullptr}},
+    {L"Cinematic", L"Orquestra, coral, pads e efeitos de trilha.",
+        {L"string",L"choir",L"orchestra",L"pad",L"impact",L"soundtrack",L"fx",L"halo",nullptr}}
+}};
+
+std::wstring lowerPresetText(std::wstring text) {
+    std::transform(text.begin(), text.end(), text.begin(),
+        [](wchar_t ch) { return static_cast<wchar_t>(towlower(ch)); });
+    return text;
+}
+
+bool presetContainsAny(const std::wstring& name, std::initializer_list<const wchar_t*> terms) {
+    const std::wstring lower = lowerPresetText(name);
+    for (const wchar_t* term : terms) {
+        if (term && lower.find(term) != std::wstring::npos) return true;
+    }
+    return false;
+}
+
+bool presetMatchesCategory(const std::wstring& name, int category) {
+    switch (category) {
+    case 1: return presetContainsAny(name, {L"piano",L"grand",L"bright",L"honky",L"celesta",L"harpsi"});
+    case 2: return presetContainsAny(name, {L"bass",L"baixo",L"sub"});
+    case 3: return presetContainsAny(name, {L"organ",L"órgão",L"clav",L"accordion",L"harmonica",L"harpsi",L"electric piano"});
+    case 4: return presetContainsAny(name, {L"string",L"violin",L"viola",L"cello",L"harp",L"pizz",L"tremolo",L"orchestra"});
+    case 5: return presetContainsAny(name, {L"synth",L"pad",L"lead",L"square",L"saw",L"sweep",L"polysynth"});
+    case 6: return presetContainsAny(name, {L"fx",L"rain",L"echo",L"soundtrack",L"crystal",L"goblins",L"sci-fi",L"brightness"});
+    default: return true;
+    }
+}
+
+bool presetMatchesPack(const std::wstring& name, int packIndex) {
+    if (packIndex < 0 || packIndex >= static_cast<int>(PresetStylePacks.size())) return true;
+    const std::wstring lower = lowerPresetText(name);
+    for (const wchar_t* term : PresetStylePacks[static_cast<size_t>(packIndex)].terms) {
+        if (term && lower.find(term) != std::wstring::npos) return true;
+    }
+    return false;
+}
+
+bool presetMatchesCurrentFilter(int index, const std::wstring& name) {
+    if (gPresetFavoritesOnly && !gFavoritePresetIndices.contains(index)) return false;
+    if (gPresetWorkspaceTab == 0 && !presetMatchesCategory(name, gPresetCategoryIndex)) return false;
+    if (gPresetWorkspaceTab == 1 && !presetMatchesPack(name, gPresetPackIndex)) return false;
+    if (!gPresetSearchQuery.empty()) {
+        const std::wstring lowerQuery = lowerPresetText(gPresetSearchQuery);
+        if (lowerPresetText(name).find(lowerQuery) == std::wstring::npos) return false;
+    }
+    return true;
+}
+
+int countMatchingPresets() {
+    if (!gAudio) return 0;
+    const int count = std::clamp(gAudio->presetCount(), 0, 8192);
+    int matches = 0;
+    for (int i = 0; i < count; ++i) {
+        if (presetMatchesCurrentFilter(i, gAudio->presetName(i))) ++matches;
+    }
+    return matches;
+}
+
+void loadPresetFavorites() {
+    gFavoritePresetIndices.clear();
+    const std::wstring ini = appDirectory() + L"\\SMK37Pro.ini";
+    wchar_t buffer[4096]{};
+    GetPrivateProfileStringW(L"SoundFont", L"FavoritePrograms", L"", buffer,
+        static_cast<DWORD>(std::size(buffer)), ini.c_str());
+    const wchar_t* cursor = buffer;
+    while (*cursor) {
+        wchar_t* end = nullptr;
+        const long value = std::wcstol(cursor, &end, 10);
+        if (end == cursor) break;
+        if (value >= 0 && value < 8192) gFavoritePresetIndices.insert(static_cast<int>(value));
+        cursor = *end == L',' ? end + 1 : end;
+    }
+}
+
+void savePresetFavorites() {
+    const std::wstring ini = appDirectory() + L"\\SMK37Pro.ini";
+    std::wstring serialized;
+    for (const int index : gFavoritePresetIndices) {
+        if (!serialized.empty()) serialized += L",";
+        serialized += std::to_wstring(index);
+    }
+    WritePrivateProfileStringW(L"SoundFont", L"FavoritePrograms", serialized.c_str(), ini.c_str());
+}
+
+void showPresetCategoryMenu(HWND window, int x, int y) {
+    HMENU menu = CreatePopupMenu();
+    for (size_t index = 0; index < PresetCategories.size(); ++index) {
+        AppendMenuW(menu, MF_STRING | (gPresetCategoryIndex == static_cast<int>(index) ? MF_CHECKED : 0),
+            PresetCategoryMenuBase + static_cast<UINT>(index), PresetCategories[index]);
+    }
+    POINT point{ x, y };
+    ClientToScreen(window, &point);
+    const UINT selected = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON,
+        point.x, point.y, 0, window, nullptr);
+    DestroyMenu(menu);
+    if (selected >= PresetCategoryMenuBase &&
+        selected < PresetCategoryMenuBase + PresetCategories.size()) {
+        gPresetCategoryIndex = static_cast<int>(selected - PresetCategoryMenuBase);
+    }
+    InvalidateRect(window, nullptr, FALSE);
+}
+
+void showPresetPackMenu(HWND window, int x, int y) {
+    HMENU menu = CreatePopupMenu();
+    for (size_t index = 0; index < PresetStylePacks.size(); ++index) {
+        AppendMenuW(menu, MF_STRING | (gPresetPackIndex == static_cast<int>(index) ? MF_CHECKED : 0),
+            PresetPackMenuBase + static_cast<UINT>(index), PresetStylePacks[index].name);
+    }
+    POINT point{ x, y };
+    ClientToScreen(window, &point);
+    const UINT selected = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON,
+        point.x, point.y, 0, window, nullptr);
+    DestroyMenu(menu);
+    if (selected >= PresetPackMenuBase &&
+        selected < PresetPackMenuBase + PresetStylePacks.size()) {
+        gPresetPackIndex = static_cast<int>(selected - PresetPackMenuBase);
+        gPresetWorkspaceTab = 1;
+        gPresetFavoritesOnly = false;
+    }
+    InvalidateRect(window, nullptr, FALSE);
+}
+
 void showPresetMenu(HWND window, int x, int y) {
     if (!gAudio) return;
     HMENU menu = CreatePopupMenu();
-    const int count = std::min(gAudio->presetCount(), 128);
-    for (int i = 0; i < count; ++i) {
-        const std::wstring name = gAudio->presetName(i);
-        AppendMenuW(menu, MF_STRING | (i == gSelectedPreset ? MF_CHECKED : 0),
-                    7000 + static_cast<UINT>(i), name.empty() ? L"Preset" : name.c_str());
+    std::vector<int> visiblePresets;
+    const int count = std::clamp(gAudio->presetCount(), 0, 8192);
+    for (int index = 0; index < count; ++index) {
+        const std::wstring name = gAudio->presetName(index);
+        if (!presetMatchesCurrentFilter(index, name)) continue;
+        visiblePresets.push_back(index);
+        const UINT command = PresetMenuCommandBase + static_cast<UINT>(visiblePresets.size() - 1);
+        const std::wstring label = (gFavoritePresetIndices.contains(index) ? L"★ " : L"") +
+            (name.empty() ? L"Preset " + std::to_wstring(index + 1) : name);
+        AppendMenuW(menu, MF_STRING | (index == gSelectedPreset ? MF_CHECKED : 0),
+            command, label.c_str());
     }
+    if (visiblePresets.empty()) {
+        AppendMenuW(menu, MF_GRAYED, 1, L"Nenhum timbre corresponde aos filtros");
+    }
+    POINT point{ x, y };
+    ClientToScreen(window, &point);
     const UINT selected = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON,
-        x, y, 0, window, nullptr);
+        point.x, point.y, 0, window, nullptr);
     DestroyMenu(menu);
-    if (selected >= 7000 && selected < 7128) {
-        gSelectedPreset = static_cast<int>(selected - 7000);
+    const size_t picked = selected >= PresetMenuCommandBase
+        ? static_cast<size_t>(selected - PresetMenuCommandBase)
+        : visiblePresets.size();
+    if (picked < visiblePresets.size()) {
+        gSelectedPreset = visiblePresets[picked];
         gAudio->selectPreset(gSelectedPreset);
         gActivePresetName = gAudio->presetName(gSelectedPreset);
         if (gActivePresetName.empty()) gActivePresetName = L"Preset " + std::to_wstring(gSelectedPreset + 1);
     }
     InvalidateRect(window, nullptr, FALSE);
 }
+
+
 
 void showLayerProgramMenu(HWND window, int x, int y, int layer) {
     if (layer < 0 || layer >= 8) return;
