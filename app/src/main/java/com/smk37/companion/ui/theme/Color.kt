@@ -2,29 +2,30 @@ package com.smk37.companion.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// SMK37 Studio — unified commercial design tokens for phone, tablet and desktop.
-val DeepBlack = Color(0xFF0E1014)
-val GraphiteSurface = Color(0xFF171A21)
-val GraphiteCard = Color(0xFF20242D)
-val GraphiteBorder = Color(0xFF2C313C)
-val PureWhite = Color(0xFFF2F4F8)
-val SoftGray = Color(0xFFA7AFBF)
-val LimeAccent = Color(0xFF4DA3FF)       // Primary studio amber
-val LimeDarkText = Color(0xFF06121F)
-val CyanAccent = LimeAccent              // Single primary accent
-val CoralAlert = Color(0xFFFF5C6C)
-val MidiOnline = Color(0xFF3DD68C)
-val ElectricBlue = LimeAccent
+// SMK37 Studio visual system: deep navy surfaces, restrained electric-blue action color.
+val DeepBlack = Color(0xFF0A0E14)
+val GraphiteSurface = Color(0xFF111925)
+val GraphiteCard = Color(0xFF172231)
+val GraphiteBorder = Color(0xFF29394B)
+val PureWhite = Color(0xFFF3F6FA)
+val SoftGray = Color(0xFF9AAABD)
+val LimeAccent = Color(0xFF5AAEFF)
+val LimeDarkText = Color(0xFF071421)
+val CyanAccent = Color(0xFF43D5D8)
+val CoralAlert = Color(0xFFFF7185)
+val MidiOnline = Color(0xFF43D49A)
+val ElectricBlue = Color(0xFF5AAEFF)
+val WarningAmber = Color(0xFFFFC36B)
+val MutedSurface = Color(0xFF1D2A39)
 
-/** Shared 8-colour palette used by the 16 RGB pads on Android and Windows. */
+/** Eight stable accent colours mapped to the sixteen physical RGB pads. */
 val PadPalette = listOf(
-    Color(0xFF4DA3FF), Color(0xFF00E5FF), Color(0xFFFF3D71), Color(0xFFFFB800),
-    Color(0xFF9D4EDD), Color(0xFF00F59B), Color(0xFFFF6B35), Color(0xFF4CC9F0)
+    Color(0xFF5AAEFF), Color(0xFF43D5D8), Color(0xFFFF628A), Color(0xFFFFC36B),
+    Color(0xFFAB8CFF), Color(0xFF43D49A), Color(0xFFFF8B5C), Color(0xFF71C7F2)
 )
 
-
-/** Fixed layer identity colors from the SMK37 commercial design system. */
+/** Persistent identity accents for the eight performance layers. */
 val PerformanceLayerColors = listOf(
-    Color(0xFF4DA3FF), Color(0xFFA78BFA), Color(0xFF2DD4BF), Color(0xFFFB923C),
-    Color(0xFFF4D35E), Color(0xFFF472B6), Color(0xFF60A5FA), Color(0xFF34D399)
+    Color(0xFF5AAEFF), Color(0xFFAB8CFF), Color(0xFF43D5D8), Color(0xFFFF9F5A),
+    Color(0xFFFFD166), Color(0xFFF472B6), Color(0xFF71A8FF), Color(0xFF43D49A)
 )
