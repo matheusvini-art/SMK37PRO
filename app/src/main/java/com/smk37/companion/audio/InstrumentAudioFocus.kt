@@ -157,7 +157,7 @@ class InstrumentAudioFocus(context: Context) {
      */
     fun selectOutputRoute(deviceId: Int?) {
         val outputs = runCatching {
-            audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).filter { it.isSink }
+            audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).filter {\n                it.isSink && it.type != AudioDeviceInfo.TYPE_BLUETOOTH_A2DP &&\n                    it.type != AudioDeviceInfo.TYPE_BLUETOOTH_SCO\n            }
         }.getOrDefault(emptyList())
         if (deviceId == null) {
             manualRouteType = -1
@@ -193,7 +193,6 @@ class InstrumentAudioFocus(context: Context) {
             AudioDeviceInfo.TYPE_USB_HEADSET -> "Headset USB"
             AudioDeviceInfo.TYPE_USB_ACCESSORY -> "Acessório USB"
             AudioDeviceInfo.TYPE_BLUETOOTH_A2DP -> "Bluetooth A2DP"
-            AudioDeviceInfo.TYPE_BLE_HEADSET -> "Headset Bluetooth LE"
             AudioDeviceInfo.TYPE_HDMI -> "HDMI"
             else -> "Saída de áudio"
         }
