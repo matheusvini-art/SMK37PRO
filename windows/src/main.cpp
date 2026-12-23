@@ -1079,34 +1079,75 @@ void drawRgbPage(Graphics& g, const Layout& l) {
 }
 
 void drawEffectsPage(Graphics& g, const Layout& l) {
+    const float tabGap = 8.0f;
+    const float tabW = (l.body.Width - tabGap * 4.0f) / 5.0f;
+    for (int row = 0; row < 2; ++row) {
+        for (int col = 0; col < 4; ++col) {
+            const int layer = row * 4 + col;
+            drawButton(g, BtnFxLayerBase + layer,
+                RectF(l.body.X + col * (tabW + tabGap), l.body.Y + row * 38.0f, tabW, 32.0f),
+                L"CAMADA " + std::to_wstring(layer + 1),
+                !gFxMasterTab && gSelectedFxLayer == layer, false, 9.0f);
+        }
+    }
+    drawButton(g, BtnFxMaster,
+        RectF(l.body.X + 4.0f * (tabW + tabGap), l.body.Y + 38.0f, tabW, 32.0f),
+        L"FX MASTER", gFxMasterTab, false, 9.0f);
+
+    const float contentY = l.body.Y + 82.0f;
+    const float contentH = l.body.Height - 88.0f;
     const float gap = 12.0f;
     const float cardW = (l.body.Width - gap) / 2.0f;
-    const float cardH = (l.body.Height - gap) / 2.0f;
-    RectF eq(l.body.X, l.body.Y, cardW, cardH);
-    RectF delay(l.body.X + cardW + gap, l.body.Y, cardW, cardH);
-    RectF reverb(l.body.X, l.body.Y + cardH + gap, cardW, cardH);
-    RectF modulation(l.body.X + cardW + gap, l.body.Y + cardH + gap, cardW, cardH);
+    const float cardH = (contentH - gap) / 2.0f;
 
-    drawCard(g, eq, L"EQUALIZADOR", L"Controle de graves, médios e agudos");
-    drawSlider(g, SliderEqLow, eq.X + 20.0f, eq.Y + 64.0f, cardW - 40.0f, -12.0f, 12.0f, gEqLow, L"GRAVES", std::to_wstring(static_cast<int>(gEqLow)) + L" dB");
-    drawSlider(g, SliderEqMid, eq.X + 20.0f, eq.Y + 111.0f, cardW - 40.0f, -12.0f, 12.0f, gEqMid, L"MÉDIOS", std::to_wstring(static_cast<int>(gEqMid)) + L" dB");
-    drawSlider(g, SliderEqHigh, eq.X + 20.0f, eq.Y + 158.0f, cardW - 40.0f, -12.0f, 12.0f, gEqHigh, L"AGUDOS", std::to_wstring(static_cast<int>(gEqHigh)) + L" dB");
+    if (gFxMasterTab) {
+        RectF eq(l.body.X, contentY, cardW, cardH);
+        RectF delay(l.body.X + cardW + gap, contentY, cardW, cardH);
+        RectF reverb(l.body.X, contentY + cardH + gap, cardW, cardH);
+        RectF modulation(l.body.X + cardW + gap, contentY + cardH + gap, cardW, cardH);
+        drawCard(g, eq, L"MASTER · EQUALIZADOR", L"Processamento do bus principal");
+        drawSlider(g, SliderEqLow, eq.X + 20.0f, eq.Y + 64.0f, cardW - 40.0f, -12.0f, 12.0f, gEqLow, L"GRAVES", std::to_wstring(static_cast<int>(gEqLow)) + L" dB");
+        drawSlider(g, SliderEqMid, eq.X + 20.0f, eq.Y + 111.0f, cardW - 40.0f, -12.0f, 12.0f, gEqMid, L"MÉDIOS", std::to_wstring(static_cast<int>(gEqMid)) + L" dB");
+        drawSlider(g, SliderEqHigh, eq.X + 20.0f, eq.Y + 158.0f, cardW - 40.0f, -12.0f, 12.0f, gEqHigh, L"AGUDOS", std::to_wstring(static_cast<int>(gEqHigh)) + L" dB");
+        drawCard(g, delay, L"MASTER · DELAY", L"Bus geral");
+        drawSlider(g, SliderDelayMix, delay.X + 20.0f, delay.Y + 64.0f, cardW - 40.0f, 0.0f, 0.75f, gDelayMix, L"MIX", percentText(gDelayMix));
+        drawSlider(g, SliderDelayFeedback, delay.X + 20.0f, delay.Y + 111.0f, cardW - 40.0f, 0.0f, 0.82f, gDelayFeedback, L"FEEDBACK", percentText(gDelayFeedback));
+        drawSlider(g, SliderDelayTime, delay.X + 20.0f, delay.Y + 158.0f, cardW - 40.0f, 80.0f, 900.0f, gDelayTime, L"TEMPO", std::to_wstring(static_cast<int>(gDelayTime)) + L" ms");
+        drawCard(g, reverb, L"MASTER · REVERB", L"Espaço do bus principal");
+        drawSlider(g, SliderReverbMix, reverb.X + 20.0f, reverb.Y + 64.0f, cardW - 40.0f, 0.0f, 0.65f, gReverbMix, L"MIX", percentText(gReverbMix));
+        drawSlider(g, SliderReverbSize, reverb.X + 20.0f, reverb.Y + 111.0f, cardW - 40.0f, 0.0f, 1.0f, gReverbSize, L"TAMANHO", percentText(gReverbSize));
+        drawSlider(g, SliderReverbDamping, reverb.X + 20.0f, reverb.Y + 158.0f, cardW - 40.0f, 0.0f, 1.0f, gReverbDamping, L"AMORTECIMENTO", percentText(gReverbDamping));
+        drawCard(g, modulation, L"MASTER · MODULAÇÃO", L"Chorus e largura estéreo do bus");
+        drawSlider(g, SliderChorusMix, modulation.X + 20.0f, modulation.Y + 64.0f, cardW - 40.0f, 0.0f, 0.5f, gChorusMix, L"CHORUS", percentText(gChorusMix));
+        drawSlider(g, SliderChorusRate, modulation.X + 20.0f, modulation.Y + 111.0f, cardW - 40.0f, 0.05f, 4.0f, gChorusRate, L"VELOCIDADE", std::to_wstring(gChorusRate).substr(0,4));
+        drawSlider(g, SliderDrive, modulation.X + 20.0f, modulation.Y + 158.0f, cardW - 40.0f, 0.0f, 1.0f, gDrive, L"DRIVE", percentText(gDrive));
+        drawSlider(g, SliderStereoWidth, modulation.X + 20.0f, modulation.Y + 203.0f, cardW - 40.0f, 0.0f, 2.0f, gStereoWidth, L"LARGURA ESTÉREO", std::to_wstring(static_cast<int>(gStereoWidth * 100.0f)) + L"%");
+        return;
+    }
 
-    drawCard(g, delay, L"DELAY", L"Repetições estéreo com realimentação");
-    drawSlider(g, SliderDelayMix, delay.X + 20.0f, delay.Y + 64.0f, cardW - 40.0f, 0.0f, 0.75f, gDelayMix, L"MIX", percentText(gDelayMix));
-    drawSlider(g, SliderDelayFeedback, delay.X + 20.0f, delay.Y + 111.0f, cardW - 40.0f, 0.0f, 0.82f, gDelayFeedback, L"FEEDBACK", percentText(gDelayFeedback));
-    drawSlider(g, SliderDelayTime, delay.X + 20.0f, delay.Y + 158.0f, cardW - 40.0f, 80.0f, 900.0f, gDelayTime, L"TEMPO", std::to_wstring(static_cast<int>(gDelayTime)) + L" ms");
-
-    drawCard(g, reverb, L"REVERB", L"Tamanho e decaimento de sala");
-    drawSlider(g, SliderReverbMix, reverb.X + 20.0f, reverb.Y + 64.0f, cardW - 40.0f, 0.0f, 0.65f, gReverbMix, L"MIX", percentText(gReverbMix));
-    drawSlider(g, SliderReverbSize, reverb.X + 20.0f, reverb.Y + 111.0f, cardW - 40.0f, 0.0f, 1.0f, gReverbSize, L"TAMANHO", percentText(gReverbSize));
-    drawSlider(g, SliderReverbDamping, reverb.X + 20.0f, reverb.Y + 158.0f, cardW - 40.0f, 0.0f, 1.0f, gReverbDamping, L"AMORTECIMENTO", percentText(gReverbDamping));
-
-    drawCard(g, modulation, L"MODULAÇÃO E DINÂMICA", L"Chorus, drive e largura estéreo");
-    drawSlider(g, SliderChorusMix, modulation.X + 20.0f, modulation.Y + 64.0f, cardW - 40.0f, 0.0f, 0.5f, gChorusMix, L"CHORUS", percentText(gChorusMix));
-    drawSlider(g, SliderChorusRate, modulation.X + 20.0f, modulation.Y + 111.0f, cardW - 40.0f, 0.05f, 4.0f, gChorusRate, L"VELOCIDADE", std::to_wstring(gChorusRate).substr(0,4));
-    drawSlider(g, SliderDrive, modulation.X + 20.0f, modulation.Y + 158.0f, cardW - 40.0f, 0.0f, 1.0f, gDrive, L"DRIVE", percentText(gDrive));
-    drawSlider(g, SliderStereoWidth, modulation.X + 20.0f, modulation.Y + 203.0f, cardW - 40.0f, 0.0f, 2.0f, gStereoWidth, L"LARGURA ESTÉREO", std::to_wstring(static_cast<int>(gStereoWidth * 100.0f)) + L"%");
+    auto& fx = gLayerFx[static_cast<size_t>(gSelectedFxLayer)];
+    const std::wstring active = L"CAMADA " + std::to_wstring(gSelectedFxLayer + 1);
+    RectF delay(l.body.X, contentY, cardW, cardH);
+    RectF reverb(l.body.X + cardW + gap, contentY, cardW, cardH);
+    RectF motion(l.body.X, contentY + cardH + gap, cardW, cardH);
+    RectF tone(l.body.X + cardW + gap, contentY + cardH + gap, cardW, cardH);
+    drawCard(g, delay, active + L" · DELAY", L"Insert independente deste instrumento");
+    drawSlider(g, SliderFxLayerDelayMix, delay.X + 18.0f, delay.Y + 62.0f, cardW - 36.0f, 0.0f, 0.75f, fx.delayMix, L"MIX", percentText(fx.delayMix));
+    drawSlider(g, SliderFxLayerDelayFeedback, delay.X + 18.0f, delay.Y + 108.0f, cardW - 36.0f, 0.0f, 0.82f, fx.delayFeedback, L"FEEDBACK", percentText(fx.delayFeedback));
+    drawSlider(g, SliderFxLayerDelayTime, delay.X + 18.0f, delay.Y + 154.0f, cardW - 36.0f, 80.0f, 900.0f, fx.delayTime, L"TEMPO", std::to_wstring(static_cast<int>(fx.delayTime)) + L" ms");
+    drawCard(g, reverb, active + L" · REVERB", L"Cauda separada das outras camadas");
+    drawSlider(g, SliderFxLayerReverbMix, reverb.X + 18.0f, reverb.Y + 62.0f, cardW - 36.0f, 0.0f, 0.65f, fx.reverbMix, L"MIX", percentText(fx.reverbMix));
+    drawSlider(g, SliderFxLayerReverbSize, reverb.X + 18.0f, reverb.Y + 108.0f, cardW - 36.0f, 0.0f, 1.0f, fx.reverbSize, L"TAMANHO", percentText(fx.reverbSize));
+    drawSlider(g, SliderFxLayerReverbDamping, reverb.X + 18.0f, reverb.Y + 154.0f, cardW - 36.0f, 0.0f, 1.0f, fx.reverbDamping, L"AMORTECIMENTO", percentText(fx.reverbDamping));
+    drawCard(g, motion, active + L" · MOTION", L"Chorus, drive e largura estéreo");
+    drawSlider(g, SliderFxLayerChorusMix, motion.X + 18.0f, motion.Y + 62.0f, cardW - 36.0f, 0.0f, 0.5f, fx.chorusMix, L"CHORUS", percentText(fx.chorusMix));
+    drawSlider(g, SliderFxLayerChorusRate, motion.X + 18.0f, motion.Y + 108.0f, cardW - 36.0f, 0.10f, 2.50f, fx.chorusRate, L"VELOCIDADE", std::to_wstring(fx.chorusRate).substr(0,4));
+    drawSlider(g, SliderFxLayerDrive, motion.X + 18.0f, motion.Y + 154.0f, cardW - 36.0f, 0.0f, 0.75f, fx.drive, L"DRIVE", percentText(fx.drive));
+    drawSlider(g, SliderFxLayerStereoWidth, motion.X + 18.0f, motion.Y + 200.0f, cardW - 36.0f, 0.65f, 1.35f, fx.stereoWidth, L"STEREO", std::to_wstring(static_cast<int>(fx.stereoWidth * 100.0f)) + L"%");
+    drawCard(g, tone, active + L" · TONE", L"Equalização só deste instrumento");
+    drawSlider(g, SliderFxLayerEqLow, tone.X + 18.0f, tone.Y + 62.0f, cardW - 36.0f, -9.0f, 9.0f, fx.eqLow, L"GRAVES", std::to_wstring(static_cast<int>(fx.eqLow)) + L" dB");
+    drawSlider(g, SliderFxLayerEqMid, tone.X + 18.0f, tone.Y + 108.0f, cardW - 36.0f, -9.0f, 9.0f, fx.eqMid, L"MÉDIOS", std::to_wstring(static_cast<int>(fx.eqMid)) + L" dB");
+    drawSlider(g, SliderFxLayerEqHigh, tone.X + 18.0f, tone.Y + 154.0f, cardW - 36.0f, -9.0f, 9.0f, fx.eqHigh, L"AGUDOS", std::to_wstring(static_cast<int>(fx.eqHigh)) + L" dB");
 }
 
 UINT dpiForWindow(HWND window) {
