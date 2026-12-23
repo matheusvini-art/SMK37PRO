@@ -30,8 +30,8 @@ android {
         applicationId = "com.smk37.companion"
         minSdk = 24
         targetSdk = 36
-        versionCode = 45
-        versionName = "4.1.5"
+        versionCode = 46
+        versionName = "4.1.6"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
