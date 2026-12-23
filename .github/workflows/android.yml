@@ -4,11 +4,13 @@ on:
   push:
     branches: [ "main" ]
     paths:
-      - ".github/workflows/android.yml"
-      - "README.md"
-      - "PROGRESSO.md"
-      - "LICENSES.md"
       - "app/**"
+      - "gradle/**"
+      - "gradlew"
+      - "gradle.properties"
+      - "build.gradle.kts"
+      - "settings.gradle.kts"
+      - "tools/**"
   workflow_dispatch:
     inputs:
       publish_release:
@@ -35,533 +37,100 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Download latest internal source snapshot when source is not in Git
-        if: ${{ hashFiles('app/src/main/AndroidManifest.xml') == '' }}
-        shell: bash
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          mkdir -p source-snapshot
-          LATEST_RUN="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/android.yml/runs?branch=main&status=success&per_page=10" --jq '.workflow_runs[] | select(.head_branch == "main") | .id' | head -n 1 || true)"
-          if [[ -n "$LATEST_RUN" ]]; then
-            gh run download "$LATEST_RUN" --name SMK37-Source-Internal --dir source-snapshot || true
-          fi
-          if [[ -z "$(find source-snapshot -type f -path '*/app/src/main/AndroidManifest.xml' -print -quit)" ]]; then
-            gh run download 51234584532 --name SMK37-Companion-Source-Snapshot --dir source-snapshot
-          fi
-
       - name: Prepare Android 4.1.1 source directory
         shell: bash
         run: |
           set -euo pipefail
-          if [[ -f "$GITHUB_WORKSPACE/app/src/main/AndroidManifest.xml" ]]; then
-            PROJECT_DIR="$GITHUB_WORKSPACE"
-          else
-            MANIFEST="$(find "$GITHUB_WORKSPACE/source-snapshot" -type f -path '*/app/src/main/AndroidManifest.xml' -print -quit)"
-            test -n "$MANIFEST"
-            PROJECT_DIR="${MANIFEST%/app/src/main/AndroidManifest.xml}"
-          fi
+          PROJECT_DIR="$GITHUB_WORKSPACE"
           test -f "$PROJECT_DIR/settings.gradle.kts"
           test -f "$PROJECT_DIR/gradle/libs.versions.toml"
           test -f "$PROJECT_DIR/app/build.gradle.kts"
           test -f "$PROJECT_DIR/app/src/main/AndroidManifest.xml"
-
-          find "$PROJECT_DIR/app" -type f \( -name '*.orig' -o -name '*.rej' \) -delete
-          chmod +x "$PROJECT_DIR/gradlew"
-          sed -i -E 's/versionCode = [0-9]+/versionCode = 41/' "$PROJECT_DIR/app/build.gradle.kts"
-          sed -i -E 's/versionName = "[^"]+"/versionName = "4.1.1"/' "$PROJECT_DIR/app/build.gradle.kts"
+          test -x "$PROJECT_DIR/gradlew"
+          grep -q 'versionCode = 41' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'versionName = "4.1.1"' "$PROJECT_DIR/app/build.gradle.kts"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           echo "RELEASE_COMMIT=$GITHUB_SHA" >> "$GITHUB_ENV"
-
-      - name: Restore the bundled GeneralUser GS SoundFont
+      - name: Validate committed SoundFont, pad kits, icons and UI fixes
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p "$PROJECT_DIR/app/src/main/assets"
-          curl --fail --location --retry 3 -o "$PROJECT_DIR/app/src/main/assets/GeneralUser-GS.sf2" "https://raw.githubusercontent.com/mrbumpy409/GeneralUser-GS/684543d5e5efaef08d02be50dcda8d552478fa60/GeneralUser-GS.sf2"
-          echo "9575028c7a1f589f5770fccc8cff2734566af40cd26ed836944e9a5152688cfe  $PROJECT_DIR/app/src/main/assets/GeneralUser-GS.sf2" | sha256sum --check
-          curl --fail --location --retry 3 -o "$PROJECT_DIR/app/src/main/assets/GeneralUser-GS-LICENSE.txt" "https://raw.githubusercontent.com/mrbumpy409/GeneralUser-GS/684543d5e5efaef08d02be50dcda8d552478fa60/documentation/LICENSE.txt"
-          test -s "$PROJECT_DIR/app/src/main/assets/GeneralUser-GS-LICENSE.txt"
-          sed -i 's/oboe::oboe/oboe/' "$PROJECT_DIR/app/src/main/cpp/CMakeLists.txt"
-
-      - name: Generate missing launcher vector icons
-        shell: bash
-        run: |
-          set -euo pipefail
-          ICON_DIR="$PROJECT_DIR/app/src/main/res/mipmap-anydpi"
-          mkdir -p "$ICON_DIR"
-          cat > "$ICON_DIR/ic_launcher.xml" <<'EOF'
-          <?xml version="1.0" encoding="utf-8"?>
-          <vector xmlns:android="http://schemas.android.com/apk/res/android"
-              android:width="108dp"
-              android:height="108dp"
-              android:viewportWidth="108"
-              android:viewportHeight="108">
-              <path android:fillColor="#0B1016" android:pathData="M0,0h108v108h-108z" />
-              <path android:fillColor="#F2B968" android:pathData="M15,24h78v60h-78z" />
-              <path android:fillColor="#111318" android:pathData="M25,34h11v41h-11zM43,34h11v41h-11zM61,34h11v41h-11zM79,34h5v41h-5z" />
-              <path android:fillColor="#FFFFFF" android:pathData="M15,75h78v9h-78z" />
-          </vector>
-          EOF
-          cp "$ICON_DIR/ic_launcher.xml" "$ICON_DIR/ic_launcher_round.xml"
-
-
-      - name: Prepare extended Worship Atmos FX audio
-        shell: bash
-        run: |
-          set -euo pipefail
-          AUDIO_DIR="$PROJECT_DIR/app/src/main/assets/drumkits"
-          mkdir -p "$AUDIO_DIR"
-          sudo apt-get update -qq
-          sudo apt-get install -y ffmpeg
-          curl --fail --location --retry 3 -o "$RUNNER_TEMP/Golden_eagle.ogg" "https://upload.wikimedia.org/wikipedia/commons/4/46/Golden_eagle.ogg"
-          ffmpeg -hide_banner -loglevel error -y -i "$RUNNER_TEMP/Golden_eagle.ogg" -ac 1 -ar 48000 -af "highpass=f=160,lowpass=f=8000,volume=0.88" -c:a pcm_s16le "$AUDIO_DIR/eagle_call.wav"
-          ffmpeg -hide_banner -loglevel error -y -i "$RUNNER_TEMP/Golden_eagle.ogg" -ac 1 -ar 48000 -af "aecho=0.8:0.82:70|145|260|420|680:0.46|0.34|0.24|0.16|0.10,apad=pad_dur=1.7,afade=t=out:st=4.9:d=1.0,lowpass=f=7800,volume=0.78" -c:a pcm_s16le "$AUDIO_DIR/eagle_call_reverb.wav"
-          cat > "$AUDIO_DIR/SOURCES.txt" <<'EOF'
-          Eagle recording: "Golden eagle.ogg" — call of the Golden Eagle (Aquila chrysaetos).
-          Author: Bubulcus. Source: https://commons.wikimedia.org/wiki/File:Golden_eagle.ogg
-          License: Creative Commons Attribution 3.0 Unported (CC BY 3.0):
-          https://creativecommons.org/licenses/by/3.0/
-          Changes: converted to 48 kHz mono WAV; the second copy also has echo/reverb processing and a longer tail.
-          EOF
-          test -s "$AUDIO_DIR/eagle_call.wav"
-          test -s "$AUDIO_DIR/eagle_call_reverb.wav"
-          test -s "$AUDIO_DIR/SOURCES.txt"
-          ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 "$AUDIO_DIR/eagle_call_reverb.wav"
-          # Genre drum packs. Both sample libraries below are released under CC0-1.0.
-          GENRE_DIR="$PROJECT_DIR/app/src/main/assets/drumkits/genres"
-          URBAN="$GENRE_DIR/urban_808"
-          HOUSE="$GENRE_DIR/house_core"
-          JAZZ="$GENRE_DIR/jazz_live"
-          mkdir -p "$URBAN" "$HOUSE" "$JAZZ"
-
-          download_genre_sample() {
-            local source_path="$1"
-            local output_path="$2"
-            local max_seconds="${3:-2.8}"
-            local cache_key
-            cache_key="$(printf '%s' "$source_path" | tr '/.' '__')"
-            local cached_source="$RUNNER_TEMP/genre-sample-$cache_key"
-            if [ ! -s "$cached_source" ]; then
-              curl --fail --location --retry 3 --silent --show-error \
-                -o "$cached_source" "https://raw.githubusercontent.com/octalmusic/octal-samples/main/$source_path"
-            fi
-            ffmpeg -hide_banner -loglevel error -y -i "$cached_source" -t "$max_seconds" \
-              -map 0:a:0 -ac 1 -ar 48000 -af "volume=0.90" -c:a pcm_s16le "$output_path"
-            test -s "$output_path"
-          }
-
-          # Urban 808: long sub hits, punch kicks, trap snares, claps and modern hats.
-          download_genre_sample "samples/kicks/sub-01.wav" "$URBAN/pad01.wav" 2.8
-          download_genre_sample "samples/kicks/sub-02.wav" "$URBAN/pad02.wav" 2.8
-          download_genre_sample "samples/kicks/deep-01.wav" "$URBAN/pad03.wav" 2.8
-          download_genre_sample "samples/kicks/punch-01.wav" "$URBAN/pad04.wav" 2.0
-          download_genre_sample "samples/snares/body-01.wav" "$URBAN/pad05.wav" 1.8
-          download_genre_sample "samples/snares/snap-01.wav" "$URBAN/pad06.wav" 1.8
-          download_genre_sample "samples/claps/classic-01.wav" "$URBAN/pad07.wav" 1.8
-          download_genre_sample "samples/claps/classic-02.wav" "$URBAN/pad08.wav" 1.8
-          download_genre_sample "samples/hats/closed-06.wav" "$URBAN/pad09.wav" 1.0
-          download_genre_sample "samples/hats/closed-09.wav" "$URBAN/pad10.wav" 1.0
-          download_genre_sample "samples/hats/closed-02.wav" "$URBAN/pad11.wav" 1.0
-          download_genre_sample "samples/hats/open-03.wav" "$URBAN/pad12.wav" 1.2
-          download_genre_sample "samples/percs/blip-01.wav" "$URBAN/pad13.wav" 1.2
-          download_genre_sample "samples/percs/shaker-01.wav" "$URBAN/pad14.wav" 1.8
-          download_genre_sample "samples/fx/noise-01.wav" "$URBAN/pad15.wav" 2.0
-          download_genre_sample "samples/fx/riser-01.wav" "$URBAN/pad16.wav" 2.8
-
-          # House Core: punchy dance kit with defined kicks, claps, cymbals and groove percussion.
-          download_genre_sample "samples/kicks/punch-01.wav" "$HOUSE/pad01.wav" 2.0
-          download_genre_sample "samples/kicks/punch-02.wav" "$HOUSE/pad02.wav" 2.0
-          download_genre_sample "samples/kicks/deep-01.wav" "$HOUSE/pad03.wav" 2.4
-          download_genre_sample "samples/kicks/tight-01.wav" "$HOUSE/pad04.wav" 1.8
-          download_genre_sample "samples/snares/body-01.wav" "$HOUSE/pad05.wav" 1.8
-          download_genre_sample "samples/claps/classic-01.wav" "$HOUSE/pad06.wav" 1.8
-          download_genre_sample "samples/claps/classic-02.wav" "$HOUSE/pad07.wav" 1.8
-          download_genre_sample "samples/hats/closed-01.wav" "$HOUSE/pad08.wav" 1.0
-          download_genre_sample "samples/hats/closed-03.wav" "$HOUSE/pad09.wav" 1.0
-          download_genre_sample "samples/hats/open-01.wav" "$HOUSE/pad10.wav" 1.4
-          download_genre_sample "samples/cymbals/crash-01.wav" "$HOUSE/pad11.wav" 2.8
-          download_genre_sample "samples/cymbals/ride-01.wav" "$HOUSE/pad12.wav" 2.8
-          download_genre_sample "samples/percs/shaker-02.wav" "$HOUSE/pad13.wav" 1.8
-          download_genre_sample "samples/percs/blip-02.wav" "$HOUSE/pad14.wav" 1.2
-          download_genre_sample "samples/percs/tom-02.wav" "$HOUSE/pad15.wav" 1.8
-          download_genre_sample "samples/percs/tom-03.wav" "$HOUSE/pad16.wav" 1.8
-
-          # Virtuosity Jazz: real acoustic drum recordings, one velocity layer / round robin per slot.
-          JAZZ_BASE="https://raw.githubusercontent.com/backmeupplz/drumkit-kits/main/virtuosity-jazz"
-          jazz_sources=(
-            "36_v1_rr1.wav" "37_v1.wav" "38_v1.wav" "39_v1.wav"
-            "40_v1.wav" "41_v1.wav" "42_v1_rr1.wav" "43_v1.wav"
-            "44_v1_rr1.wav" "45_v1.wav" "46_v1_rr1.wav" "47_v1.wav"
-            "48_v1.wav" "49_v1_rr1.wav" "50_v1.wav" "51_v1_rr1.wav"
-          )
-          for index in "${!jazz_sources[@]}"; do
-            pad_number="$(printf '%02d' "$((index + 1))")"
-            source_file="$RUNNER_TEMP/virtuosity-jazz-${jazz_sources[$index]}"
-            curl --fail --location --retry 3 --silent --show-error \
-              -o "$source_file" "$JAZZ_BASE/${jazz_sources[$index]}"
-            ffmpeg -hide_banner -loglevel error -y -i "$source_file" -t 2.8 \
-              -map 0:a:0 -ac 1 -ar 48000 -af "volume=0.90" -c:a pcm_s16le "$JAZZ/pad$pad_number.wav"
+          ASSETS="$PROJECT_DIR/app/src/main/assets"
+          test -s "$ASSETS/GeneralUser-GS.sf2"
+          echo "9575028c7a1f589f5770fccc8cff2734566af40cd26ed836944e9a5152688cfe  $ASSETS/GeneralUser-GS.sf2" | sha256sum --check
+          test -s "$ASSETS/GeneralUser-GS-LICENSE.txt"
+          test -s "$ASSETS/drumkits/eagle_call.wav"
+          test -s "$ASSETS/drumkits/eagle_call_reverb.wav"
+          for kit in urban_808 house_core jazz_live; do
+            test "$(find "$ASSETS/drumkits/genres/$kit" -maxdepth 1 -name 'pad*.wav' | wc -l)" -eq 16
+            test -s "$ASSETS/drumkits/genres/$kit/SOURCES.txt"
           done
-
-          cat > "$URBAN/SOURCES.txt" <<'EOF'
-          Pack: Urban 808
-          Source: https://github.com/octalmusic/octal-samples
-          License: CC0-1.0 (the house-core sample pack and generated samples are dedicated to the public domain).
-          Included material: synthesized sub kicks, punch kicks, snare, snap, clap, hi-hats, blip, shaker, noise and riser.
-          Processing: converted to mono 48 kHz 16-bit PCM; one-shots trimmed to genre-pad duration limits and output gain adjusted.
-          EOF
-          cp "$URBAN/SOURCES.txt" "$HOUSE/SOURCES.txt"
-          cat > "$JAZZ/SOURCES.txt" <<'EOF'
-          Pack: Virtuosity Jazz drum kit
-          Source mirror: https://github.com/backmeupplz/drumkit-kits/tree/main/virtuosity-jazz
-          Original library: Virtuosity Drums by Versilian Studios / Karoryfer Samples.
-          License: CC0, as stated for the virtuosity-jazz kit in the source repository README.
-          Included material: 16 acoustic drum/percussion notes, one velocity layer and one round-robin where available.
-          Processing: converted to mono 48 kHz 16-bit PCM and limited to 2.8 seconds per pad.
-          EOF
-
-          test "$(find "$URBAN" -maxdepth 1 -name 'pad*.wav' | wc -l)" -eq 16
-          test "$(find "$HOUSE" -maxdepth 1 -name 'pad*.wav' | wc -l)" -eq 16
-          test "$(find "$JAZZ" -maxdepth 1 -name 'pad*.wav' | wc -l)" -eq 16
-          test -s "$URBAN/SOURCES.txt"
-          test -s "$HOUSE/SOURCES.txt"
-          test -s "$JAZZ/SOURCES.txt"
-
+          test -s "$PROJECT_DIR/app/src/main/res/mipmap-anydpi/ic_launcher.xml"
+          test -s "$PROJECT_DIR/app/src/main/res/mipmap-anydpi/ic_launcher_round.xml"
+          grep -q 'private fun HomeAction(' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/StageScreen.kt"
+          grep -q 'val extractorFlags = extractor.sampleFlags' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/recording/StudioMediaMuxer.kt"
+          grep -q 'val PerformanceLayerColors' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/theme/Color.kt"
+          grep -q 'PerformanceLayerColors' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/components/FaderLayerMixerSection.kt"
+          test -s "$PROJECT_DIR/tools/qa_contracts.py"
+          test -s "$PROJECT_DIR/tools/qa_mixer_contracts.py"
+          echo "Committed assets and UI/audio fixes validated; no regeneration needed."
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
 
-      - name: Install Android SDK and NDK
+      - name: Install only missing Android SDK and NDK components
         shell: bash
         run: |
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
-
+          set -euo pipefail
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          packages=()
+          [[ -d "$ANDROID_HOME/platforms/android-36" ]] || packages+=("platforms;android-36")
+          [[ -d "$ANDROID_HOME/build-tools/36.0.0" ]] || packages+=("build-tools;36.0.0")
+          [[ -d "$ANDROID_HOME/ndk/28.2.13676358" ]] || packages+=("ndk;28.2.13676358")
+          [[ -d "$ANDROID_HOME/cmake/3.22.1" ]] || packages+=("cmake;3.22.1")
+          if (( ${#packages[@]} )); then
+            yes | "$SDKMANAGER" --licenses || true
+            "$SDKMANAGER" "${packages[@]}"
+          else
+            echo "Android platform, build-tools, NDK and CMake are already available."
+          fi
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.11.1"
 
       # Restore the shared home tile component and Compose state delegates before Kotlin compilation.
-      - name: Restore the Compose HomeAction helper used by the stage screen
+      - name: Cache native CMake intermediates
+        uses: actions/cache@v4
+        with:
+          path: app/.cxx
+          key: smk37-cxx-v1-${{ runner.os }}-ndk28-${{ hashFiles('app/src/main/cpp/**', 'app/build.gradle.kts') }}
+      - name: Detect affected QA checks
+        id: qa-scope
         shell: bash
+        env:
+          EVENT_BEFORE: ${{ github.event.before }}
         run: |
           set -euo pipefail
-          python3 - "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/StageScreen.kt" <<'PY'
-          from pathlib import Path
-          import sys
-
-          path = Path(sys.argv[1])
-          source = path.read_text(encoding="utf-8")
-
-          imports = [
-              ("import androidx.compose.foundation.background\n", "import androidx.compose.foundation.clickable\n"),
-              ("import androidx.compose.runtime.Composable\n", "import androidx.compose.runtime.getValue\nimport androidx.compose.runtime.setValue\n"),
-              ("import androidx.compose.ui.graphics.Color\n", "import androidx.compose.ui.graphics.vector.ImageVector\n"),
-          ]
-          for anchor, addition in imports:
-              first_import = addition.splitlines()[0]
-              if first_import not in source:
-                  if anchor not in source:
-                      raise SystemExit(f"Missing Compose import anchor: {anchor.strip()}")
-                  source = source.replace(anchor, anchor + addition, 1)
-
-          if "private fun HomeAction(" not in source:
-              source += """
-          @Composable
-          private fun HomeAction(
-              title: String,
-              subtitle: String,
-              icon: ImageVector,
-              modifier: Modifier = Modifier,
-              onClick: () -> Unit
-          ) {
-              Surface(
-                  modifier = modifier.heightIn(min = 72.dp).clickable(onClick = onClick),
-                  color = GraphiteSurface,
-                  shape = RoundedCornerShape(14.dp),
-                  border = androidx.compose.foundation.BorderStroke(1.dp, GraphiteBorder)
-              ) {
-                  Row(
-                      modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 12.dp),
-                      verticalAlignment = Alignment.CenterVertically,
-                      horizontalArrangement = Arrangement.spacedBy(8.dp)
-                  ) {
-                      Icon(
-                          imageVector = icon,
-                          contentDescription = null,
-                          tint = LimeAccent,
-                          modifier = Modifier.size(20.dp)
-                      )
-                      Column(
-                          modifier = Modifier.weight(1f),
-                          verticalArrangement = Arrangement.spacedBy(2.dp)
-                      ) {
-                          Text(
-                              title,
-                              color = PureWhite,
-                              style = MaterialTheme.typography.labelLarge,
-                              fontWeight = FontWeight.Bold,
-                              maxLines = 1,
-                              overflow = TextOverflow.Ellipsis
-                          )
-                          Text(
-                              subtitle,
-                              color = SoftGray,
-                              style = MaterialTheme.typography.labelSmall,
-                              maxLines = 1,
-                              overflow = TextOverflow.Ellipsis
-                          )
-                      }
-                  }
-              }
-          }
-          """
-
-          path.write_text(source, encoding="utf-8")
-          PY
-          grep -q 'private fun HomeAction(' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/StageScreen.kt"
-          grep -q 'import androidx.compose.runtime.setValue' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/StageScreen.kt"
-
-          python3 - "$PROJECT_DIR/app/src/main/java/com/smk37/companion/recording/StudioMediaMuxer.kt" <<'PY'
-          from pathlib import Path
-          import sys
-
-          path = Path(sys.argv[1])
-          lines = path.read_text(encoding="utf-8").splitlines()
-          starts = [i for i, line in enumerate(lines) if line.strip() == "val flags = extractor.sampleFlags"]
-          if len(starts) == 1:
-              start = starts[0]
-              ends = [i for i in range(start + 1, len(lines)) if lines[i].strip() == "buffer.position(0)"]
-              if len(ends) != 1:
-                  raise SystemExit("Could not locate the stable end of the muxer sample block")
-              end = ends[0]
-              indent = lines[start][:len(lines[start]) - len(lines[start].lstrip())]
-              replacement = [
-                  "val extractorFlags = extractor.sampleFlags",
-                  "require((extractorFlags and MediaExtractor.SAMPLE_FLAG_ENCRYPTED) == 0) {",
-                  '    "Não é possível mesclar uma faixa de mídia criptografada"',
-                  "}",
-                  "var bufferFlags = 0",
-                  "if ((extractorFlags and MediaExtractor.SAMPLE_FLAG_SYNC) != 0) {",
-                  "    bufferFlags = bufferFlags or MediaCodec.BUFFER_FLAG_KEY_FRAME",
-                  "}",
-                  "if ((extractorFlags and MediaExtractor.SAMPLE_FLAG_PARTIAL_FRAME) != 0) {",
-                  "    bufferFlags = bufferFlags or MediaCodec.BUFFER_FLAG_PARTIAL_FRAME",
-                  "}",
-                  "val pts = extractor.sampleTime.coerceAtLeast(0L)",
-                  "val sampleInfo = MediaCodec.BufferInfo().apply {",
-                  "    set(0, size, pts, bufferFlags)",
-                  "}",
-              ]
-              lines[start:end] = [indent + line for line in replacement]
-          elif len(starts) > 1:
-              raise SystemExit("Found more than one MediaExtractor sample flags block")
-          elif not any("val extractorFlags = extractor.sampleFlags" in line for line in lines):
-              raise SystemExit("MediaExtractor flags block changed; refusing unsafe replacement")
-
-          path.write_text("\n".join(lines) + "\n", encoding="utf-8")
-          PY
-          grep -q 'MediaCodec.BUFFER_FLAG_KEY_FRAME' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/recording/StudioMediaMuxer.kt"
-          grep -q 'set(0, size, pts, bufferFlags)' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/recording/StudioMediaMuxer.kt"
-
-          # Lint fix: use Box because this grid does not read BoxWithConstraints scope values.
-          python3 - "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/components/DrumPadGrid.kt" <<'PY'
-          from pathlib import Path
-          import sys
-
-          path = Path(sys.argv[1])
-          lines = path.read_text(encoding="utf-8").splitlines()
-          starts = [i for i, line in enumerate(lines) if line.strip() == "BoxWithConstraints("]
-          candidates = []
-          for index in starts:
-              window = lines[index:min(index + 5, len(lines))]
-              if any("Modifier.weight(1f).fillMaxWidth()" in line for line in window):
-                  candidates.append(index)
-          if len(candidates) == 1:
-              index = candidates[0]
-              lines[index] = lines[index].replace("BoxWithConstraints(", "Box(", 1)
-          elif len(candidates) > 1:
-              raise SystemExit("More than one DrumPadGrid responsive container matched the lint fix")
-          elif not any(line.strip() == "Box(" and any("Modifier.weight(1f).fillMaxWidth()" in item for item in lines[i:min(i + 5, len(lines))]) for i, line in enumerate(lines)):
-              raise SystemExit("DrumPadGrid responsive grid container not found; refusing unsafe edit")
-          source = "\n".join(lines) + "\n"
-          if "BoxWithConstraints(" not in source:
-              source = source.replace("import androidx.compose.foundation.layout.BoxWithConstraints\n", "")
-          path.write_text(source, encoding="utf-8")
-          PY
-
-      - name: Apply commercial design tokens and source QA checks
-        shell: bash
-        run: |
-          set -euo pipefail
-          python3 - "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/theme/Color.kt" "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/theme/Type.kt" "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/components/FaderLayerMixerSection.kt" "$PROJECT_DIR/app/src/main" <<'PY'
-          from pathlib import Path
-          import re
-          import sys
-
-          color_path, type_path, mixer_path, source_root = map(Path, sys.argv[1:])
-          color = color_path.read_text(encoding="utf-8")
-          replacements = {
-              "Color(0xFF0B1016)": "Color(0xFF0E1014)",
-              "Color(0xFF121A23)": "Color(0xFF171A21)",
-              "Color(0xFF192530)": "Color(0xFF20242D)",
-              "Color(0xFF2B3B47)": "Color(0xFF2C313C)",
-              "Color(0xFFF4F6F7)": "Color(0xFFF2F4F8)",
-              "Color(0xFFA6B4BE)": "Color(0xFFA7AFBF)",
-              "Color(0xFFF2B968)": "Color(0xFF4DA3FF)",
-              "Color(0xFF24190D)": "Color(0xFF06121F)",
-              "Color(0xFFFF8178)": "Color(0xFFFF5C6C)",
-              "Color(0xFF55D6A6)": "Color(0xFF3DD68C)",
-          }
-          for old, new in replacements.items():
-              color = color.replace(old, new)
-          if "val PerformanceLayerColors" not in color:
-              color += """
-
-          /** Fixed layer identity colors from the SMK37 commercial design system. */
-          val PerformanceLayerColors = listOf(
-              Color(0xFF4DA3FF),
-              Color(0xFFA78BFA),
-              Color(0xFF2DD4BF),
-              Color(0xFFFB923C)
-          )
-          """
-          color_path.write_text(color, encoding="utf-8")
-
-          typography = type_path.read_text(encoding="utf-8")
-          typography = typography.replace("fontSize = 20.sp,", "fontSize = 22.sp,", 1)
-          type_path.write_text(typography, encoding="utf-8")
-
-          mixer = mixer_path.read_text(encoding="utf-8")
-          if "import com.smk37.companion.ui.theme.PerformanceLayerColors" not in mixer:
-              mixer = mixer.replace(
-                  "import com.smk37.companion.ui.theme.PureWhite",
-                  "import com.smk37.companion.ui.theme.PureWhite\nimport com.smk37.companion.ui.theme.PerformanceLayerColors",
-                  1
-              )
-          if "val layerAccent = PerformanceLayerColors[targetLayer]" not in mixer:
-              mixer = mixer.replace(
-                  "val targetLayer = faderLayerTargets.getOrNull(faderIndex)?.coerceIn(0, 3) ?: listOf(0, 1, 2, 3)[faderIndex]",
-                  "val targetLayer = faderLayerTargets.getOrNull(faderIndex)?.coerceIn(0, 3) ?: listOf(0, 1, 2, 3)[faderIndex]\n                val layerAccent = PerformanceLayerColors[targetLayer]",
-                  1
-              )
-          mixer = mixer.replace("Text(layerNames[targetLayer], color = LimeAccent,", "Text(layerNames[targetLayer], color = layerAccent,", 1)
-          mixer = mixer.replace("color = LimeAccent,\n                            trackColor = GraphiteBorder", "color = layerAccent,\n                            trackColor = GraphiteBorder", 1)
-          mixer_path.write_text(mixer, encoding="utf-8")
-
-          for kotlin_file in source_root.rglob("*.kt"):
-              text = kotlin_file.read_text(encoding="utf-8")
-              text = re.sub(r"fontSize\s*=\s*(?:8|9|10|11)\.sp", "fontSize = 12.sp", text)
-              kotlin_file.write_text(text, encoding="utf-8")
-          PY
-
-          mkdir -p "$PROJECT_DIR/tools"
-          cat > "$PROJECT_DIR/tools/qa_contracts.py" <<'PY'
-          from pathlib import Path
-          import re
-          import unittest
-
-          ROOT = Path(__file__).resolve().parents[1]
-          SRC = ROOT / "app/src/main/java/com/smk37/companion"
-
-          def read(relative):
-              path = SRC / relative
-              if not path.exists():
-                  raise AssertionError(f"Required source file is missing: {path}")
-              return path.read_text(encoding="utf-8")
-
-          class Smk37SourceContracts(unittest.TestCase):
-              def test_sixteen_pad_model_and_hardware_contract(self):
-                  model = read("data/PresetModels.kt")
-                  rgb = read("midi/Smk37RgbProtocol.kt")
-                  self.assertIn("return List(16)", model)
-                  self.assertRegex(rgb, r"const val PAD_COUNT\s*=\s*16")
-                  self.assertIn("require(padIndex in 0 until PAD_COUNT)", rgb)
-
-              def test_default_four_performance_layers(self):
-                  model = read("data/PresetModels.kt")
-                  self.assertRegex(model, r"layerPrograms:\s*List<Int>\s*=\s*listOf\(-1,\s*89,\s*4,\s*33,\s*48,\s*52,\s*19,\s*90\)")
-                  self.assertRegex(model, r"layerVolumes:\s*List<Float>\s*=\s*listOf\(0\.85f,\s*0f,\s*0f,\s*0f,\s*0f,\s*0f,\s*0f,\s*0f\)")
-                  self.assertIn("fun setFaderLayerTarget", read("ui/MainViewModel.kt"))
-
-              def test_fader_assignment_is_unique_and_bounded(self):
-                  vm = read("ui/MainViewModel.kt")
-                  store = read("data/PresetDataStore.kt")
-                  self.assertIn("faderIndex !in 0..3 || targetLayer !in 0 until PerformanceLayerCatalog.LAYER_COUNT", vm)
-                  self.assertIn("FaderLayerAssignments.assign", vm)
-                  self.assertIn("val displacedFader = targets.indexOf(targetLayer)", read("data/FaderLayerAssignments.kt"))
-                  self.assertIn("val claimed = mutableSetOf<String>()", store)
-                  self.assertIn("val uniqueGlobals = globals.map", store)
-
-              def test_midi_learn_tracks_port_channel_and_controller(self):
-                  vm = read("ui/MainViewModel.kt")
-                  self.assertIn('val ccBinding = "CC:${event.sourcePortIndex}:${event.channel}:${event.controller}"', vm)
-                  self.assertIn("lastMidiInputMessage", vm)
-                  self.assertIn("duplicateMidiWindowNanos = 12_000_000L", read("midi/MidiController.kt"))
-
-              def test_preset_storage_is_backward_tolerant_and_persistent(self):
-                  store = read("data/PresetDataStore.kt")
-                  self.assertIn("ignoreUnknownKeys = true", store)
-                  self.assertIn("json.decodeFromString<List<CompanionPreset>>(raw)", store)
-                  self.assertIn("json.encodeToString(presets.map(PresetLayerMigration::normalize))", store)
-                  self.assertIn('stringPreferencesKey("presets_json")', store)
-
-              def test_usb_audio_recovery_contract_exists(self):
-                  audio = read("audio/InstrumentAudioFocus.kt")
-                  vm = read("ui/MainViewModel.kt")
-                  self.assertIn("registerAudioDeviceCallback", audio)
-                  self.assertIn("resolveSmkUsbOutput", audio)
-                  self.assertIn("fun restartAudioEngine()", vm)
-                  self.assertIn("audioEngine.allNotesOff()", vm)
-
-          if __name__ == "__main__":
-              result = unittest.main(verbosity=2, exit=False)
-              raise SystemExit(0 if result.result.wasSuccessful() else 1)
-          PY
-
-      - name: Consolidate the verified Android source into main
-        if: success() && github.ref == 'refs/heads/main'
-        shell: bash
-        run: |
-          set -euo pipefail
-          if [[ "$PROJECT_DIR" == "$GITHUB_WORKSPACE" ]]; then
-            echo "Android source is already checked in at app/."
+          RUN_TESTS=false
+          RUN_LINT=false
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" || -z "${EVENT_BEFORE:-}" || "$EVENT_BEFORE" == "0000000000000000000000000000000000000000" ]]; then
+            RUN_TESTS=true
+            RUN_LINT=true
           else
-            cat > "$GITHUB_WORKSPACE/.gitignore" <<'EOF'
-          .gradle/
-          **/build/
-          local.properties
-          .idea/
-          .cxx/
-          .externalNativeBuild/
-          *.jks
-          EOF
-            cp -a "$PROJECT_DIR/app" "$GITHUB_WORKSPACE/app"
-            rm -f "$GITHUB_WORKSPACE/app/src/main/java/com/smk37/companion/ui/StageScreen.kt.orig"
-            cp -a "$PROJECT_DIR/gradle" "$GITHUB_WORKSPACE/gradle"
-            cp -a "$PROJECT_DIR/tools" "$GITHUB_WORKSPACE/tools"
-            cp "$PROJECT_DIR/build.gradle.kts" "$GITHUB_WORKSPACE/build.gradle.kts"
-            cp "$PROJECT_DIR/settings.gradle.kts" "$GITHUB_WORKSPACE/settings.gradle.kts"
-            cp "$PROJECT_DIR/gradle.properties" "$GITHUB_WORKSPACE/gradle.properties"
-            cp "$PROJECT_DIR/gradlew" "$GITHUB_WORKSPACE/gradlew"
-            chmod +x "$GITHUB_WORKSPACE/gradlew"
-            cd "$GITHUB_WORKSPACE"
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add .gitignore app gradle tools build.gradle.kts settings.gradle.kts gradle.properties gradlew
-            if ! git diff --cached --quiet; then
-              git commit -m "Consolidate verified SMK37 Android source 4.1.1 [skip ci]"
-              git push origin HEAD:main
+            CHANGED="$(git diff --name-only "$EVENT_BEFORE" "$GITHUB_SHA")"
+            if printf '%s\n' "$CHANGED" | grep -Eq '^(app/src/(main|test)/.*\.kt|tools/.*|gradle/.*|gradlew|gradle\.properties|build\.gradle\.kts|settings\.gradle\.kts)$'; then
+              RUN_TESTS=true
             fi
-            RELEASE_COMMIT="$(git rev-parse HEAD)"
-            echo "RELEASE_COMMIT=$RELEASE_COMMIT" >> "$GITHUB_ENV"
+            if printf '%s\n' "$CHANGED" | grep -Eq '^app/src/main/(java/.*/ui/|res/|AndroidManifest\.xml)|^app/src/main/java/.*/ui/|^app/src/main/AndroidManifest\.xml|^app/build\.gradle\.kts$|^gradle/|^settings\.gradle\.kts$|^build\.gradle\.kts$'; then
+              RUN_LINT=true
+            fi
           fi
-
+          echo "RUN_TESTS=$RUN_TESTS" >> "$GITHUB_ENV"
+          echo "RUN_LINT=$RUN_LINT" >> "$GITHUB_ENV"
+          echo "Affected checks: unit-tests=$RUN_TESTS lint=$RUN_LINT"
       - name: Verify source-level MIDI, audio and performance contracts
         shell: bash
         run: |
@@ -593,7 +162,15 @@ jobs:
           set -euo pipefail
           cd "$PROJECT_DIR"
           python3 "$PROJECT_DIR/tools/qa_contracts.py" | tee "$RUNNER_TEMP/source-contract-tests.log"
-          if ! gradle --no-daemon --build-cache --configuration-cache --parallel testDebugUnitTest lintDebug assembleDebug --stacktrace > "$RUNNER_TEMP/gradle-build.log" 2>&1; then
+          tasks=(assembleDebug)
+          if [[ "$RUN_TESTS" == "true" ]]; then
+            tasks+=(testDebugUnitTest)
+          fi
+          if [[ "$RUN_LINT" == "true" ]]; then
+            tasks+=(lintDebug)
+          fi
+          printf 'Gradle tasks: %s\\n' "${tasks[*]}"
+          if ! gradle --no-daemon --build-cache --configuration-cache --parallel "${tasks[@]}" --stacktrace > "$RUNNER_TEMP/gradle-build.log" 2>&1; then
             cat "$RUNNER_TEMP/gradle-build.log"
             exit 1
           fi
@@ -736,15 +313,6 @@ jobs:
           make_latest: ${{ steps.public-apk.outputs.signed == 'true' }}
           overwrite_files: true
           fail_on_unmatched_files: true
-
-      - name: Store the consolidated Android source for the next build
-        if: success()
-        uses: actions/upload-artifact@v4
-        with:
-          name: SMK37-Source-Internal
-          path: ${{ env.PROJECT_DIR }}/app
-          retention-days: 90
-          if-no-files-found: error
 
       - name: Upload signed Play Store AAB (internal build artifact)
         if: steps.release-signing.outputs.configured == 'true' && github.event_name == 'workflow_dispatch' && inputs.publish_release == true
