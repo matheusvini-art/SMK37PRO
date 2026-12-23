@@ -177,6 +177,7 @@ fun StageScreen(
     onScaleType: (String) -> Unit,
     onChordType: (String) -> Unit,
     onSelectSequencerPattern: (Int) -> Unit,
+    onCopySequencerPattern: () -> Unit,
     onToggleSequencerStep: (Int, Int) -> Unit,
     onClearSequencerPattern: () -> Unit,
     onToggleSequencerPlayback: () -> Unit,
@@ -261,6 +262,8 @@ fun StageScreen(
                         item {
                             PerformanceToolsSection(
                                 preset = preset,
+                                bpm = preset.bpm,
+                                onBpmChange = onBpmChange,
                                 sequencerPlaying = uiState.sequencerPlaying,
                                 sequencerStep = uiState.sequencerStep,
                                 onArpeggiatorEnabled = onArpeggiatorEnabled,
@@ -277,6 +280,7 @@ fun StageScreen(
                                 onScaleType = onScaleType,
                                 onChordType = onChordType,
                                 onSelectSequencerPattern = onSelectSequencerPattern,
+                                onCopySequencerPattern = onCopySequencerPattern,
                                 onToggleSequencerStep = onToggleSequencerStep,
                                 onClearSequencerPattern = onClearSequencerPattern,
                                 onToggleSequencerPlayback = onToggleSequencerPlayback
