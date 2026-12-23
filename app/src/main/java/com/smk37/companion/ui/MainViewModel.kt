@@ -104,6 +104,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private data class HeldPerformanceNote(val channel: Int, val note: Int, val velocity: Int)
     private val heldPerformanceNotes = linkedMapOf<Pair<Int, Int>, HeldPerformanceNote>()
+    private val performanceNotesLock = Any()
     private val chordNotesByInput = mutableMapOf<Pair<Int, Int>, List<Int>>()
     @Volatile private var activeArpeggioNote: HeldPerformanceNote? = null
     private var appArpeggiatorJob: Job? = null
@@ -473,7 +474,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun clearArpeggiatorHold() {
-        heldPerformanceNotes.clear()
+        synchronized(performanceNotesLock) { heldPerformanceNotes.clear() }
         stopAppArpeggiator(clearHeld = false)
     }
 
@@ -578,7 +579,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private fun refreshAppPerformancePlayback() {
         val preset = _uiState.value.activePreset
         if (preset.arpeggiatorEnabled || preset.noteRepeatEnabled) {
-            if (heldPerformanceNotes.isNotEmpty()) startAppArpeggiator()
+            if (synchronized(performanceNotesLock) { heldPerformanceNotes.isNotEmpty() }) startAppArpeggiator()
         } else {
             stopAppArpeggiator(clearHeld = true)
         }
@@ -588,11 +589,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (appArpeggiatorJob?.isActive == true) return
         appArpeggiatorJob = viewModelScope.launch(Dispatchers.Default) {
             var cursor = 0
+            var playing: HeldPerformanceNote? = null
             try {
                 while (isActive) {
                     val preset = _uiState.value.activePreset
                     if (!preset.arpeggiatorEnabled && !preset.noteRepeatEnabled) break
-                    val held = heldPerformanceNotes.values.toList().sortedBy { it.note }
+                    val held = synchronized(performanceNotesLock) {
+                        heldPerformanceNotes.values.toList().sortedBy { it.note }
+                    }
                     if (held.isEmpty()) break
                     val chordNotes = held.flatMap { PerformanceNoteProcessor.chordNotes(it.note, preset.chordType) }
                     val sequence = PerformanceNoteProcessor.arpeggioSequence(
@@ -609,13 +613,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         note = sequence[index],
                         velocity = held.getOrNull(index % held.size)?.velocity ?: held.last().velocity
                     )
-                    activeArpeggioNote?.let { audioEngine.noteOff(it.channel, it.note) }
-                    audioEngine.noteOn(current.channel, current.note, current.velocity)
-                    activeArpeggioNote = current
-                    _uiState.update { state ->
-                        val withoutPrevious = activeArpeggioNote?.let { state.activeNotes - it.note } ?: state.activeNotes
-                        state.copy(activeNotes = withoutPrevious + current.note)
+                    val previous = playing
+                    previous?.let { audioEngine.noteOff(it.channel, it.note) }
+                    if (previous != null) {
+                        _uiState.update { it.copy(activeNotes = it.activeNotes - previous.note) }
                     }
+                    audioEngine.noteOn(current.channel, current.note, current.velocity)
+                    playing = current
+                    activeArpeggioNote = current
+                    _uiState.update { it.copy(activeNotes = it.activeNotes + current.note) }
                     val division = if (preset.arpeggiatorEnabled) preset.arpeggiatorDivision else preset.noteRepeatDivision
                     val baseDelay = PerformanceNoteProcessor.stepDurationMs(preset.bpm, division)
                     val swingDelay = if (cursor % 2 == 1) baseDelay * preset.arpeggiatorSwing / 100 else 0L
@@ -623,22 +629,28 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     cursor++
                 }
             } finally {
-                activeArpeggioNote?.let { audioEngine.noteOff(it.channel, it.note) }
-                val previous = activeArpeggioNote
-                activeArpeggioNote = null
-                if (previous != null) _uiState.update { it.copy(activeNotes = it.activeNotes - previous.note) }
+                val toRelease = playing
+                if (toRelease != null && activeArpeggioNote == toRelease) {
+                    activeArpeggioNote = null
+                    audioEngine.noteOff(toRelease.channel, toRelease.note)
+                }
+                if (toRelease != null) {
+                    _uiState.update { it.copy(activeNotes = it.activeNotes - toRelease.note) }
+                }
             }
         }
     }
 
     private fun stopAppArpeggiator(clearHeld: Boolean) {
-        if (clearHeld) heldPerformanceNotes.clear()
+        if (clearHeld) synchronized(performanceNotesLock) { heldPerformanceNotes.clear() }
         appArpeggiatorJob?.cancel()
         appArpeggiatorJob = null
-        activeArpeggioNote?.let { audioEngine.noteOff(it.channel, it.note) }
         val previous = activeArpeggioNote
         activeArpeggioNote = null
-        if (previous != null) _uiState.update { it.copy(activeNotes = it.activeNotes - previous.note) }
+        if (previous != null) {
+            audioEngine.noteOff(previous.channel, previous.note)
+            _uiState.update { it.copy(activeNotes = it.activeNotes - previous.note) }
+        }
     }
 
     private fun performanceNoteOn(channel: Int, note: Int, velocity: Int) {
@@ -646,7 +658,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val mapped = PerformanceNoteProcessor.quantize(note, preset.scaleEnabled, preset.scaleRoot, preset.scaleType)
         val key = channel to note
         if (preset.arpeggiatorEnabled || preset.noteRepeatEnabled) {
-            heldPerformanceNotes[key] = HeldPerformanceNote(channel, mapped, velocity.coerceIn(1, 127))
+            synchronized(performanceNotesLock) { heldPerformanceNotes[key] = HeldPerformanceNote(channel, mapped, velocity.coerceIn(1, 127)) }
             startAppArpeggiator()
         } else {
             val chord = PerformanceNoteProcessor.chordNotes(mapped, preset.chordType)
@@ -660,8 +672,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val preset = _uiState.value.activePreset
         val key = channel to note
         if (preset.arpeggiatorEnabled || preset.noteRepeatEnabled) {
-            if (!preset.arpeggiatorHold) heldPerformanceNotes.remove(key)
-            if (heldPerformanceNotes.isEmpty()) stopAppArpeggiator(clearHeld = false)
+            val empty = synchronized(performanceNotesLock) {
+                if (!preset.arpeggiatorHold) heldPerformanceNotes.remove(key)
+                heldPerformanceNotes.isEmpty()
+            }
+            if (empty) stopAppArpeggiator(clearHeld = false)
         } else {
             val chord = chordNotesByInput.remove(key) ?: listOf(note)
             chord.forEach { audioEngine.noteOff(channel, it) }
