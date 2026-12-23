@@ -92,7 +92,8 @@ data class MainUiState(
     val rgbFavoriteModeIds: Set<String> = emptySet(),
     val onboardingComplete: Boolean = false,
     val sequencerPlaying: Boolean = false,
-    val sequencerStep: Int = -1
+    val sequencerStep: Int = -1,
+    val midiEventLog: List<String> = emptyList()
 ) {
     val activePreset: CompanionPreset
         get() = presets.firstOrNull { it.id == activePresetId }
@@ -1476,6 +1477,84 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     /** Immediately releases all local synth voices and latched chromatic pads. */
 
     /** Reopens the Oboe stream after Android/USB route changes while preserving the loaded synth and samples. */
+    fun testAudioOutput() {
+        val note = (84 downTo 76).firstOrNull { it !in _uiState.value.activeNotes } ?: 84
+        _uiState.update { it.copy(statusMessage = "Enviando tom de teste pela saída selecionada…") }
+        viewModelScope.launch(Dispatchers.IO) {
+            val started = runCatching { audioEngine.start() }.getOrDefault(false)
+            if (!started) {
+                _uiState.update { it.copy(audioEngineRunning = false, statusMessage = "Motor de áudio indisponível. Use REABRIR ÁUDIO e tente novamente.") }
+                return@launch
+            }
+            audioEngine.noteOn(0, note, 100)
+            _uiState.update { it.copy(audioEngineRunning = true, statusMessage = "Tom de teste enviado. Confirme se ouviu na saída selecionada.") }
+            delay(320L)
+            audioEngine.noteOff(0, note)
+        }
+    }
+
+    fun testLedOutput() {
+        val state = _uiState.value
+        if (!state.isMidiConnected) {
+            _uiState.update { it.copy(statusMessage = "Conecte o SMK-37 por MIDI antes de testar os LEDs físicos.") }
+            return
+        }
+        val original = Color(state.activePreset.pads.firstOrNull { it.padIndex == 0 }?.colorHex ?: 0xFFF2B968)
+        val testColor = Color(0xFF4DA3FF)
+        Smk37RgbProtocol.buildPadColorMessages(0, testColor).forEach { message ->
+            rgbWriteQueue.trySend(message)
+        }
+        _uiState.update { it.copy(statusMessage = "Teste RGB enviado ao PAD 1. A cor será restaurada automaticamente.") }
+        viewModelScope.launch {
+            delay(850L)
+            Smk37RgbProtocol.buildPadColorMessages(0, original).forEach { message ->
+                rgbWriteQueue.trySend(message)
+            }
+        }
+    }
+
+    fun buildDiagnosticsReport(): String {
+        val state = _uiState.value
+        val preset = state.activePreset
+        val generatedAt = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date())
+        return buildString {
+            appendLine("SMK37 COMPANION — RELATÓRIO DE DIAGNÓSTICO")
+            appendLine("Gerado em: $generatedAt")
+            appendLine("Versão: 4.0.2 (versionCode 38)")
+            appendLine()
+            appendLine("[CONEXÃO MIDI]")
+            appendLine("Conectado: ${state.isMidiConnected}")
+            appendLine("Dispositivo: ${state.connectedDeviceName ?: "Não identificado"}")
+            appendLine("USB MIDI habilitado: ${state.usbMidiEnabled}")
+            appendLine("Última mensagem: ${state.lastMidiInputMessage}")
+            appendLine()
+            appendLine("[ÁUDIO]")
+            appendLine("Motor ativo: ${state.audioEngineRunning}")
+            appendLine("Rota automática: saída USB identificada como SMK/M-VAVE quando presente; caso contrário, rota padrão do Android.")
+            appendLine("Confirmação física da saída/P2: requer teste manual.")
+            appendLine()
+            appendLine("[PRESET E CONTROLES]")
+            appendLine("Preset: ${preset.name}")
+            appendLine("Kit de pads: ${preset.padKitId}")
+            appendLine("Pads configurados: ${preset.pads.size}")
+            appendLine("Canal MIDI dos pads: ${state.padMidiChannel}")
+            appendLine("Nota-base dos pads: ${state.padBaseNote}")
+            appendLine("Programas das camadas: ${preset.layerPrograms}")
+            appendLine("Volumes das camadas: ${preset.layerVolumes}")
+            appendLine("Faders CC: ${state.faderCcNumbers}")
+            appendLine("Knobs K1-K8: ${state.globalMidiBindings}")
+            appendLine("Modo sequenciador ativo: ${preset.activeSequencerPattern + 1}")
+            appendLine()
+            appendLine("[HISTÓRICO MIDI — EVENTOS REAIS]")
+            if (state.midiEventLog.isEmpty()) appendLine("Nenhum evento recebido nesta sessão.")
+            else state.midiEventLog.forEach(::appendLine)
+            appendLine()
+            appendLine("[LIMITES DESTE RELATÓRIO]")
+            appendLine("O relatório registra o estado interno e os eventos MIDI observados pelo aplicativo.")
+            appendLine("Não mede latência acústica, não confirma o áudio no conector P2, nem confirma LEDs ou controles físicos sem teste no teclado.")
+        }
+    }
+
     fun restartAudioEngine() {
         if (audioRestartJob?.isActive == true) return
         _uiState.update { it.copy(audioEngineRunning = false, statusMessage = "Recuperando a saída de áudio…") }
@@ -2158,7 +2237,37 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { it.copy(statusMessage = null) }
     }
 
+    private fun recordMidiEvent(event: MidiEvent) {
+        val sourcePortIndex = when (event) {
+            is MidiEvent.NoteOn -> event.sourcePortIndex
+            is MidiEvent.NoteOff -> event.sourcePortIndex
+            is MidiEvent.ControlChange -> event.sourcePortIndex
+            is MidiEvent.ProgramChange -> event.sourcePortIndex
+            is MidiEvent.ChannelAftertouch -> event.sourcePortIndex
+            is MidiEvent.PolyAftertouch -> event.sourcePortIndex
+            is MidiEvent.PitchBend -> event.sourcePortIndex
+        }
+        val source = "PORTA ${sourcePortIndex + 1}"
+        val message = when (event) {
+            is MidiEvent.NoteOn -> "NOTE ON · nota ${event.note} · vel ${event.velocity} · CH ${event.channel + 1} · $source"
+            is MidiEvent.NoteOff -> "NOTE OFF · nota ${event.note} · CH ${event.channel + 1} · $source"
+            is MidiEvent.ControlChange -> "CC ${event.controller} · valor ${event.value} · CH ${event.channel + 1} · $source"
+            is MidiEvent.ProgramChange -> "PROGRAM CHANGE · programa ${event.program + 1} · CH ${event.channel + 1} · $source"
+            is MidiEvent.ChannelAftertouch -> "AFTERTOUCH · pressão ${event.pressure} · CH ${event.channel + 1} · $source"
+            is MidiEvent.PolyAftertouch -> "POLY AFTERTOUCH · nota ${event.note} · pressão ${event.pressure} · CH ${event.channel + 1} · $source"
+            is MidiEvent.PitchBend -> "PITCH BEND · valor ${event.value} · CH ${event.channel + 1} · $source"
+        }
+        val timestamp = java.text.SimpleDateFormat("HH:mm:ss.SSS", java.util.Locale.getDefault()).format(java.util.Date())
+        _uiState.update { state ->
+            state.copy(
+                lastMidiInputMessage = message,
+                midiEventLog = (listOf("$timestamp  $message") + state.midiEventLog).take(80)
+            )
+        }
+    }
+
     private fun handleMidiEvent(event: MidiEvent) {
+        recordMidiEvent(event)
         when (event) {
             is MidiEvent.NoteOn -> {
                 val state = _uiState.value

@@ -68,7 +68,7 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             SMK37CompanionTheme {
-                SMK37CompanionApp()
+                SMK37CompanionApp(instrumentAudioFocus)
             }
         }
     }
@@ -90,8 +90,11 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun SMK37CompanionApp(viewModel: MainViewModel = viewModel()) {
+private fun SMK37CompanionApp(audioFocus: InstrumentAudioFocus, viewModel: MainViewModel = viewModel()) {
     val uiState by viewModel.uiState.collectAsState()
+    val audioOutputRoutes by audioFocus.availableRoutes.collectAsState()
+    val selectedAudioRoute by audioFocus.selectedRoute.collectAsState()
+    val audioRouteStatus by audioFocus.routeStatus.collectAsState()
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
@@ -102,6 +105,7 @@ private fun SMK37CompanionApp(viewModel: MainViewModel = viewModel()) {
     var workspaceSection by remember { mutableStateOf(WorkspaceSection.TOCAR) }
     var onboardingStep by remember { mutableIntStateOf(0) }
     var exportBackupContents by remember { mutableStateOf<String?>(null) }
+    var pendingDiagnosticsReport by remember { mutableStateOf("") }
     var pendingBackupImport by remember { mutableStateOf<String?>(null) }
 
     val openStudio = {
@@ -199,6 +203,25 @@ private fun SMK37CompanionApp(viewModel: MainViewModel = viewModel()) {
                 }.onFailure {
                     android.util.Log.e("SMK37Backup", "Backup export failed", it)
                     withContext(Dispatchers.Main) { snackbarHostState.showSnackbar("Não foi possível salvar o backup.") }
+                }
+            }
+        }
+    }
+    val diagnosticsExportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("text/plain")
+    ) { uri: Uri? ->
+        if (uri != null) {
+            val payload = pendingDiagnosticsReport
+            coroutineScope.launch(Dispatchers.IO) {
+                runCatching {
+                    require(payload.isNotBlank())
+                    context.contentResolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)?.use { it.write(payload) }
+                        ?: error("Não foi possível criar o relatório")
+                }.onSuccess {
+                    withContext(Dispatchers.Main) { snackbarHostState.showSnackbar("Relatório de diagnóstico exportado.") }
+                }.onFailure {
+                    android.util.Log.e("SMK37Diagnostics", "Diagnostics report export failed", it)
+                    withContext(Dispatchers.Main) { snackbarHostState.showSnackbar("Não foi possível exportar o relatório.") }
                 }
             }
         }
@@ -446,6 +469,17 @@ private fun SMK37CompanionApp(viewModel: MainViewModel = viewModel()) {
                                     onToggleSequencerStep = viewModel::toggleSequencerStep,
                                     onClearSequencerPattern = viewModel::clearSequencerPattern,
                                     onToggleSequencerPlayback = viewModel::toggleSequencerPlayback,
+                                    onTestAudioOutput = viewModel::testAudioOutput,
+                                    audioOutputRoutes = audioOutputRoutes,
+                                    selectedAudioRouteId = selectedAudioRoute?.id,
+                                    audioRouteStatus = audioRouteStatus,
+                                    onSelectAudioRoute = audioFocus::selectOutputRoute,
+                                    onTestLedOutput = viewModel::testLedOutput,
+                                    onExportDiagnostics = {
+                                        pendingDiagnosticsReport = viewModel.buildDiagnosticsReport() +
+                                            "\nRota de áudio selecionada: " + audioRouteStatus + "\n"
+                                        diagnosticsExportLauncher.launch("SMK37-Diagnostico-${System.currentTimeMillis()}.txt")
+                                    },
                                     modifier = Modifier.fillMaxSize(),
                                     section = workspaceSection,
                                     onNavigate = selectWorkspaceSection

@@ -51,3 +51,32 @@ Manter uma única linha pública do produto, SMK37 Companion 4.0.2, com uma úni
 - Removidos do ramo principal os diretórios de patch numerados e o ZIP-base.
 - Padronizados README, workflow e nome do APK público.
 - Próxima etapa automática: consolidar o código Android em app/, executar testes/lint e publicar um único asset SMK37-Companion.apk.
+
+
+## Atualização de implementação e QA — 23/12/2026
+
+### Recursos adicionados na linha 4.0.2
+- Modo Show no app: lista de presets por setlist, seleção de uma música e reordenação com modo de edição explícito.
+- Funções internas de performance: Arpejador, Note Repeat, Scale e Chord, com parâmetros salvos por preset. As funções são processadas no aplicativo; não presumem mensagens dos botões especiais do SMK-37.
+- Sequenciador de bateria: 8 padrões, 64 passos por padrão, 16 faixas de pads, edição em páginas, cópia para o próximo padrão, limpeza e transporte Play/Stop. Tap Tempo atualiza o BPM do preset.
+- Diagnóstico no app: histórico de até 80 mensagens MIDI reais, teste de tom, teste RGB do pad 1, entrada para teste dos quatro faders e exportação de relatório TXT.
+- Rota de áudio: lista de saídas físicas Android, seleção manual persistida pelo tipo/nome e opção Automática. Dispositivos Bluetooth de áudio ficam fora do seletor para manter o Bluetooth dedicado ao MIDI; a rota automática prioriza USB SMK/M-VAVE e faz fallback para a rota padrão Android.
+- A correção do layout de DrumPadGrid preserva BoxWithConstraints onde a largura é efetivamente utilizada; o contêiner da grade não usa mais escopo de constraints sem leitura.
+
+### QA automatizado mais recente
+- Execução 51247462489 do GitHub Actions: **sucesso**.
+- Verificações de contrato de código, lint Android e assembleDebug: aprovados.
+- Essa execução não incluiu a tela Diagnóstico nem o seletor manual de áudio; essas alterações serão submetidas a uma nova execução separada.
+- O workflow mantém a publicação de Release/APK/AAB desabilitada por padrão. A publicação só ocorre por disparo manual com publish_release=true.
+- A verificação automatizada atual inclui testes de contrato em Python (stdlib), não testes unitários Kotlin/JUnit nem testes de integração em Android instrumentado.
+
+### O que continua sem comprovação ou incompleto
+- Nenhuma medição de latência real no SMK-37 Pro ou no Xiaomi 23073RPBFG; não declarar meta abaixo de 20 ms atingida.
+- Nenhum teste de 30 minutos, estabilidade de áudio/MIDI, 60 fps, TalkBack ou escala de fonte 130%.
+- Saída USB/P2, reconexão, LEDs, cores, brilho, taxa de atualização, botões e controles físicos continuam pendentes de confirmação no teclado físico.
+- O teste RGB atual envia uma cor ao primeiro pad e depois restaura a cor salva; não demonstra todos os modos/animações.
+- O mixer mantém quatro camadas com seleção de programa, oitava, volume e MIDI Learn. Pan, mute, solo, FX independentes por camada, modo temporário de efeitos, restauração automática do fader e bancos 5–8 ainda não estão completos.
+- A tela de Diagnóstico não substitui o monitoramento físico de botões proprietários. Só registra eventos MIDI efetivamente recebidos.
+- A biblioteca sonora usa o GeneralUser GS e packs licenciados identificados no LICENSES.md. Ainda não foi realizada curadoria completa por instrumento, nem validação de 4 camadas de velocity no piano.
+- O projeto não está pronto para publicação comercial/Play Store: assinatura de produção, AAB release, verificação final de 16 KB, política de privacidade publicada, Data Safety, screenshots e testes de hardware permanecem pendentes.
+

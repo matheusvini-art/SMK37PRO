@@ -11,6 +11,15 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
 import android.util.Log
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+data class AudioOutputRoute(
+    val id: Int,
+    val type: Int,
+    val label: String
+)
 
 /**
  * Keeps the low-latency instrument stream alive and follows USB audio hot-plug.
@@ -25,6 +34,15 @@ class InstrumentAudioFocus(context: Context) {
     private val routeThread = HandlerThread("SMK37-AudioRoute").apply { start() }
     private val routeHandler = Handler(routeThread.looper)
     private val engine = SharedAudioEngine.instance
+    private val routePreferences = appContext.getSharedPreferences("smk37_audio_route", Context.MODE_PRIVATE)
+    @Volatile private var manualRouteType = routePreferences.getInt("device_type", -1)
+    @Volatile private var manualRouteName = routePreferences.getString("device_name", null)
+    private val _availableRoutes = MutableStateFlow<List<AudioOutputRoute>>(emptyList())
+    val availableRoutes: StateFlow<List<AudioOutputRoute>> = _availableRoutes.asStateFlow()
+    private val _selectedRoute = MutableStateFlow<AudioOutputRoute?>(null)
+    val selectedRoute: StateFlow<AudioOutputRoute?> = _selectedRoute.asStateFlow()
+    private val _routeStatus = MutableStateFlow("Automática · SMK USB quando reconhecido")
+    val routeStatus: StateFlow<String> = _routeStatus.asStateFlow()
     private var request: AudioFocusRequest? = null
     private var retryTask: Runnable? = null
     private var routeTask: Runnable? = null
@@ -132,15 +150,83 @@ class InstrumentAudioFocus(context: Context) {
         routeHandler.postDelayed(task, 140L)
     }
 
+    private fun listSelectableOutputs(): List<AudioDeviceInfo> =
+        runCatching {
+            audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).filter {
+                it.isSink &&
+                    it.type != AudioDeviceInfo.TYPE_BLUETOOTH_A2DP &&
+                    it.type != AudioDeviceInfo.TYPE_BLUETOOTH_SCO
+            }
+        }.getOrDefault(emptyList())
+
+    /**
+     * Select a physical Android output by its device id. Passing null restores
+     * automatic SMK-USB-first routing. The preference is stored by device type/name
+     * because Android device ids are not stable across reconnection or reboot.
+     */
+    fun selectOutputRoute(deviceId: Int?) {
+        val outputs = runCatching {
+            listSelectableOutputs()
+        }.getOrDefault(emptyList())
+        if (deviceId == null) {
+            manualRouteType = -1
+            manualRouteName = null
+            routePreferences.edit().clear().apply()
+            _routeStatus.value = "Automática · SMK USB quando reconhecido; caso contrário, Android"
+            _selectedRoute.value = null
+            scheduleRouteRefresh(forceStart = true)
+            return
+        }
+        val selected = outputs.firstOrNull { it.id == deviceId } ?: run {
+            _routeStatus.value = "Saída não encontrada. Atualize a lista e tente novamente."
+            return
+        }
+        manualRouteType = selected.type
+        manualRouteName = selected.productName?.toString().orEmpty()
+        routePreferences.edit()
+            .putInt("device_type", selected.type)
+            .putString("device_name", manualRouteName)
+            .apply()
+        _routeStatus.value = "Preferida · ${routeLabel(selected)}"
+        scheduleRouteRefresh(forceStart = true)
+    }
+
+    private fun routeLabel(device: AudioDeviceInfo): String {
+        val product = device.productName?.toString()?.takeIf { it.isNotBlank() }
+        val type = when (device.type) {
+            AudioDeviceInfo.TYPE_BUILTIN_SPEAKER -> "Alto-falante"
+            AudioDeviceInfo.TYPE_BUILTIN_EARPIECE -> "Auricular"
+            AudioDeviceInfo.TYPE_WIRED_HEADPHONES -> "Fone P2"
+            AudioDeviceInfo.TYPE_WIRED_HEADSET -> "Headset P2"
+            AudioDeviceInfo.TYPE_USB_DEVICE -> "USB"
+            AudioDeviceInfo.TYPE_USB_HEADSET -> "Headset USB"
+            AudioDeviceInfo.TYPE_USB_ACCESSORY -> "Acessório USB"
+            AudioDeviceInfo.TYPE_BLUETOOTH_A2DP -> "Bluetooth A2DP"
+            AudioDeviceInfo.TYPE_HDMI -> "HDMI"
+            else -> "Saída de áudio"
+        }
+        return if (product == null) type else "$product · $type"
+    }
+
     private fun refreshRoute(forceStart: Boolean) {
         if (released) return
-        val outputs = runCatching {
-            audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).filter { it.isSink }
-        }.getOrDefault(emptyList())
+        val outputs = listSelectableOutputs()
         val signature = outputs.sortedBy { it.id }.joinToString("|") {
             "${it.id}:${it.type}:${it.productName}"
         }
-        val preferredId = resolveSmkUsbOutput(outputs)
+        val routes = outputs.map { AudioOutputRoute(it.id, it.type, routeLabel(it)) }
+            .sortedBy { it.label.lowercase() }
+        _availableRoutes.value = routes
+        val manualMatch = if (manualRouteType >= 0) outputs.firstOrNull {
+            it.type == manualRouteType && it.productName?.toString().orEmpty() == manualRouteName.orEmpty()
+        } else null
+        _selectedRoute.value = manualMatch?.let { AudioOutputRoute(it.id, it.type, routeLabel(it)) }
+        _routeStatus.value = when {
+            manualMatch != null -> "Preferida · ${routeLabel(manualMatch)}"
+            manualRouteType >= 0 -> "Preferida indisponível · fallback automático ativo"
+            else -> "Automática · SMK USB quando reconhecido; caso contrário, Android"
+        }
+        val preferredId = manualMatch?.id ?: resolveSmkUsbOutput(outputs)
         val changed = signature != lastOutputSignature || preferredId != lastPreferredDeviceId
         lastOutputSignature = signature
         lastPreferredDeviceId = preferredId

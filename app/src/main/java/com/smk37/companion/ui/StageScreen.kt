@@ -37,6 +37,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.smk37.companion.audio.AudioOutputRoute
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
@@ -47,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.smk37.companion.data.CompanionPreset
 import com.smk37.companion.ui.components.DrumPadGrid
+import com.smk37.companion.ui.components.DiagnosticsSection
 import com.smk37.companion.ui.components.EffectsSection
 import com.smk37.companion.ui.components.FaderLayerMixerSection
 import com.smk37.companion.ui.components.GlobalKnobControlSection
@@ -181,6 +183,13 @@ fun StageScreen(
     onToggleSequencerStep: (Int, Int) -> Unit,
     onClearSequencerPattern: () -> Unit,
     onToggleSequencerPlayback: () -> Unit,
+    onTestAudioOutput: () -> Unit,
+    audioOutputRoutes: List<AudioOutputRoute>,
+    selectedAudioRouteId: Int?,
+    audioRouteStatus: String,
+    onSelectAudioRoute: (Int?) -> Unit,
+    onTestLedOutput: () -> Unit,
+    onExportDiagnostics: () -> Unit,
     modifier: Modifier = Modifier,
     section: WorkspaceSection = WorkspaceSection.TOCAR,
     onNavigate: (WorkspaceSection) -> Unit = {}
@@ -365,6 +374,19 @@ fun StageScreen(
                         }
                     }
                     WorkspaceSection.AJUSTES -> {
+                        item {
+                            DiagnosticsSection(
+                                uiState = uiState,
+                                onTestAudio = onTestAudioOutput,
+                                onTestLed = onTestLedOutput,
+                                onTestFader = onTestFader,
+                                audioOutputRoutes = audioOutputRoutes,
+                                selectedAudioRouteId = selectedAudioRouteId,
+                                audioRouteStatus = audioRouteStatus,
+                                onSelectAudioRoute = onSelectAudioRoute,
+                                onExportReport = onExportDiagnostics
+                            )
+                        }
                         item {
                             SectionIntro("MIDI E CONTROLES", "Aprenda knobs e faders com o teclado conectado. O CC aprendido fica reservado ao controle selecionado.")
                             FaderLayerMixerSection(
