@@ -8,6 +8,7 @@
 #include <array>
 #include <cmath>
 #include <cwchar>
+#include <cwctype>
 #include <memory>
 #include <random>
 #include <set>
@@ -1705,7 +1706,7 @@ void openSoundFont(HWND window) {
 }
 
 void saveCustomPadPackSettings() {
-    const std::wstring ini = appDirectory() + L"\SMK37Pro.ini";
+    const std::wstring ini = appDirectory() + L"\\SMK37Pro.ini";
     WritePrivateProfileStringW(L"DrumPads", L"CustomPackDirectory", gCustomPadPackDirectory.c_str(), ini.c_str());
     WritePrivateProfileStringW(L"DrumPads", L"CustomPackName", gCustomPadPackName.c_str(), ini.c_str());
     WritePrivateProfileStringW(L"DrumPads", L"CustomPackActive", gCustomPadPackActive ? L"1" : L"0", ini.c_str());
@@ -1725,7 +1726,7 @@ void openCustomPadPack(HWND window) {
     if (!GetOpenFileNameW(&ofn)) return;
 
     std::wstring selectedFile(path);
-    const size_t slash = selectedFile.find_last_of(L"\/");
+    const size_t slash = selectedFile.find_last_of(L"\\/");
     const std::wstring fileName = slash == std::wstring::npos ? selectedFile : selectedFile.substr(slash + 1);
     std::wstring normalizedName = fileName;
     std::transform(normalizedName.begin(), normalizedName.end(), normalizedName.begin(),
@@ -1744,14 +1745,14 @@ void openCustomPadPack(HWND window) {
     }
 
     gCustomPadPackDirectory = directory;
-    const size_t nameSlash = directory.find_last_of(L"\/");
+    const size_t nameSlash = directory.find_last_of(L"\\/");
     gCustomPadPackName = nameSlash == std::wstring::npos ? directory : directory.substr(nameSlash + 1);
     if (gCustomPadPackName.empty()) gCustomPadPackName = L"Meu Pack WAV";
     gCustomPadPackLoaded = true;
     gCustomPadPackActive = true;
     gSelectedDrumKit = 20;
     gAudio->setDrumKit(gSelectedDrumKit, 13, 2);
-    const std::wstring ini = appDirectory() + L"\SMK37Pro.ini";
+    const std::wstring ini = appDirectory() + L"\\SMK37Pro.ini";
     WritePrivateProfileStringW(L"DrumPads", L"SelectedKit", L"20", ini.c_str());
     saveCustomPadPackSettings();
     gStatusMessage = L"Pack WAV importado: " + gCustomPadPackName + L" · 16 pads";
@@ -2425,7 +2426,7 @@ void showDrumKitMenu(HWND window, int x, int y) {
         gCustomPadPackActive = false;
         const auto& kit = DrumKitCatalog[static_cast<size_t>(gSelectedDrumKit)];
         if (gAudio) gAudio->setDrumKit(gSelectedDrumKit, kit.nativeKitId, kit.sampleBank);
-        const std::wstring ini = appDirectory() + L"\SMK37Pro.ini";
+        const std::wstring ini = appDirectory() + L"\\SMK37Pro.ini";
         const std::wstring kitValue = std::to_wstring(gSelectedDrumKit);
         WritePrivateProfileStringW(L"DrumPads", L"SelectedKit", kitValue.c_str(), ini.c_str());
         saveCustomPadPackSettings();
