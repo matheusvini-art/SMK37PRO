@@ -121,7 +121,7 @@ class Smk37SourceContracts(unittest.TestCase):
         effects = read("ui/components/LayerEffectsSection.kt")
         self.assertIn("WorkspaceSection.MIXER_E_FX ->", stage)
         self.assertIn("WorkspaceSection.EFEITOS ->", stage)
-        self.assertIn('EFEITOS("Efeitos", Icons.Default.Tune)', navigation)
+        self.assertIn('EFEITOS("Efeitos", "FX", Icons.Default.Tune)', navigation)
         self.assertIn("effectsWorkspaceTab", stage)
         self.assertIn('listOf("FX POR CAMADA", "FX MASTER")', stage)
         self.assertIn("when (effectsWorkspaceTab)", stage)
