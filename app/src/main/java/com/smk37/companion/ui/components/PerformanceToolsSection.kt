@@ -86,7 +86,7 @@ fun ShowModeSection(
                         Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             TextButton(onClick = { onSelectPreset(song.id) }, modifier = Modifier.heightIn(min = 48.dp)) {
                                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text("\x24{index + 1}. \x24{song.name}", color = if (song.id == activePresetId) LimeAccent else PureWhite, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Bold)
+                                    Text("${index + 1}. ${song.name}", color = if (song.id == activePresetId) LimeAccent else PureWhite, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Bold)
                                     Text(song.soundFontLabel, color = SoftGray, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 12.sp)
                                 }
                             }
@@ -168,10 +168,10 @@ fun PerformanceToolsSection(
                     modifier = Modifier.weight(1f), enabled = preset.arpeggiatorEnabled
                 )
             }
-            SettingSlider("Oitavas", preset.arpeggiatorOctaves.toFloat(), 1f..4f, "\x24{preset.arpeggiatorOctaves}", preset.arpeggiatorEnabled) {
+            SettingSlider("Oitavas", preset.arpeggiatorOctaves.toFloat(), 1f..4f, "${preset.arpeggiatorOctaves}", preset.arpeggiatorEnabled) {
                 onArpeggiatorOctaves(it.roundToInt())
             }
-            SettingSlider("Swing", preset.arpeggiatorSwing.toFloat(), 0f..50f, "\x24{preset.arpeggiatorSwing}%", preset.arpeggiatorEnabled) {
+            SettingSlider("Swing", preset.arpeggiatorSwing.toFloat(), 0f..50f, "${preset.arpeggiatorSwing}%", preset.arpeggiatorEnabled) {
                 onArpeggiatorSwing(it.roundToInt())
             }
             SettingLine(title = "HOLD", subtitle = "Mantém notas no arpejador após soltar as teclas") {
@@ -234,13 +234,13 @@ fun PerformanceToolsSection(
             ) {
                 (0 until 8).forEach { index ->
                     TextButton(onClick = { onSelectSequencerPattern(index) }, modifier = Modifier.heightIn(min = 48.dp)) {
-                        Text("P\x24{index + 1}", color = if (index == preset.activeSequencerPattern) LimeAccent else SoftGray, fontWeight = FontWeight.Bold)
+                        Text("P${index + 1}", color = if (index == preset.activeSequencerPattern) LimeAccent else SoftGray, fontWeight = FontWeight.Bold)
                     }
                 }
             }
             SettingSelect(
-                label = "Faixa de pad", value = "PAD \x24{selectedPad + 1}",
-                options = (0 until 16).map { "PAD \x24{it + 1}" },
+                label = "Faixa de pad", value = "PAD ${selectedPad + 1}",
+                options = (0 until 16).map { "PAD ${it + 1}" },
                 onSelect = { selectedPad = (it.substringAfter("PAD ").toIntOrNull()?.minus(1) ?: 0).coerceIn(0, 15) }
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -248,7 +248,7 @@ fun PerformanceToolsSection(
                 Spacer(Modifier.width(4.dp))
                 (0 until 4).forEach { page ->
                     TextButton(onClick = { stepPage = page }, modifier = Modifier.heightIn(min = 44.dp)) {
-                        Text("\x24{page + 1}", color = if (stepPage == page) LimeAccent else SoftGray, fontWeight = FontWeight.Bold)
+                        Text("${page + 1}", color = if (stepPage == page) LimeAccent else SoftGray, fontWeight = FontWeight.Bold)
                     }
                 }
                 Spacer(Modifier.weight(1f))
@@ -271,7 +271,7 @@ fun PerformanceToolsSection(
                                 ),
                                 contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
                                 shape = RoundedCornerShape(8.dp)
-                            ) { Text("\x24{step + 1}", fontWeight = FontWeight.Bold, fontSize = 12.sp) }
+                            ) { Text("${step + 1}", fontWeight = FontWeight.Bold, fontSize = 12.sp) }
                         }
                     }
                 }
