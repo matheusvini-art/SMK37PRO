@@ -236,6 +236,7 @@ jobs:
         with:
           gradle-version: "8.11.1"
 
+      # Restore the shared home tile component and Compose state delegates before Kotlin compilation.
       - name: Restore the Compose HomeAction helper used by the stage screen
         shell: bash
         run: |
