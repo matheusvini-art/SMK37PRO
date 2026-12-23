@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.smk37.companion.ui.theme.GraphiteBorder
 import com.smk37.companion.ui.theme.GraphiteSurface
 import com.smk37.companion.ui.theme.LimeAccent
@@ -81,7 +82,7 @@ fun WorkspaceNavigationRail(
                     )
                 }
                 Text("SMK37", color = PureWhite, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Black)
-                Text("STUDIO", color = LimeAccent, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 1.2f)
+                Text("STUDIO", color = LimeAccent, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
             }
         }
     ) {
