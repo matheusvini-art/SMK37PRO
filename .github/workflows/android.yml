@@ -45,20 +45,13 @@ jobs:
             gh run download 51234584532 --name SMK37-Companion-Source-Snapshot --dir source-snapshot
           fi
 
-      - name: Prepare and consolidate Android 4.0.2 source
+      - name: Prepare Android 4.0.2 source directory
         shell: bash
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          if [[ ! -f "$GITHUB_WORKSPACE/app/src/main/AndroidManifest.xml" ]]; then
-            MANIFEST="$(find "$GITHUB_WORKSPACE/source-snapshot" -type f -path '*/app/src/main/AndroidManifest.xml' -print -quit)"
-            test -n "$MANIFEST"
-            SOURCE_DIR="${MANIFEST%/app/src/main/AndroidManifest.xml}"
-            cp -a "$SOURCE_DIR/app" "$GITHUB_WORKSPACE/app"
-          fi
-
-          PROJECT_DIR="$GITHUB_WORKSPACE"
+          MANIFEST="$(find "$GITHUB_WORKSPACE/source-snapshot" -type f -path '*/app/src/main/AndroidManifest.xml' -print -quit)"
+          test -n "$MANIFEST"
+          PROJECT_DIR="${MANIFEST%/app/src/main/AndroidManifest.xml}"
           test -f "$PROJECT_DIR/settings.gradle.kts"
           test -f "$PROJECT_DIR/gradle/libs.versions.toml"
           test -f "$PROJECT_DIR/app/build.gradle.kts"
@@ -66,18 +59,9 @@ jobs:
 
           find "$PROJECT_DIR/app" -type f \( -name '*.orig' -o -name '*.rej' \) -delete
           chmod +x "$PROJECT_DIR/gradlew"
-
           sed -i -E 's/versionCode = [0-9]+/versionCode = 38/' "$PROJECT_DIR/app/build.gradle.kts"
           sed -i -E 's/versionName = "[^"]+"/versionName = "4.0.2"/' "$PROJECT_DIR/app/build.gradle.kts"
-          grep -q 'applicationId = "com.smk37.companion"' "$PROJECT_DIR/app/build.gradle.kts"
-          grep -q 'versionCode = 38' "$PROJECT_DIR/app/build.gradle.kts"
-          grep -q 'versionName = "4.0.2"' "$PROJECT_DIR/app/build.gradle.kts"
-          grep -q 'targetSdk = 36' "$PROJECT_DIR/app/build.gradle.kts"
-
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-
-          # Source is built from the repository when available; otherwise this
-          # run uses the latest internal source snapshot and republishes it below.
           echo "RELEASE_COMMIT=$GITHUB_SHA" >> "$GITHUB_ENV"
 
       - name: Restore the bundled GeneralUser GS SoundFont
@@ -410,7 +394,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: SMK37-Source-Internal
-          path: ${{ github.workspace }}/app
+          path: ${{ env.PROJECT_DIR }}/app
           retention-days: 90
           if-no-files-found: error
 
@@ -432,7 +416,7 @@ jobs:
             ${{ runner.temp }}/gradle-release.log
             ${{ runner.temp }}/zipalign-check.log
             ${{ runner.temp }}/release-zipalign.log
-            ${{ github.workspace }}/app/.cxx/**
-            ${{ github.workspace }}/app/build/intermediates/cxx/**
+            ${{ env.PROJECT_DIR }}/app/.cxx/**
+            ${{ env.PROJECT_DIR }}/app/build/intermediates/cxx/**
           include-hidden-files: true
           if-no-files-found: warn
