@@ -70,6 +70,27 @@ class Smk37SourceContracts(unittest.TestCase):
         for method in ("quantize(", "chordNotes(", "arpeggioSequence(", "stepDurationMs("):
             self.assertIn(method, processor)
 
+    def test_diagnostics_history_hardware_probes_and_export(self):
+        vm = read("ui/MainViewModel.kt")
+        state = vm[vm.index("data class MainUiState"):vm.index("class MainViewModel")]
+        stage = read("ui/StageScreen.kt")
+        activity = (ROOT / "app/src/main/java/com/smk37/companion/MainActivity.kt").read_text(encoding="utf-8")
+        diagnostics = read("ui/components/DiagnosticsSection.kt")
+        midi = read("midi/MidiController.kt")
+        self.assertIn("val midiEventLog: List<String>", state)
+        self.assertIn("private fun recordMidiEvent(event: MidiEvent)", vm)
+        self.assertIn("event.sourcePortIndex", vm)
+        self.assertIn("duplicateMidiWindowNanos", midi)
+        self.assertIn("fun testAudioOutput()", vm)
+        self.assertIn("fun testLedOutput()", vm)
+        self.assertIn("fun buildDiagnosticsReport()", vm)
+        self.assertIn("DiagnosticsSection(", stage)
+        self.assertIn("onExportDiagnostics: () -> Unit", stage)
+        self.assertIn("val diagnosticsExportLauncher", activity)
+        self.assertIn("onExportDiagnostics = {", activity)
+        self.assertIn("EXPORTAR RELATÓRIO DE DIAGNÓSTICO", diagnostics)
+        self.assertIn("TESTAR FADERS", diagnostics)
+
     def test_performance_controls_are_wired_end_to_end(self):
         vm = read("ui/MainViewModel.kt")
         stage = read("ui/StageScreen.kt")
