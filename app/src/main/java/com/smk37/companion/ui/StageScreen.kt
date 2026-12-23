@@ -47,10 +47,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.smk37.companion.data.CompanionPreset
+import com.smk37.companion.data.LayerFxPreset
 import com.smk37.companion.ui.components.DrumPadGrid
 import com.smk37.companion.ui.components.DiagnosticsSection
 import com.smk37.companion.ui.components.EffectsSection
 import com.smk37.companion.ui.components.FaderLayerMixerSection
+import com.smk37.companion.ui.components.LayerEffectsSection
 import com.smk37.companion.ui.components.GlobalKnobControlSection
 import com.smk37.companion.ui.components.PianoKeyboardPreview
 import com.smk37.companion.ui.components.PadKitLibrarySection
@@ -135,6 +137,8 @@ fun StageScreen(
     faderPans: List<Float>,
     faderMutes: List<Boolean>,
     faderSolos: List<Boolean>,
+    layerEffects: List<LayerFxPreset>,
+    onLayerEffectsChange: (Int, LayerFxPreset) -> Unit,
     onLayerVolumeChange: (Int, Float) -> Unit,
     onLayerPanChange: (Int, Float) -> Unit,
     onLayerMuteChange: (Int, Boolean) -> Unit,
@@ -206,10 +210,23 @@ fun StageScreen(
     val preset = uiState.activePreset
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val phone = maxWidth < 600.dp
+        val tabletPortrait = maxWidth >= 600.dp && maxWidth < 900.dp && maxHeight > maxWidth
         val landscapeLayout = maxWidth > maxHeight
-        val horizontalInset = if (phone) 12.dp else 22.dp
-        val contentWidth = if (phone) maxWidth else 1280.dp
-        val padHeight = (maxHeight * 0.54f).coerceIn(250.dp, 480.dp)
+        val horizontalInset = when {
+            phone -> 12.dp
+            tabletPortrait -> 18.dp
+            else -> 24.dp
+        }
+        val contentWidth = when {
+            phone -> maxWidth
+            tabletPortrait -> 860.dp
+            else -> 1280.dp
+        }
+        val padHeight = when {
+            phone -> (maxHeight * 0.48f).coerceIn(250.dp, 420.dp)
+            tabletPortrait -> (maxHeight * 0.46f).coerceIn(320.dp, 500.dp)
+            else -> (maxHeight * 0.54f).coerceIn(300.dp, 560.dp)
+        }
         Column(
             modifier = Modifier.fillMaxSize().padding(horizontal = horizontalInset, vertical = if (phone) 8.dp else 16.dp),
             verticalArrangement = Arrangement.spacedBy(if (phone) 10.dp else 16.dp)
@@ -243,38 +260,6 @@ fun StageScreen(
                                 onOpenStudio = onOpenStudio,
                                 phone = phone
                             )
-                        }
-                        item {
-                            Surface(
-                                modifier = Modifier.fillMaxWidth().height(padHeight),
-                                color = GraphiteSurface,
-                                shape = RoundedCornerShape(22.dp),
-                                border = androidx.compose.foundation.BorderStroke(1.dp, GraphiteBorder)
-                            ) {
-                                DrumPadGrid(
-                                    landscapeLayout = landscapeLayout,
-                                    showKitManagement = false,
-                                    pads = preset.pads,
-                                    lastTriggeredPad = uiState.lastTriggeredPad,
-                                    activePadFlashes = uiState.activePadFlashes,
-                                    animatedPadIndex = uiState.animatedPadIndex,
-                                    padMidiChannel = padMidiChannel,
-                                    padBaseNote = padBaseNote,
-                                    padKitId = preset.padKitId,
-                                    padPackLabels = preset.padPackSamples.filter { it.kitId == preset.padKitId }.associate { it.padIndex to it.label },
-                                    loadedPackSampleCount = preset.padPackSamples.count { it.kitId == preset.padKitId },
-                                    onSelectPadKit = onSelectPadKit,
-                                    onPadMidiChannelChange = onPadMidiChannelChange,
-                                    onPadBaseNoteChange = onPadBaseNoteChange,
-                                    onTriggerPad = onTriggerPad,
-                                    onReleasePad = onReleasePad,
-                                    onUpdatePadSettings = onUpdatePadSettings,
-                                    onPickWavForPad = onPickWavForPad,
-                                    onImportWavPack = onImportWavPack,
-                                    onPadVolumeChange = onPadVolumeChange,
-                                    modifier = Modifier.fillMaxSize().padding(8.dp)
-                                )
-                            }
                         }
                         item {
                             PerformanceToolsSection(
@@ -319,6 +304,41 @@ fun StageScreen(
                                 onSelectRhythmPack = onSelectRhythmPack
                             )
                         }
+                    }
+                    WorkspaceSection.PADS -> {
+                        item {
+                            SectionIntro("16 DRUM PADS", "Kits, WAVs e ajustes dos pads físicos em um espaço dedicado.")
+                            Surface(
+                                modifier = Modifier.fillMaxWidth().height(padHeight),
+                                color = GraphiteSurface,
+                                shape = RoundedCornerShape(22.dp),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, GraphiteBorder)
+                            ) {
+                                DrumPadGrid(
+                                    landscapeLayout = landscapeLayout,
+                                    showKitManagement = false,
+                                    pads = preset.pads,
+                                    lastTriggeredPad = uiState.lastTriggeredPad,
+                                    activePadFlashes = uiState.activePadFlashes,
+                                    animatedPadIndex = uiState.animatedPadIndex,
+                                    padMidiChannel = padMidiChannel,
+                                    padBaseNote = padBaseNote,
+                                    padKitId = preset.padKitId,
+                                    padPackLabels = preset.padPackSamples.filter { it.kitId == preset.padKitId }.associate { it.padIndex to it.label },
+                                    loadedPackSampleCount = preset.padPackSamples.count { it.kitId == preset.padKitId },
+                                    onSelectPadKit = onSelectPadKit,
+                                    onPadMidiChannelChange = onPadMidiChannelChange,
+                                    onPadBaseNoteChange = onPadBaseNoteChange,
+                                    onTriggerPad = onTriggerPad,
+                                    onReleasePad = onReleasePad,
+                                    onUpdatePadSettings = onUpdatePadSettings,
+                                    onPickWavForPad = onPickWavForPad,
+                                    onImportWavPack = onImportWavPack,
+                                    onPadVolumeChange = onPadVolumeChange,
+                                    modifier = Modifier.fillMaxSize().padding(8.dp)
+                                )
+                            }
+                        }
                         item {
                             PadKitLibrarySection(
                                 selectedKitId = preset.padKitId,
@@ -332,7 +352,7 @@ fun StageScreen(
                     }
                     WorkspaceSection.MIXER_E_FX -> {
                         item {
-                            SectionIntro("MIXER DAS CAMADAS", "Os quatro faders controlam piano acústico, synth/pad, piano elétrico e baixo.")
+                            SectionIntro("MIXER DAS CAMADAS", "Oito instrumentos independentes. Alterne os quatro faders entre os bancos 1–4 e 5–8.")
                             FaderLayerMixerSection(
                                 ccNumbers = faderCcNumbers,
                                 isMidiConnected = uiState.isMidiConnected,
@@ -372,7 +392,14 @@ fun StageScreen(
                             )
                         }
                         item {
-                            SectionIntro("EFEITOS E CENAS", "Ajuste a ambiência geral e salve o resultado em uma cena.")
+                            SectionIntro("INSERT FX POR INSTRUMENTO", "Cada camada tem Delay, Reverb, Chorus, Drive e EQ próprios, salvos no preset.")
+                            LayerEffectsSection(
+                                effects = layerEffects,
+                                onChange = onLayerEffectsChange
+                            )
+                        }
+                        item {
+                            SectionIntro("EFEITOS MASTER E CENAS", "Processamento global aplicado à soma final dos instrumentos e pads.")
                             EffectsSection(
                                 delayMix = delayMix, delayFeedback = delayFeedback, delayTimeMs = delayTimeMs,
                                 eqLowDb = eqLowDb, eqMidDb = eqMidDb, eqHighDb = eqHighDb,
@@ -581,16 +608,18 @@ private fun LicenseInfoSection() {
 @Composable
 private fun ScreenHeading(section: WorkspaceSection, phone: Boolean) {
     val title = when (section) {
-        WorkspaceSection.TOCAR -> "Tocar"
-        WorkspaceSection.SONS -> "Sons"
+        WorkspaceSection.TOCAR -> "Palco"
+        WorkspaceSection.SONS -> "Timbres"
+        WorkspaceSection.PADS -> "Drum Pads"
         WorkspaceSection.MIXER_E_FX -> "Mixer e FX"
-        WorkspaceSection.AJUSTES -> "Ajustes"
+        WorkspaceSection.AJUSTES -> "Sistema"
     }
     val subtitle = when (section) {
-        WorkspaceSection.TOCAR -> "Pads, conexão e controle de performance."
-        WorkspaceSection.SONS -> "Timbres, kits, samples e favoritos."
-        WorkspaceSection.MIXER_E_FX -> "Camadas, níveis e processamento de áudio."
-        WorkspaceSection.AJUSTES -> "MIDI, controles físicos, iluminação e licenças."
+        WorkspaceSection.TOCAR -> "Setlists e ferramentas para tocar ao vivo."
+        WorkspaceSection.SONS -> "Biblioteca de timbres, categorias e favoritos."
+        WorkspaceSection.PADS -> "Matriz 4×4, kits, samples e controles por pad."
+        WorkspaceSection.MIXER_E_FX -> "Oito camadas, quatro faders e insert FX independentes."
+        WorkspaceSection.AJUSTES -> "Conexão, MIDI, iluminação, diagnóstico e backup."
     }
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Text("SMK37 COMPANION", color = LimeAccent, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)

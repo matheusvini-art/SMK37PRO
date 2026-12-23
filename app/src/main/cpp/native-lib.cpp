@@ -227,6 +227,20 @@ Java_com_smk37_companion_audio_NativeAudioEngine_nativeSetLayerSolo(
     if (engine) engine->setLayerSolo(layerIndex, solo == JNI_TRUE);
 }
 
+JNIEXPORT void JNICALL
+Java_com_smk37_companion_audio_NativeAudioEngine_nativeSetLayerEffects(
+    JNIEnv* /*env*/, jobject /*thiz*/, jlong handle, jint layerIndex,
+    jfloat delayMix, jfloat delayFeedback, jint delayTimeMs,
+    jfloat reverbMix, jfloat reverbSize, jfloat reverbDamping,
+    jfloat chorusMix, jfloat chorusRate, jfloat drive, jfloat stereoWidth,
+    jfloat eqLowDb, jfloat eqMidDb, jfloat eqHighDb
+) {
+    AudioEngine* engine = getEngine(handle);
+    if (engine) engine->setLayerEffects(layerIndex, delayMix, delayFeedback, delayTimeMs,
+        reverbMix, reverbSize, reverbDamping, chorusMix, chorusRate, drive,
+        stereoWidth, eqLowDb, eqMidDb, eqHighDb);
+}
+
 JNIEXPORT jboolean JNICALL
 Java_com_smk37_companion_audio_NativeAudioEngine_nativeSetLayerProgram(
     JNIEnv* /*env*/, jobject /*thiz*/, jlong handle, jint layerIndex, jint programNumber

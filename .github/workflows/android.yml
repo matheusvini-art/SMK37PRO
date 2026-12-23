@@ -1,4 +1,4 @@
-name: SMK37 Companion 4.1.0 — Android Release
+name: SMK37 Companion 4.1.1 — Android Release
 
 on:
   push:
@@ -51,7 +51,7 @@ jobs:
             gh run download 51234584532 --name SMK37-Companion-Source-Snapshot --dir source-snapshot
           fi
 
-      - name: Prepare Android 4.1.0 source directory
+      - name: Prepare Android 4.1.1 source directory
         shell: bash
         run: |
           set -euo pipefail
@@ -69,8 +69,8 @@ jobs:
 
           find "$PROJECT_DIR/app" -type f \( -name '*.orig' -o -name '*.rej' \) -delete
           chmod +x "$PROJECT_DIR/gradlew"
-          sed -i -E 's/versionCode = [0-9]+/versionCode = 40/' "$PROJECT_DIR/app/build.gradle.kts"
-          sed -i -E 's/versionName = "[^"]+"/versionName = "4.1.0"/' "$PROJECT_DIR/app/build.gradle.kts"
+          sed -i -E 's/versionCode = [0-9]+/versionCode = 41/' "$PROJECT_DIR/app/build.gradle.kts"
+          sed -i -E 's/versionName = "[^"]+"/versionName = "4.1.1"/' "$PROJECT_DIR/app/build.gradle.kts"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           echo "RELEASE_COMMIT=$GITHUB_SHA" >> "$GITHUB_ENV"
 
@@ -555,7 +555,7 @@ jobs:
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add .gitignore app gradle tools build.gradle.kts settings.gradle.kts gradle.properties gradlew
             if ! git diff --cached --quiet; then
-              git commit -m "Consolidate verified SMK37 Android source 4.1.0 [skip ci]"
+              git commit -m "Consolidate verified SMK37 Android source 4.1.1 [skip ci]"
               git push origin HEAD:main
             fi
             RELEASE_COMMIT="$(git rev-parse HEAD)"
@@ -581,6 +581,10 @@ jobs:
           grep -q 'LAYER_COUNT = 8' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/PerformanceLayerCatalog.kt"
           grep -q 'object PresetLayerMigration' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/PresetLayerMigration.kt"
           grep -q 'fun setFaderLayerBank' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
+          grep -q 'void setLayerEffects' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.h"
+          grep -q 'renderLayerEffects' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
+          grep -q 'LayerEffectsSection' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/StageScreen.kt"
+          grep -q 'WorkspaceSection.PADS' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/StageScreen.kt"
           python3 "$PROJECT_DIR/tools/qa_mixer_contracts.py"
 
       - name: Run source contract checks, lint and build the installable debug APK
@@ -597,7 +601,7 @@ jobs:
           APK_PATH="$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK_PATH"
           "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 -v 4 "$APK_PATH" > "$RUNNER_TEMP/zipalign-check.log"
-          "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" manifest version-name "$APK_PATH" | grep -Fx "4.1.0"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" manifest version-name "$APK_PATH" | grep -Fx "4.1.1"
 
           NATIVE_CHECK_DIR="$RUNNER_TEMP/smk37-native-check"
           mkdir -p "$NATIVE_CHECK_DIR"
@@ -626,7 +630,7 @@ jobs:
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: SMK37-Companion-4.1.0-APK-Test
+          name: SMK37-Companion-4.1.1-APK-Test
           path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
           archive: false
           retention-days: 30
@@ -695,7 +699,7 @@ jobs:
             cp "$SIGNED_RELEASE_APK" "$RUNNER_TEMP/smk37-public-release/SMK37-Companion.apk"
             echo "signed=true" >> "$GITHUB_OUTPUT"
             cat > "$GITHUB_WORKSPACE/release-notes.md" <<'EOF'
-          ## SMK37 Companion 4.1.0
+          ## SMK37 Companion 4.1.1
 
           APK de lançamento assinado, com otimização R8 e recursos de release.
           O AAB correspondente é disponibilizado como artefato separado para publicação na Play Store.
@@ -706,7 +710,7 @@ jobs:
             cp "$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk" "$RUNNER_TEMP/smk37-public-release/SMK37-Companion.apk"
             echo "signed=false" >> "$GITHUB_OUTPUT"
             cat > "$GITHUB_WORKSPACE/release-notes.md" <<'EOF'
-          ## SMK37 Companion 4.1.0 — build de teste
+          ## SMK37 Companion 4.1.1 — build de teste
 
           Este APK é assinado com a chave de depuração temporária do GitHub Actions. Serve para instalação e avaliação, mas **não é um release de produção nem pode ser publicado na Play Store**. Uma atualização assinada com outra chave pode exigir desinstalar a versão anterior e pode apagar dados locais.
 
@@ -717,13 +721,13 @@ jobs:
           fi
           test -s "$RUNNER_TEMP/smk37-public-release/SMK37-Companion.apk"
 
-      - name: Publish the single SMK37 4.1.0 download
+      - name: Publish the single SMK37 4.1.1 download
         if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.publish_release == true
         uses: softprops/action-gh-release@v2
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
-          tag_name: v4.1.0
-          name: SMK37 Companion 4.1.0
+          tag_name: v4.1.1
+          name: SMK37 Companion 4.1.1
           target_commitish: ${{ env.RELEASE_COMMIT }}
           body_path: release-notes.md
           files: ${{ runner.temp }}/smk37-public-release/SMK37-Companion.apk
@@ -746,7 +750,7 @@ jobs:
         if: steps.release-signing.outputs.configured == 'true' && github.event_name == 'workflow_dispatch' && inputs.publish_release == true
         uses: actions/upload-artifact@v4
         with:
-          name: SMK37-Play-Store-AAB-4.1.0
+          name: SMK37-Play-Store-AAB-4.1.1
           path: ${{ env.SIGNED_RELEASE_AAB }}
           if-no-files-found: error
 
@@ -754,7 +758,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: SMK37-4.1.0-Build-Diagnostics
+          name: SMK37-4.1.1-Build-Diagnostics
           path: |
             ${{ runner.temp }}/gradle-build.log
             ${{ runner.temp }}/gradle-release.log

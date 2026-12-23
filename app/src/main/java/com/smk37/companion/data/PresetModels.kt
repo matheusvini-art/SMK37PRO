@@ -40,6 +40,23 @@ data class SequencerPattern(
 }
 
 @Serializable
+data class LayerFxPreset(
+    val delayMix: Float = 0.0f,
+    val delayFeedback: Float = 0.28f,
+    val delayTimeMs: Int = 360,
+    val reverbMix: Float = 0.0f,
+    val reverbSize: Float = 0.55f,
+    val reverbDamping: Float = 0.45f,
+    val chorusMix: Float = 0.0f,
+    val chorusRate: Float = 0.65f,
+    val drive: Float = 0.0f,
+    val stereoWidth: Float = 1.0f,
+    val eqLowDb: Float = 0.0f,
+    val eqMidDb: Float = 0.0f,
+    val eqHighDb: Float = 0.0f
+)
+
+@Serializable
 data class CompanionPreset(
     val id: String,
     val name: String,
@@ -82,6 +99,8 @@ data class CompanionPreset(
     val layerPans: List<Float> = List(8) { 0.5f },
     val layerMutes: List<Boolean> = List(8) { false },
     val layerSolos: List<Boolean> = List(8) { false },
+    /** Independent insert effects, stored separately for each melodic instrument. */
+    val layerEffects: List<LayerFxPreset> = List(8) { LayerFxPreset() },
     val delaySyncEnabled: Boolean = false,
     val delayDivision: String = "1/4",
     val eqLowDb: Float = 0f,

@@ -15,6 +15,7 @@ import com.smk37.companion.data.PerformanceLayerCatalog
 import com.smk37.companion.data.PresetDataStore
 import com.smk37.companion.data.FaderLayerAssignments
 import com.smk37.companion.data.LayerMixerRules
+import com.smk37.companion.data.LayerFxPreset
 import com.smk37.companion.midi.MidiController
 import com.smk37.companion.midi.MidiDeviceUi
 import com.smk37.companion.midi.MidiEvent
@@ -1286,6 +1287,37 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         scheduleLayerMixPersistence()
     }
 
+    fun setLayerEffects(layerIndex: Int, effects: LayerFxPreset) {
+        if (layerIndex !in 0 until PerformanceLayerCatalog.LAYER_COUNT) return
+        val safe = effects.copy(
+            delayMix = effects.delayMix.coerceIn(0f, 0.75f),
+            delayFeedback = effects.delayFeedback.coerceIn(0f, 0.82f),
+            delayTimeMs = effects.delayTimeMs.coerceIn(80, 900),
+            reverbMix = effects.reverbMix.coerceIn(0f, 0.65f),
+            reverbSize = effects.reverbSize.coerceIn(0f, 1f),
+            reverbDamping = effects.reverbDamping.coerceIn(0f, 1f),
+            chorusMix = effects.chorusMix.coerceIn(0f, 0.5f),
+            chorusRate = effects.chorusRate.coerceIn(0.10f, 2.5f),
+            drive = effects.drive.coerceIn(0f, 0.75f),
+            stereoWidth = effects.stereoWidth.coerceIn(0.65f, 1.35f),
+            eqLowDb = effects.eqLowDb.coerceIn(-9f, 9f),
+            eqMidDb = effects.eqMidDb.coerceIn(-9f, 9f),
+            eqHighDb = effects.eqHighDb.coerceIn(-9f, 9f)
+        )
+        audioEngine.setLayerEffects(
+            layerIndex, safe.delayMix, safe.delayFeedback, safe.delayTimeMs,
+            safe.reverbMix, safe.reverbSize, safe.reverbDamping,
+            safe.chorusMix, safe.chorusRate, safe.drive, safe.stereoWidth,
+            safe.eqLowDb, safe.eqMidDb, safe.eqHighDb
+        )
+        val values = _uiState.value.activePreset.layerEffects.toMutableList().also {
+            while (it.size < PerformanceLayerCatalog.LAYER_COUNT) it.add(LayerFxPreset())
+            it[layerIndex] = safe
+        }
+        updateActivePreset { it.copy(layerEffects = values) }
+        scheduleLayerMixPersistence()
+    }
+
     private fun scheduleLayerMixPersistence() {
         layerMixPersistJob?.cancel()
         layerMixPersistJob = viewModelScope.launch { delay(350L); persistCurrentState() }
@@ -1303,6 +1335,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         audioEngine.setDrive(preset.drive)
         audioEngine.setStereoWidth(preset.stereoWidth)
         audioEngine.setEqualizer(preset.eqLowDb, preset.eqMidDb, preset.eqHighDb)
+        for (layer in 0 until PerformanceLayerCatalog.LAYER_COUNT) {
+            val fx = preset.layerEffects.getOrNull(layer) ?: LayerFxPreset()
+            audioEngine.setLayerEffects(
+                layer, fx.delayMix, fx.delayFeedback, fx.delayTimeMs,
+                fx.reverbMix, fx.reverbSize, fx.reverbDamping,
+                fx.chorusMix, fx.chorusRate, fx.drive, fx.stereoWidth,
+                fx.eqLowDb, fx.eqMidDb, fx.eqHighDb
+            )
+        }
     }
 
     private fun updateEffects(transform: (CompanionPreset) -> CompanionPreset) {

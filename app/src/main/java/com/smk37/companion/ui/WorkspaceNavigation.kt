@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.Settings
@@ -37,10 +38,11 @@ import com.smk37.companion.ui.theme.PureWhite
 import com.smk37.companion.ui.theme.SoftGray
 
 enum class WorkspaceSection(val label: String, val icon: ImageVector) {
-    TOCAR("Tocar", Icons.Default.Home),
-    SONS("Sons", Icons.Default.LibraryMusic),
-    MIXER_E_FX("Mixer e FX", Icons.Default.GraphicEq),
-    AJUSTES("Ajustes", Icons.Default.Settings)
+    TOCAR("Palco", Icons.Default.Home),
+    SONS("Timbres", Icons.Default.LibraryMusic),
+    PADS("Pads", Icons.Default.GridView),
+    MIXER_E_FX("Mixer", Icons.Default.GraphicEq),
+    AJUSTES("Sistema", Icons.Default.Settings)
 }
 
 @Composable

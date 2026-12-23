@@ -22,7 +22,7 @@ class LayerMixerContracts(unittest.TestCase):
             self.assertIn("fun " + method, vm)
         for field in ("faderPans", "faderMutes", "faderSolos"):
             self.assertIn(field, vm)
-        for method in ("setLayerPan(index", "setLayerMute(index", "setLayerSolo(index"):
+        for method in ("fun setLayerPan(", "fun setLayerMute(", "fun setLayerSolo("):
             self.assertIn(method, vm)
 
     def test_compose_controls_are_wired_to_viewmodel(self):
@@ -69,6 +69,36 @@ class LayerMixerContracts(unittest.TestCase):
         self.assertIn("ATMOSFERA", mixer)
         self.assertIn("selectedBank: Int", mixer)
         self.assertIn("targetLayer !in 0 until LAYER_COUNT", assignment)
+
+    def test_insert_fx_are_independent_and_saved_per_instrument(self):
+        model = source("data/PresetModels.kt")
+        vm = source("ui/MainViewModel.kt")
+        native = source("audio/NativeAudioEngine.kt")
+        stage = source("ui/StageScreen.kt")
+        main = (ROOT / "app/src/main/java/com/smk37/companion/MainActivity.kt").read_text(encoding="utf-8")
+        header = (ROOT / "app/src/main/cpp/AudioEngine.h").read_text(encoding="utf-8")
+        cpp = (ROOT / "app/src/main/cpp/AudioEngine.cpp").read_text(encoding="utf-8")
+        jni = (ROOT / "app/src/main/cpp/native-lib.cpp").read_text(encoding="utf-8")
+        self.assertIn("data class LayerFxPreset", model)
+        self.assertIn("layerEffects: List<LayerFxPreset>", model)
+        self.assertIn("fun setLayerEffects(", vm)
+        self.assertIn("preset.layerEffects.getOrNull(layer)", vm)
+        self.assertIn("fun setLayerEffects(", native)
+        self.assertIn("nativeSetLayerEffects", jni)
+        self.assertIn("void setLayerEffects(", header)
+        self.assertIn("void AudioEngine::renderLayerEffects", cpp)
+        self.assertIn("renderLayerEffects(layer", cpp)
+        self.assertIn("tsf_copy(mTsf)", cpp)
+        self.assertIn("LayerEffectsSection(", stage)
+        self.assertIn("onLayerEffectsChange = viewModel::setLayerEffects", main)
+
+    def test_pads_have_a_dedicated_workspace_without_removing_grid(self):
+        navigation = source("ui/WorkspaceNavigation.kt")
+        stage = source("ui/StageScreen.kt")
+        self.assertIn('PADS("Pads"', navigation)
+        self.assertIn("WorkspaceSection.PADS ->", stage)
+        self.assertIn("DrumPadGrid(", stage)
+        self.assertIn("PadKitLibrarySection(", stage)
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

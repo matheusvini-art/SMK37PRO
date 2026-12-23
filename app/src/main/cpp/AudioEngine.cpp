@@ -475,9 +475,34 @@ AudioEngine::~AudioEngine() {
     stop();
     stopRecording();
     std::lock_guard<std::mutex> lock(mSynthMutex);
+    closeLayerSynthsLocked();
     if (mTsf) {
         tsf_close(mTsf);
         mTsf = nullptr;
+    }
+}
+
+void AudioEngine::closeLayerSynthsLocked() {
+    for (auto& synth : mLayerTsfs) {
+        if (synth) {
+            tsf_close(synth);
+            synth = nullptr;
+        }
+    }
+}
+
+void AudioEngine::rebuildLayerSynthsLocked() {
+    closeLayerSynthsLocked();
+    if (!mTsf) return;
+    for (int layer = 0; layer < NUM_LAYERS; ++layer) {
+        tsf* synth = tsf_copy(mTsf);
+        if (!synth) {
+            LOGE("Could not allocate independent SoundFont synth for layer %d", layer);
+            continue;
+        }
+        tsf_set_output(synth, TSF_STEREO_INTERLEAVED,
+                       mSampleRate > 0 ? mSampleRate : 48000, 0.0f);
+        mLayerTsfs[layer] = synth;
     }
 }
 
@@ -548,6 +573,29 @@ bool AudioEngine::start() {
     mSampleRate = mStream->getSampleRate();
     mChannelCount = mStream->getChannelCount();
 
+    // Pre-allocate each insert bus outside the real-time callback.
+    const size_t scratchFrames = static_cast<size_t>(std::max(1024, mStream->getBufferCapacityInFrames()));
+    const size_t delayFrames = static_cast<size_t>(std::max(16, mSampleRate * 95 / 100));
+    const size_t reverbLineFrames = static_cast<size_t>(std::max(16, mSampleRate * 30 / 100));
+    const size_t chorusFrames = static_cast<size_t>(std::max(16, mSampleRate / 20));
+    for (int layer = 0; layer < NUM_LAYERS; ++layer) {
+        mLayerRenderBuffers[layer].assign(scratchFrames * 2u, 0.0f);
+        auto& fx = mLayerFx[layer];
+        fx.delayBuffer.assign(delayFrames * 2u, 0.0f);
+        fx.reverbBuffer.assign(reverbLineFrames * 2u * 4u, 0.0f);
+        fx.chorusBuffer.assign(chorusFrames * 2u, 0.0f);
+        fx.delayWriteFrame = 0;
+        fx.reverbWriteFrame = 0;
+        fx.chorusWriteFrame = 0;
+        fx.chorusPhase = 0.0;
+        fx.reverbFilterState = {};
+        fx.eqLowState = {};
+        fx.eqUpperState = {};
+        fx.eqLowGainCurrent = 1.0f;
+        fx.eqMidGainCurrent = 1.0f;
+        fx.eqHighGainCurrent = 1.0f;
+    }
+
     // Two bursts are Oboe's usual low-latency starting point. The previous
     // default buffer could be several bursts larger and make live MIDI feel soft.
     // Oboe clamps this request to the stream's supported capacity on each device.
@@ -572,8 +620,9 @@ bool AudioEngine::start() {
 
     {
         std::lock_guard<std::mutex> synthLock(mSynthMutex);
-        if (mTsf) {
-            tsf_set_output(mTsf, TSF_STEREO_INTERLEAVED, mSampleRate, 0.0f);
+        if (mTsf) tsf_set_output(mTsf, TSF_STEREO_INTERLEAVED, mSampleRate, 0.0f);
+        for (auto* synth : mLayerTsfs) {
+            if (synth) tsf_set_output(synth, TSF_STEREO_INTERLEAVED, mSampleRate, 0.0f);
         }
     }
 
@@ -611,10 +660,10 @@ bool AudioEngine::loadSoundFontFromPath(const std::string& path) {
     tsf_set_output(loaded, TSF_STEREO_INTERLEAVED, mSampleRate > 0 ? mSampleRate : 48000, 0.0f);
 
     std::lock_guard<std::mutex> lock(mSynthMutex);
-    if (mTsf) {
-        tsf_close(mTsf);
-    }
+    closeLayerSynthsLocked();
+    if (mTsf) tsf_close(mTsf);
     mTsf = loaded;
+    rebuildLayerSynthsLocked();
     mCurrentPresetIndex = 0;
     const int presetCount = tsf_get_presetcount(mTsf);
     if (presetCount > 0) {
@@ -639,10 +688,10 @@ bool AudioEngine::loadSoundFontFromBytes(const uint8_t* data, size_t size) {
     tsf_set_output(loaded, TSF_STEREO_INTERLEAVED, mSampleRate > 0 ? mSampleRate : 48000, 0.0f);
 
     std::lock_guard<std::mutex> lock(mSynthMutex);
-    if (mTsf) {
-        tsf_close(mTsf);
-    }
+    closeLayerSynthsLocked();
+    if (mTsf) tsf_close(mTsf);
     mTsf = loaded;
+    rebuildLayerSynthsLocked();
     mCurrentPresetIndex = 0;
     const int presetCount = tsf_get_presetcount(mTsf);
     if (presetCount > 0) {
@@ -677,6 +726,7 @@ void AudioEngine::selectPreset(int index) {
     if (index >= 0 && index < count) {
         mCurrentPresetIndex = index;
         tsf_note_off_all(mTsf);
+        for (auto* synth : mLayerTsfs) if (synth) tsf_note_off_all(synth);
         for (int channel = 0; channel < 16; ++channel) {
             tsf_channel_set_presetindex(mTsf, channel, index);
         }
@@ -688,24 +738,24 @@ void AudioEngine::selectPreset(int index) {
 void AudioEngine::applyPerformanceLayerPresetsLocked() {
     if (!mTsf) return;
 
-    // Each fader owns an independent General MIDI program. Layer 1 may follow
-    // the currently selected SoundFont preset (-1) until the user chooses a piano.
+    // Every layer uses an independent TinySoundFont playback instance.
+    // tsf_copy shares the SF2 sample data but isolates voices and channel state.
     for (int layer = 0; layer < NUM_LAYERS; ++layer) {
+        tsf* synth = mLayerTsfs[layer];
+        if (!synth) continue;
         const int program = mLayerPrograms[layer];
         if (layer == 0 && program < 0) {
-            tsf_channel_set_presetindex(mTsf, layer, mCurrentPresetIndex);
-        } else if (!tsf_channel_set_presetnumber(mTsf, layer, program, 0)) {
-            // Custom SoundFonts may omit a GM program. Fall back safely.
-            tsf_channel_set_presetindex(mTsf, layer, mCurrentPresetIndex);
+            tsf_channel_set_presetindex(synth, 0, mCurrentPresetIndex);
+        } else if (!tsf_channel_set_presetnumber(synth, 0, program, 0)) {
+            tsf_channel_set_presetindex(synth, 0, mCurrentPresetIndex);
         }
-        const float layerVolume = effectiveLayerVolume(layer);
-        const float layerPan = std::clamp(mLayerPans[layer].load(), 0.0f, 1.0f);
-        tsf_channel_set_volume(mTsf, layer, layerVolume);
-        tsf_channel_set_pan(mTsf, layer, layerPan);
-        mLayerAppliedVolumes[layer] = layerVolume;
-        mLayerAppliedPans[layer] = layerPan;
-        // Keep the modulation wheel musical: up to +/- 25 cents of vibrato.
-        tsf_channel_set_pitchrange(mTsf, layer, 0.25f);
+        const float volume = effectiveLayerVolume(layer);
+        const float pan = std::clamp(mLayerPans[layer].load(), 0.0f, 1.0f);
+        tsf_channel_set_volume(synth, 0, volume);
+        tsf_channel_set_pan(synth, 0, pan);
+        tsf_channel_set_pitchrange(synth, 0, 0.25f);
+        mLayerAppliedVolumes[layer] = volume;
+        mLayerAppliedPans[layer] = pan;
     }
 }
 
@@ -875,18 +925,39 @@ void AudioEngine::setLayerSolo(int layerIndex, bool solo) {
     mLayerSolo[layerIndex].store(solo, std::memory_order_release);
 }
 
+void AudioEngine::setLayerEffects(int layerIndex, float delayMix, float delayFeedback, int delayTimeMs,
+                                  float reverbMix, float reverbSize, float reverbDamping,
+                                  float chorusMix, float chorusRate, float drive, float stereoWidth,
+                                  float eqLowDb, float eqMidDb, float eqHighDb) {
+    if (layerIndex < 0 || layerIndex >= NUM_LAYERS) return;
+    auto& fx = mLayerFx[layerIndex];
+    fx.delayMix.store(std::clamp(delayMix, 0.0f, 0.75f), std::memory_order_relaxed);
+    fx.delayFeedback.store(std::clamp(delayFeedback, 0.0f, 0.82f), std::memory_order_relaxed);
+    fx.delayTimeMs.store(std::clamp(delayTimeMs, 80, 900), std::memory_order_relaxed);
+    fx.reverbMix.store(std::clamp(reverbMix, 0.0f, 0.65f), std::memory_order_relaxed);
+    fx.reverbSize.store(std::clamp(reverbSize, 0.0f, 1.0f), std::memory_order_relaxed);
+    fx.reverbDamping.store(std::clamp(reverbDamping, 0.0f, 1.0f), std::memory_order_relaxed);
+    fx.chorusMix.store(std::clamp(chorusMix, 0.0f, 0.5f), std::memory_order_relaxed);
+    fx.chorusRate.store(std::clamp(chorusRate, 0.10f, 2.50f), std::memory_order_relaxed);
+    fx.drive.store(std::clamp(drive, 0.0f, 0.75f), std::memory_order_relaxed);
+    fx.stereoWidth.store(std::clamp(stereoWidth, 0.65f, 1.35f), std::memory_order_relaxed);
+    fx.eqLowDb.store(std::clamp(eqLowDb, -9.0f, 9.0f), std::memory_order_relaxed);
+    fx.eqMidDb.store(std::clamp(eqMidDb, -9.0f, 9.0f), std::memory_order_relaxed);
+    fx.eqHighDb.store(std::clamp(eqHighDb, -9.0f, 9.0f), std::memory_order_relaxed);
+}
+
 bool AudioEngine::setLayerProgram(int layerIndex, int programNumber) {
     if (layerIndex < 0 || layerIndex >= NUM_LAYERS || programNumber < -1 || programNumber > 127) return false;
     if (programNumber == -1 && layerIndex != 0) return false;
     std::lock_guard<std::mutex> lock(mSynthMutex);
-    if (mTsf) {
-        if (layerIndex == 0 && programNumber == -1) {
-            tsf_channel_set_presetindex(mTsf, 0, mCurrentPresetIndex);
-        } else if (!tsf_channel_set_presetnumber(mTsf, layerIndex, programNumber, 0)) {
-            return false;
-        }
-        tsf_channel_set_volume(mTsf, layerIndex, effectiveLayerVolume(layerIndex));
-        tsf_channel_set_pan(mTsf, layerIndex, mLayerPans[layerIndex].load());
+    tsf* synth = mLayerTsfs[layerIndex];
+    if (synth) {
+        const bool ok = (layerIndex == 0 && programNumber == -1)
+            ? (tsf_channel_set_presetindex(synth, 0, mCurrentPresetIndex) != 0)
+            : (tsf_channel_set_presetnumber(synth, 0, programNumber, 0) != 0);
+        if (!ok) return false;
+        tsf_channel_set_volume(synth, 0, effectiveLayerVolume(layerIndex));
+        tsf_channel_set_pan(synth, 0, mLayerPans[layerIndex].load());
     }
     mLayerPrograms[layerIndex] = programNumber;
     return true;
@@ -1073,7 +1144,7 @@ void AudioEngine::noteOn(int channel, int note, int velocity) {
                 transposed + (mLayerOctaveShifts[layer].load() * 12), 0, 127
             );
             mLayerLastNotes[layer][note] = layerNote;
-            tsf_channel_note_on(mTsf, layer, layerNote, velFloat);
+            if (mLayerTsfs[layer]) tsf_channel_note_on(mLayerTsfs[layer], 0, layerNote, velFloat);
         }
     }
 }
@@ -1129,7 +1200,7 @@ void AudioEngine::noteOff(int channel, int note) {
             const int layerNote = lastNote >= 0 ? lastNote : std::clamp(
                 transposed + (mLayerOctaveShifts[layer].load() * 12), 0, 127
             );
-            tsf_channel_note_off(mTsf, layer, layerNote);
+            if (mLayerTsfs[layer]) tsf_channel_note_off(mLayerTsfs[layer], 0, layerNote);
             mLayerLastNotes[layer][note] = -1;
         }
     }
@@ -1152,7 +1223,7 @@ void AudioEngine::controlChange(int channel, int controller, int value) {
         tsf_channel_midi_control(mTsf, channel, controller, value);
     } else {
         for (int layer = 0; layer < NUM_LAYERS; ++layer) {
-            tsf_channel_midi_control(mTsf, layer, controller, value);
+            if (mLayerTsfs[layer]) tsf_channel_midi_control(mLayerTsfs[layer], 0, controller, value);
         }
     }
 }
@@ -1160,9 +1231,8 @@ void AudioEngine::controlChange(int channel, int controller, int value) {
 void AudioEngine::allNotesOff() {
     {
         std::lock_guard<std::mutex> lock(mSynthMutex);
-        if (mTsf) {
-            tsf_note_off_all(mTsf);
-        }
+        if (mTsf) tsf_note_off_all(mTsf);
+        for (auto* synth : mLayerTsfs) if (synth) tsf_note_off_all(synth);
         for (auto& layerNotes : mLayerLastNotes) layerNotes.fill(-1);
     }
     {
@@ -1363,6 +1433,141 @@ void AudioEngine::recordingWriterLoop() {
     }
 }
 
+void AudioEngine::renderLayerEffects(int layerIndex, float* stereo, int32_t numFrames) {
+    if (layerIndex < 0 || layerIndex >= NUM_LAYERS || !stereo || numFrames <= 0) return;
+    auto& fx = mLayerFx[layerIndex];
+    const size_t delayCapacity = fx.delayBuffer.size() / 2u;
+    const size_t reverbLineCapacity = fx.reverbBuffer.size() / 8u;
+    const size_t chorusCapacity = fx.chorusBuffer.size() / 2u;
+    if (delayCapacity < 4 || reverbLineCapacity < 4 || chorusCapacity < 4) return;
+
+    const float delayMix = fx.delayMix.load(std::memory_order_relaxed);
+    const float feedback = fx.delayFeedback.load(std::memory_order_relaxed);
+    const int delayMs = fx.delayTimeMs.load(std::memory_order_relaxed);
+    const float reverbMix = fx.reverbMix.load(std::memory_order_relaxed);
+    const float reverbSize = fx.reverbSize.load(std::memory_order_relaxed);
+    const float damping = 0.12f + fx.reverbDamping.load(std::memory_order_relaxed) * 0.72f;
+    const float chorusMix = fx.chorusMix.load(std::memory_order_relaxed);
+    const float chorusRate = fx.chorusRate.load(std::memory_order_relaxed);
+    const float drive = fx.drive.load(std::memory_order_relaxed);
+    const float width = fx.stereoWidth.load(std::memory_order_relaxed);
+
+    const float lowGain = std::pow(10.0f, fx.eqLowDb.load(std::memory_order_relaxed) / 20.0f);
+    const float midGain = std::pow(10.0f, fx.eqMidDb.load(std::memory_order_relaxed) / 20.0f);
+    const float highGain = std::pow(10.0f, fx.eqHighDb.load(std::memory_order_relaxed) / 20.0f);
+    const float lowAlpha = 1.0f - std::exp(-2.0f * static_cast<float>(kPi) * 180.0f /
+                                          static_cast<float>(std::max(1, mSampleRate)));
+    const float upperAlpha = 1.0f - std::exp(-2.0f * static_cast<float>(kPi) * 2600.0f /
+                                            static_cast<float>(std::max(1, mSampleRate)));
+    const float gainSmooth = 1.0f - std::exp(-1.0f / (0.02f * static_cast<float>(std::max(1, mSampleRate))));
+    const size_t delayFrames = std::clamp<size_t>(
+        static_cast<size_t>(static_cast<int64_t>(mSampleRate) * delayMs / 1000), 1, delayCapacity - 1);
+    const float roomScale = 0.90f + reverbSize * 2.15f;
+    const size_t reverbBaseDelayMs[4] = {47, 61, 73, 89};
+    const float reverbBaseFeedback[4] = {0.60f, 0.58f, 0.56f, 0.54f};
+    const float reverbGains[4] = {0.20f, 0.18f, 0.16f, 0.14f};
+    const double chorusStep = 6.283185307179586 * static_cast<double>(chorusRate) /
+                              static_cast<double>(std::max(1, mSampleRate));
+    const size_t chorusBaseDelay = static_cast<size_t>(mSampleRate * 0.016f);
+    const size_t chorusDepth = static_cast<size_t>(mSampleRate * 0.004f);
+    float lowCurrent = fx.eqLowGainCurrent;
+    float midCurrent = fx.eqMidGainCurrent;
+    float highCurrent = fx.eqHighGainCurrent;
+
+    for (int32_t frame = 0; frame < numFrames; ++frame) {
+        const size_t dRead = (fx.delayWriteFrame + delayCapacity - delayFrames) % delayCapacity;
+        const float delayedL = fx.delayBuffer[dRead * 2];
+        const float delayedR = fx.delayBuffer[dRead * 2 + 1];
+
+        const double phaseL = std::sin(fx.chorusPhase);
+        const double phaseR = std::sin(fx.chorusPhase + 1.5707963267948966);
+        const size_t delayL = std::clamp<size_t>(
+            chorusBaseDelay + static_cast<size_t>((phaseL * 0.5 + 0.5) * chorusDepth),
+            1, chorusCapacity - 1);
+        const size_t delayR = std::clamp<size_t>(
+            chorusBaseDelay + static_cast<size_t>((phaseR * 0.5 + 0.5) * chorusDepth),
+            1, chorusCapacity - 1);
+        const size_t cReadL = (fx.chorusWriteFrame + chorusCapacity - delayL) % chorusCapacity;
+        const size_t cReadR = (fx.chorusWriteFrame + chorusCapacity - delayR) % chorusCapacity;
+        const float chorusL = fx.chorusBuffer[cReadL * 2];
+        const float chorusR = fx.chorusBuffer[cReadR * 2 + 1];
+
+        float inputL = stereo[frame * 2];
+        float inputR = stereo[frame * 2 + 1];
+
+        fx.delayBuffer[fx.delayWriteFrame * 2] = inputL + delayedR * feedback;
+        fx.delayBuffer[fx.delayWriteFrame * 2 + 1] = inputR + delayedL * feedback;
+        fx.chorusBuffer[fx.chorusWriteFrame * 2] = inputL;
+        fx.chorusBuffer[fx.chorusWriteFrame * 2 + 1] = inputR;
+
+        float roomL = 0.0f;
+        float roomR = 0.0f;
+        for (size_t line = 0; line < 4; ++line) {
+            const size_t base = line * reverbLineCapacity * 2u;
+            const size_t lineDelay = std::clamp<size_t>(
+                static_cast<size_t>(static_cast<double>(mSampleRate) *
+                    static_cast<double>(reverbBaseDelayMs[line]) * roomScale / 1000.0),
+                1, reverbLineCapacity - 1);
+            const size_t readFrame = (fx.reverbWriteFrame + reverbLineCapacity - lineDelay) % reverbLineCapacity;
+            const float echoL = fx.reverbBuffer[base + readFrame * 2];
+            const float echoR = fx.reverbBuffer[base + readFrame * 2 + 1];
+            float& filterL = fx.reverbFilterState[line][0];
+            float& filterR = fx.reverbFilterState[line][1];
+            filterL += damping * (echoL - filterL);
+            filterR += damping * (echoR - filterR);
+            const float lineFeedback = std::clamp(reverbBaseFeedback[line] + reverbSize * 0.13f, 0.0f, 0.78f);
+            fx.reverbBuffer[base + fx.reverbWriteFrame * 2] = inputL + filterR * lineFeedback;
+            fx.reverbBuffer[base + fx.reverbWriteFrame * 2 + 1] = inputR + filterL * lineFeedback;
+            roomL += filterL * reverbGains[line];
+            roomR += filterR * reverbGains[line];
+        }
+
+        float wetL = inputL * (1.0f - delayMix * 0.18f) + delayedL * delayMix;
+        float wetR = inputR * (1.0f - delayMix * 0.18f) + delayedR * delayMix;
+        wetL += roomL * reverbMix + chorusL * chorusMix * 0.36f;
+        wetR += roomR * reverbMix + chorusR * chorusMix * 0.36f;
+
+        const float midSide = (wetL + wetR) * 0.5f;
+        const float side = (wetL - wetR) * 0.5f * width;
+        wetL = midSide + side;
+        wetR = midSide - side;
+
+        lowCurrent += gainSmooth * (lowGain - lowCurrent);
+        midCurrent += gainSmooth * (midGain - midCurrent);
+        highCurrent += gainSmooth * (highGain - highCurrent);
+        float* channels[2] = {&wetL, &wetR};
+        for (int channel = 0; channel < 2; ++channel) {
+            const float input = *channels[channel];
+            float& lowState = fx.eqLowState[static_cast<size_t>(channel)];
+            float& upperState = fx.eqUpperState[static_cast<size_t>(channel)];
+            lowState += lowAlpha * (input - lowState);
+            upperState += upperAlpha * (input - upperState);
+            const float lowBand = lowState;
+            const float midBand = upperState - lowState;
+            const float highBand = input - upperState;
+            *channels[channel] = lowBand * lowCurrent + midBand * midCurrent + highBand * highCurrent;
+        }
+
+        if (drive > 0.0001f) {
+            const float gain = 1.0f + drive * 4.0f;
+            const float compensation = std::max(1.0f, std::tanh(gain));
+            wetL = std::tanh(wetL * gain) / compensation;
+            wetR = std::tanh(wetR * gain) / compensation;
+        }
+        stereo[frame * 2] = wetL;
+        stereo[frame * 2 + 1] = wetR;
+
+        fx.delayWriteFrame = (fx.delayWriteFrame + 1) % delayCapacity;
+        fx.reverbWriteFrame = (fx.reverbWriteFrame + 1) % reverbLineCapacity;
+        fx.chorusWriteFrame = (fx.chorusWriteFrame + 1) % chorusCapacity;
+        fx.chorusPhase += chorusStep;
+        if (fx.chorusPhase >= 6.283185307179586) fx.chorusPhase -= 6.283185307179586;
+    }
+    fx.eqLowGainCurrent = lowCurrent;
+    fx.eqMidGainCurrent = midCurrent;
+    fx.eqHighGainCurrent = highCurrent;
+}
+
 oboe::DataCallbackResult AudioEngine::onAudioReady(
     oboe::AudioStream* /*audioStream*/,
     void* audioData,
@@ -1372,48 +1577,53 @@ oboe::DataCallbackResult AudioEngine::onAudioReady(
     const int32_t totalSamples = numFrames * 2;
     std::memset(out, 0, static_cast<size_t>(totalSamples) * sizeof(float));
 
-    // 1. Render TinySoundFont melodic synth
+    // 1. Render each melodic instrument through its own synth and insert FX.
     {
         std::lock_guard<std::mutex> lock(mSynthMutex);
-        if (mTsf) {
-            const int modulation = mModulationValue.load(std::memory_order_acquire);
-            if (modulation > 0) {
-                constexpr double twoPi = 6.28318530717958647692;
-                constexpr double vibratoRateHz = 5.2;
-                const double phaseStep = twoPi * vibratoRateHz * static_cast<double>(numFrames)
-                    / static_cast<double>(std::max(1, mSampleRate));
-                const float depth = static_cast<float>(modulation) / 127.0f;
-                const float vibrato = static_cast<float>(std::sin(mModulationPhase)) * depth;
-                const int pitchWheel = std::clamp(
-                    8192 + static_cast<int>(std::lrintf(vibrato * 8191.0f)), 0, 16383);
-                for (int layer = 0; layer < NUM_LAYERS; ++layer) {
-                    tsf_channel_set_pitchwheel(mTsf, layer, pitchWheel);
-                }
-                mModulationPhase += phaseStep;
-                while (mModulationPhase >= twoPi) mModulationPhase -= twoPi;
-            } else {
-                // Always recenter when the wheel returns to zero, without a pitch offset.
-                for (int layer = 0; layer < NUM_LAYERS; ++layer) {
-                    tsf_channel_set_pitchwheel(mTsf, layer, 8192);
-                }
+        const int modulation = mModulationValue.load(std::memory_order_acquire);
+        constexpr double twoPi = 6.28318530717958647692;
+        constexpr double vibratoRateHz = 5.2;
+        const double phaseStep = twoPi * vibratoRateHz * static_cast<double>(numFrames) /
+                                 static_cast<double>(std::max(1, mSampleRate));
+        const float vibratoDepth = static_cast<float>(modulation) / 127.0f;
+        const float vibrato = static_cast<float>(std::sin(mModulationPhase)) * vibratoDepth;
+        const int pitchWheel = modulation > 0
+            ? std::clamp(8192 + static_cast<int>(std::lrintf(vibrato * 8191.0f)), 0, 16383)
+            : 8192;
+        const float smoothing = std::min(1.0f, static_cast<float>(numFrames) /
+            std::max(1.0f, static_cast<float>(mSampleRate) * 0.030f));
+        const size_t requiredSamples = static_cast<size_t>(numFrames) * 2u;
+
+        for (int layer = 0; layer < NUM_LAYERS; ++layer) {
+            tsf* synth = mLayerTsfs[layer];
+            auto& scratch = mLayerRenderBuffers[layer];
+            if (!synth || requiredSamples > scratch.size()) continue;
+
+            tsf_channel_set_pitchwheel(synth, 0, pitchWheel);
+            const float targetVolume = effectiveLayerVolume(layer);
+            float appliedVolume = mLayerAppliedVolumes[layer];
+            appliedVolume += (targetVolume - appliedVolume) * smoothing;
+            if (std::abs(targetVolume - appliedVolume) < 0.0005f) appliedVolume = targetVolume;
+            mLayerAppliedVolumes[layer] = appliedVolume;
+            tsf_channel_set_volume(synth, 0, appliedVolume);
+
+            const float targetPan = std::clamp(mLayerPans[layer].load(std::memory_order_relaxed), 0.0f, 1.0f);
+            if (std::abs(targetPan - mLayerAppliedPans[layer]) > 0.0005f) {
+                tsf_channel_set_pan(synth, 0, targetPan);
+                mLayerAppliedPans[layer] = targetPan;
             }
-            const float smoothing = std::min(1.0f, static_cast<float>(numFrames) /
-                std::max(1.0f, static_cast<float>(mSampleRate) * 0.030f));
-            for (int layer = 0; layer < NUM_LAYERS; ++layer) {
-                const float targetVolume = effectiveLayerVolume(layer);
-                float appliedVolume = mLayerAppliedVolumes[layer];
-                appliedVolume += (targetVolume - appliedVolume) * smoothing;
-                if (std::abs(targetVolume - appliedVolume) < 0.0005f) appliedVolume = targetVolume;
-                mLayerAppliedVolumes[layer] = appliedVolume;
-                tsf_channel_set_volume(mTsf, layer, appliedVolume);
-                const float targetPan = std::clamp(mLayerPans[layer].load(std::memory_order_relaxed), 0.0f, 1.0f);
-                if (std::abs(targetPan - mLayerAppliedPans[layer]) > 0.0005f) {
-                    tsf_channel_set_pan(mTsf, layer, targetPan);
-                    mLayerAppliedPans[layer] = targetPan;
-                }
-            }
-            tsf_render_float(mTsf, out, numFrames, 0);
+
+            tsf_render_float(synth, scratch.data(), numFrames, 0);
+            renderLayerEffects(layer, scratch.data(), numFrames);
+            for (size_t sample = 0; sample < requiredSamples; ++sample) out[sample] += scratch[sample];
         }
+        if (modulation > 0) {
+            mModulationPhase += phaseStep;
+            while (mModulationPhase >= twoPi) mModulationPhase -= twoPi;
+        }
+
+        // Keep the root SoundFont instance dedicated to physical drum fallback.
+        if (mTsf) tsf_render_float(mTsf, out, numFrames, 1);
     }
 
     // 2. Mix active WAV drum pad voices

@@ -55,6 +55,10 @@ public:
     void setLayerPan(int layerIndex, float pan);
     void setLayerMute(int layerIndex, bool muted);
     void setLayerSolo(int layerIndex, bool solo);
+    void setLayerEffects(int layerIndex, float delayMix, float delayFeedback, int delayTimeMs,
+                         float reverbMix, float reverbSize, float reverbDamping,
+                         float chorusMix, float chorusRate, float drive, float stereoWidth,
+                         float eqLowDb, float eqMidDb, float eqHighDb);
     bool setLayerProgram(int layerIndex, int programNumber);
     void setLayerOctaveShift(int layerIndex, int octaves);
     float getMasterVolume() const { return mMasterVolume.load(); }
@@ -98,6 +102,35 @@ public:
     ) override;
 
 private:
+    struct LayerFxState {
+        std::atomic<float> delayMix{0.0f};
+        std::atomic<float> delayFeedback{0.28f};
+        std::atomic<int> delayTimeMs{360};
+        std::atomic<float> reverbMix{0.0f};
+        std::atomic<float> reverbSize{0.55f};
+        std::atomic<float> reverbDamping{0.45f};
+        std::atomic<float> chorusMix{0.0f};
+        std::atomic<float> chorusRate{0.65f};
+        std::atomic<float> drive{0.0f};
+        std::atomic<float> stereoWidth{1.0f};
+        std::atomic<float> eqLowDb{0.0f};
+        std::atomic<float> eqMidDb{0.0f};
+        std::atomic<float> eqHighDb{0.0f};
+        std::vector<float> delayBuffer;
+        std::vector<float> reverbBuffer;
+        std::vector<float> chorusBuffer;
+        size_t delayWriteFrame = 0;
+        size_t reverbWriteFrame = 0;
+        size_t chorusWriteFrame = 0;
+        double chorusPhase = 0.0;
+        std::array<std::array<float, 2>, 4> reverbFilterState{};
+        std::array<float, 2> eqLowState{};
+        std::array<float, 2> eqUpperState{};
+        float eqLowGainCurrent = 1.0f;
+        float eqMidGainCurrent = 1.0f;
+        float eqHighGainCurrent = 1.0f;
+    };
+
     struct PadVoice {
         bool active = false;
         int padIndex = -1;
@@ -115,6 +148,9 @@ private:
     void triggerPad(int padIndex, int velocity);
     void applyPadDrumProgramLocked(int channel);
     void applyPerformanceLayerPresetsLocked();
+    void closeLayerSynthsLocked();
+    void rebuildLayerSynthsLocked();
+    void renderLayerEffects(int layerIndex, float* stereo, int32_t numFrames);
     float effectiveLayerVolume(int layerIndex) const;
     void renderPadVoices(float* stereoOut, int32_t numFrames);
     void enqueueRecordingSamples(const float* samples, int32_t sampleCount);
@@ -130,7 +166,10 @@ private:
     int32_t mChannelCount = 2;
 
     std::mutex mSynthMutex;
-    tsf* mTsf = nullptr;
+    tsf* mTsf = nullptr; // Shared SoundFont owner and percussion fallback instance.
+    std::array<tsf*, NUM_LAYERS> mLayerTsfs{}; // Independent playback state per melodic layer.
+    std::array<std::vector<float>, NUM_LAYERS> mLayerRenderBuffers;
+    std::array<LayerFxState, NUM_LAYERS> mLayerFx;
     int mCurrentPresetIndex = 0;
     std::atomic<int> mPadMidiChannel{9}; // zero-based MIDI channel 10 by default
     std::atomic<int> mPadBaseNote{36};
