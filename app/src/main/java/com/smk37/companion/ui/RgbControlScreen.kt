@@ -323,6 +323,7 @@ fun RgbControlScreen(
                 )
             }
         }
+        }
 
         if (rgbWorkspaceTab == 1) {
         item {
@@ -443,7 +444,6 @@ fun RgbControlScreen(
         }
         }
 
-    }
     }
 }
 }
