@@ -17,6 +17,7 @@ import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -42,6 +43,7 @@ enum class WorkspaceSection(val label: String, val icon: ImageVector) {
     SONS("Timbres", Icons.Default.LibraryMusic),
     PADS("Pads", Icons.Default.GridView),
     MIXER_E_FX("Mixer", Icons.Default.GraphicEq),
+    EFEITOS("Efeitos", Icons.Default.Tune),
     AJUSTES("Sistema", Icons.Default.Settings)
 }
 
