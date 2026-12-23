@@ -1,0 +1,65 @@
+from pathlib import Path
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+JAVA = ROOT / "app/src/main/java/com/smk37/companion"
+
+def source(path):
+    file = JAVA / path
+    if not file.exists():
+        raise AssertionError(f"Missing required source: {file}")
+    return file.read_text(encoding="utf-8")
+
+class LayerMixerContracts(unittest.TestCase):
+    def test_preset_schema_persists_all_layer_controls(self):
+        model = source("data/PresetModels.kt")
+        for field in ("layerPans", "layerMutes", "layerSolos"):
+            self.assertIn(field, model)
+
+    def test_viewmodel_restores_and_saves_all_layer_controls(self):
+        vm = source("ui/MainViewModel.kt")
+        for method in ("setLayerMixerVolume", "setLayerPan", "setLayerMute", "setLayerSolo", "scheduleLayerMixPersistence"):
+            self.assertIn("fun " + method, vm)
+        for field in ("faderPans", "faderMutes", "faderSolos"):
+            self.assertIn(field, vm)
+        for method in ("setLayerPan(index", "setLayerMute(index", "setLayerSolo(index"):
+            self.assertIn(method, vm)
+
+    def test_compose_controls_are_wired_to_viewmodel(self):
+        stage = source("ui/StageScreen.kt")
+        mixer = source("ui/components/FaderLayerMixerSection.kt")
+        activity = (ROOT / "app/src/main/java/com/smk37/companion/MainActivity.kt").read_text(encoding="utf-8")
+        for control in ("onLayerVolumeChange", "onLayerPanChange", "onLayerMuteChange", "onLayerSoloChange"):
+            self.assertIn(control, stage)
+            self.assertIn(control, mixer)
+            self.assertIn("viewModel::" + {
+                "onLayerVolumeChange":"setLayerMixerVolume",
+                "onLayerPanChange":"setLayerPan",
+                "onLayerMuteChange":"setLayerMute",
+                "onLayerSoloChange":"setLayerSolo"
+            }[control], activity)
+
+    def test_jni_and_native_audio_engine_have_matching_mixer_api(self):
+        kotlin = source("audio/NativeAudioEngine.kt")
+        jni = (ROOT / "app/src/main/cpp/native-lib.cpp").read_text(encoding="utf-8")
+        header = (ROOT / "app/src/main/cpp/AudioEngine.h").read_text(encoding="utf-8")
+        cpp = (ROOT / "app/src/main/cpp/AudioEngine.cpp").read_text(encoding="utf-8")
+        for name in ("nativeSetLayerPan", "nativeSetLayerMute", "nativeSetLayerSolo"):
+            self.assertIn(name, kotlin)
+            self.assertIn(name, jni)
+        for name in ("setLayerPan", "setLayerMute", "setLayerSolo"):
+            self.assertIn(name, header)
+            self.assertIn(name, cpp)
+        self.assertIn("tsf_channel_set_pan", cpp)
+        self.assertIn("effectiveLayerVolume", cpp)
+        self.assertIn("mLayerAppliedVolumes", cpp)
+
+    def test_mixer_policy_has_deterministic_mute_solo_and_pan(self):
+        rules = source("data/LayerMixerRules.kt")
+        self.assertIn("fun normalizePan", rules)
+        self.assertIn("fun effectiveVolume", rules)
+        self.assertIn("muted || (anySolo && !solo)", rules)
+        self.assertIn("mLayerMuted", (ROOT / "app/src/main/cpp/AudioEngine.cpp").read_text(encoding="utf-8"))
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
