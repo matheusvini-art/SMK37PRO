@@ -577,13 +577,13 @@ bool AudioEngine::start() {
     const size_t scratchFrames = static_cast<size_t>(std::max(1024, mStream->getBufferCapacityInFrames()));
     const size_t delayFrames = static_cast<size_t>(std::max(16, mSampleRate * 95 / 100));
     const size_t reverbLineFrames = static_cast<size_t>(std::max(16, mSampleRate * 30 / 100));
-    const size_t chorusFrames = static_cast<size_t>(std::max(16, mSampleRate / 20));
+    const size_t layerChorusBufferFrames = static_cast<size_t>(std::max(16, mSampleRate / 20));
     for (int layer = 0; layer < NUM_LAYERS; ++layer) {
         mLayerRenderBuffers[layer].assign(scratchFrames * 2u, 0.0f);
         auto& fx = mLayerFx[layer];
         fx.delayBuffer.assign(delayFrames * 2u, 0.0f);
         fx.reverbBuffer.assign(reverbLineFrames * 2u * 4u, 0.0f);
-        fx.chorusBuffer.assign(chorusFrames * 2u, 0.0f);
+        fx.chorusBuffer.assign(layerChorusBufferFrames * 2u, 0.0f);
         fx.delayWriteFrame = 0;
         fx.reverbWriteFrame = 0;
         fx.chorusWriteFrame = 0;
