@@ -61,7 +61,7 @@ s = replace_once(s,
 ''', 'triggerPad hold/loop activity')
 # Make CC learn explicitly port/channel-aware; split K Learn from the existing fader Learn path.
 s = replace_once(s, '                val ccBinding = "CC:${event.controller}"\n',
-                 '                val ccBinding = "CC:${event.channel}:${event.controller}"\n                val legacyCcBinding = "CC:${event.controller}"\n',
+                 '                val ccBinding = "CC:${event.sourcePortIndex}:${event.channel}:${event.controller}"\n                val legacyCcBinding = "CC:${event.controller}"\n',
                  'scoped CC binding')
 s = replace_once(s,
 '''                // A physical control currently in Learn mode owns the next CC even when
