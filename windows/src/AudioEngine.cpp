@@ -1009,9 +1009,17 @@ void AudioEngine::applyLayerEffects(int layer, float* stereo, ma_uint32 frameCou
     const float chorusRate = fx.chorusRate.load(std::memory_order_relaxed);
     const float drive = fx.drive.load(std::memory_order_relaxed);
     const float width = fx.stereoWidth.load(std::memory_order_relaxed);
-    const float lowGain = std::pow(10.0f, fx.eqLowDb.load(std::memory_order_relaxed) / 20.0f);
-    const float midGain = std::pow(10.0f, fx.eqMidDb.load(std::memory_order_relaxed) / 20.0f);
-    const float highGain = std::pow(10.0f, fx.eqHighDb.load(std::memory_order_relaxed) / 20.0f);
+    const float lowDb = fx.eqLowDb.load(std::memory_order_relaxed);
+    const float midDb = fx.eqMidDb.load(std::memory_order_relaxed);
+    const float highDb = fx.eqHighDb.load(std::memory_order_relaxed);
+    const bool hasInsertProcessing =
+        delayMix > 0.0001f || reverbMix > 0.0001f || chorusMix > 0.0001f ||
+        drive > 0.0001f || std::abs(width - 1.0f) > 0.0001f ||
+        std::abs(lowDb) > 0.0001f || std::abs(midDb) > 0.0001f || std::abs(highDb) > 0.0001f;
+    if (!hasInsertProcessing) return;
+    const float lowGain = std::pow(10.0f, lowDb / 20.0f);
+    const float midGain = std::pow(10.0f, midDb / 20.0f);
+    const float highGain = std::pow(10.0f, highDb / 20.0f);
     const float lowAlpha = 1.0f - std::exp(-2.0f * 3.14159265358979323846f * 180.0f / static_cast<float>(sampleRate_));
     const float upperAlpha = 1.0f - std::exp(-2.0f * 3.14159265358979323846f * 2600.0f / static_cast<float>(sampleRate_));
     const float gainSmooth = 1.0f - std::exp(-1.0f / (0.02f * static_cast<float>(sampleRate_)));
