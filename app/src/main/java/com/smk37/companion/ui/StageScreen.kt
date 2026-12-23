@@ -214,6 +214,7 @@ fun StageScreen(
     onNavigate: (WorkspaceSection) -> Unit = {}
 ) {
     val preset = uiState.activePreset
+    var stageWorkspaceTab by rememberSaveable { mutableIntStateOf(0) }
     var effectsWorkspaceTab by rememberSaveable { mutableIntStateOf(0) }
     var padWorkspaceTab by rememberSaveable { mutableIntStateOf(0) }
     var systemWorkspaceTab by rememberSaveable { mutableIntStateOf(0) }
@@ -249,53 +250,94 @@ fun StageScreen(
                 when (section) {
                     WorkspaceSection.TOCAR -> {
                         item {
-                            ShowModeSection(
-                                presets = uiState.presets,
-                                activePresetId = uiState.activePresetId,
-                                onSelectPreset = onSelectPreset,
-                                onMovePreset = onMovePresetInSetlist
-                            )
+                            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                                SectionIntro(
+                                    "CENTRAL DE PERFORMANCE",
+                                    "Acesse a apresentação ou abra as ferramentas avançadas sem misturar os controles."
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    listOf("APRESENTAÇÃO", "FERRAMENTAS").forEachIndexed { index, label ->
+                                        val active = stageWorkspaceTab == index
+                                        Surface(
+                                            onClick = { stageWorkspaceTab = index },
+                                            color = if (active) LimeAccent.copy(alpha = 0.14f) else GraphiteSurface,
+                                            contentColor = if (active) LimeAccent else SoftGray,
+                                            shape = RoundedCornerShape(12.dp),
+                                            border = androidx.compose.foundation.BorderStroke(
+                                                if (active) 1.5.dp else 1.dp,
+                                                if (active) LimeAccent else GraphiteBorder
+                                            )
+                                        ) {
+                                            Text(
+                                                label,
+                                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                                                style = MaterialTheme.typography.labelMedium,
+                                                fontWeight = FontWeight.Bold,
+                                                maxLines = 1
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                         }
-                        item {
-                            PerformanceHome(
-                                uiState = uiState,
-                                onKeyDown = onKeyDown,
-                                onKeyUp = onKeyUp,
-                                onBpmChange = onBpmChange,
-                                onMasterVolumeChange = onMasterVolumeChange,
-                                onPanicStop = onPanicStop,
-                                onRestartAudio = onRestartAudio,
-                                onNavigate = onNavigate,
-                                onOpenStudio = onOpenStudio,
-                                phone = phone
-                            )
-                        }
-                        item {
-                            PerformanceToolsSection(
-                                preset = preset,
-                                bpm = preset.bpm,
-                                onBpmChange = onBpmChange,
-                                sequencerPlaying = uiState.sequencerPlaying,
-                                sequencerStep = uiState.sequencerStep,
-                                onArpeggiatorEnabled = onArpeggiatorEnabled,
-                                onArpeggiatorMode = onArpeggiatorMode,
-                                onArpeggiatorDivision = onArpeggiatorDivision,
-                                onArpeggiatorOctaves = onArpeggiatorOctaves,
-                                onArpeggiatorSwing = onArpeggiatorSwing,
-                                onArpeggiatorHold = onArpeggiatorHold,
-                                onClearArpeggiatorHold = onClearArpeggiatorHold,
-                                onNoteRepeatEnabled = onNoteRepeatEnabled,
-                                onNoteRepeatDivision = onNoteRepeatDivision,
-                                onScaleEnabled = onScaleEnabled,
-                                onScaleRoot = onScaleRoot,
-                                onScaleType = onScaleType,
-                                onChordType = onChordType,
-                                onSelectSequencerPattern = onSelectSequencerPattern,
-                                onCopySequencerPattern = onCopySequencerPattern,
-                                onToggleSequencerStep = onToggleSequencerStep,
-                                onClearSequencerPattern = onClearSequencerPattern,
-                                onToggleSequencerPlayback = onToggleSequencerPlayback
-                            )
+                        if (stageWorkspaceTab == 0) {
+                            item {
+                                ShowModeSection(
+                                    presets = uiState.presets,
+                                    activePresetId = uiState.activePresetId,
+                                    onSelectPreset = onSelectPreset,
+                                    onMovePreset = onMovePresetInSetlist
+                                )
+                            }
+                            item {
+                                PerformanceHome(
+                                    uiState = uiState,
+                                    onKeyDown = onKeyDown,
+                                    onKeyUp = onKeyUp,
+                                    onBpmChange = onBpmChange,
+                                    onMasterVolumeChange = onMasterVolumeChange,
+                                    onPanicStop = onPanicStop,
+                                    onRestartAudio = onRestartAudio,
+                                    onNavigate = onNavigate,
+                                    onOpenStudio = onOpenStudio,
+                                    phone = phone
+                                )
+                            }
+                        } else {
+                            item {
+                                SectionIntro(
+                                    "FERRAMENTAS MUSICAIS",
+                                    "Arpejador, repetição de notas, escala, acordes e sequenciador."
+                                )
+                                PerformanceToolsSection(
+                                    preset = preset,
+                                    bpm = preset.bpm,
+                                    onBpmChange = onBpmChange,
+                                    sequencerPlaying = uiState.sequencerPlaying,
+                                    sequencerStep = uiState.sequencerStep,
+                                    onArpeggiatorEnabled = onArpeggiatorEnabled,
+                                    onArpeggiatorMode = onArpeggiatorMode,
+                                    onArpeggiatorDivision = onArpeggiatorDivision,
+                                    onArpeggiatorOctaves = onArpeggiatorOctaves,
+                                    onArpeggiatorSwing = onArpeggiatorSwing,
+                                    onArpeggiatorHold = onArpeggiatorHold,
+                                    onClearArpeggiatorHold = onClearArpeggiatorHold,
+                                    onNoteRepeatEnabled = onNoteRepeatEnabled,
+                                    onNoteRepeatDivision = onNoteRepeatDivision,
+                                    onScaleEnabled = onScaleEnabled,
+                                    onScaleRoot = onScaleRoot,
+                                    onScaleType = onScaleType,
+                                    onChordType = onChordType,
+                                    onSelectSequencerPattern = onSelectSequencerPattern,
+                                    onCopySequencerPattern = onCopySequencerPattern,
+                                    onToggleSequencerStep = onToggleSequencerStep,
+                                    onClearSequencerPattern = onClearSequencerPattern,
+                                    onToggleSequencerPlayback = onToggleSequencerPlayback
+                                )
+                            }
                         }
                     }
                     WorkspaceSection.SONS -> {
