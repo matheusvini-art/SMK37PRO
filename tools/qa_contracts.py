@@ -27,7 +27,7 @@ class Smk37SourceContracts(unittest.TestCase):
         catalog = read("data/PerformanceLayerCatalog.kt")
         self.assertRegex(
             model,
-            r"layerPrograms:\s*List<Int>\s*=\s*listOf\\(-1,\s*89,\s*4,\s*33,\s*48,\s*52,\s*19,\s*90\\)",
+            r"layerPrograms:\s*List<Int>\s*=\s*listOf\(-1,\s*89,\s*4,\s*33,\s*48,\s*52,\s*19,\s*90\)",
         )
         self.assertIn("LAYER_COUNT = 8", catalog)
         self.assertRegex(
