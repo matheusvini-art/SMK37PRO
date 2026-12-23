@@ -53,6 +53,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -97,9 +98,11 @@ fun RgbControlScreen(
     modifier: Modifier = Modifier
 ) {
     val preset = uiState.activePreset
-    var selectedPadIndex by remember { mutableIntStateOf(0) }
-    var effectSearch by remember { mutableStateOf("") }
-    var favoritesOnly by remember { mutableStateOf(false) }
+    var rgbWorkspaceTab by rememberSaveable { mutableIntStateOf(0) }
+    var selectedEffectGroupName by rememberSaveable { mutableStateOf("Todos") }
+    var selectedPadIndex by rememberSaveable { mutableIntStateOf(0) }
+    var effectSearch by rememberSaveable { mutableStateOf("") }
+    var favoritesOnly by rememberSaveable { mutableStateOf(false) }
     val currentPad = preset.pads.firstOrNull { it.padIndex == selectedPadIndex } ?: preset.pads.first()
     val currentPadColor = Color(currentPad.colorHex)
     var customRed by remember(currentPadColor) { mutableFloatStateOf(currentPadColor.red * 255f) }
@@ -125,6 +128,35 @@ fun RgbControlScreen(
             contentPadding = PaddingValues(top = if (compact) 10.dp else 20.dp, bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(if (compact) 12.dp else 18.dp)
         ) {
+        if (rgbWorkspaceTab == 0) {
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                listOf("EFEITOS E ANIMAÇÕES", "CORES DOS PADS").forEachIndexed { index, label ->
+                    val active = rgbWorkspaceTab == index
+                    androidx.compose.material3.Surface(
+                        onClick = { rgbWorkspaceTab = index },
+                        color = if (active) LimeAccent.copy(alpha = 0.14f) else GraphiteSurface,
+                        contentColor = if (active) LimeAccent else SoftGray,
+                        shape = RoundedCornerShape(12.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, if (active) LimeAccent else GraphiteBorder)
+                    ) {
+                        Text(
+                            label,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+        }
+        }
+
+
         item {
             Column(
                 modifier = Modifier
@@ -173,7 +205,29 @@ fun RgbControlScreen(
                 )
                 FilterChip(selected = favoritesOnly, onClick = { favoritesOnly = !favoritesOnly }, label = { Text("Somente favoritos (${favoriteModeIds.size})") })
                 RgbHardwarePreview(mode = preset.rgbMode, bpm = preset.bpm, padColors = preset.pads.sortedBy { it.padIndex }.map { Color(it.colorHex) }, frames = uiState.rgbPreviewFrames, colorFrames = uiState.rgbPreviewColorFrames)
-                RgbEffectGroup.entries.forEach { group ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FilterChip(
+                        selected = selectedEffectGroupName == "Todos",
+                        onClick = { selectedEffectGroupName = "Todos" },
+                        label = { Text("Todos") }
+                    )
+                    RgbEffectGroup.entries.forEach { group ->
+                        FilterChip(
+                            selected = selectedEffectGroupName == group.name,
+                            onClick = { selectedEffectGroupName = group.name },
+                            label = { Text(group.label) }
+                        )
+                    }
+                    FilterChip(
+                        selected = selectedEffectGroupName == "Básicos",
+                        onClick = { selectedEffectGroupName = "Básicos" },
+                        label = { Text("Básicos") }
+                    )
+                }
+                RgbEffectGroup.entries.filter { selectedEffectGroupName == "Todos" || selectedEffectGroupName == it.name }.forEach { group ->
                     val groupModes = RgbLightingMode.entries.filter {
                         it.group == group && it.isAnimated && it.label.contains(effectSearch, ignoreCase = true) && (!favoritesOnly || it.name in favoriteModeIds)
                     }
@@ -206,6 +260,7 @@ fun RgbControlScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
+                    if (selectedEffectGroupName == "Todos" || selectedEffectGroupName == "Básicos") {
                     RgbLightingMode.entries.filter {
                         it.group == null && it.label.contains(effectSearch, ignoreCase = true) && (!favoritesOnly || it.name in favoriteModeIds)
                     }.forEach { mode ->
@@ -223,6 +278,7 @@ fun RgbControlScreen(
                                 Icon(if (mode.name in favoriteModeIds) Icons.Default.Star else Icons.Default.StarBorder, contentDescription = if (mode.name in favoriteModeIds) "Remover ${mode.label} dos favoritos" else "Adicionar ${mode.label} aos favoritos", tint = if (mode.name in favoriteModeIds) LimeAccent else SoftGray)
                             }
                         }
+                    }
                     }
                 }
 
@@ -267,6 +323,7 @@ fun RgbControlScreen(
             }
         }
 
+        if (rgbWorkspaceTab == 1) {
         item {
             Column(
                 modifier = Modifier
@@ -383,6 +440,8 @@ fun RgbControlScreen(
                 }
             }
         }
+        }
+
     }
     }
 }
