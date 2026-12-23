@@ -115,12 +115,17 @@ class Smk37SourceContracts(unittest.TestCase):
         self.assertIn("PadKitLibrarySection(", stage)
         self.assertIn("fun DrumPadGrid(", grid)
 
-    def test_mixer_fx_and_master_fx_are_separate_workspace_tabs(self):
+    def test_mixer_and_effects_have_distinct_workspace_destinations(self):
         stage = read("ui/StageScreen.kt")
+        navigation = read("ui/WorkspaceNavigation.kt")
         effects = read("ui/components/LayerEffectsSection.kt")
-        self.assertIn("mixerWorkspaceTab", stage)
-        self.assertIn('"MIXER", "FX POR CAMADA", "FX MASTER"', stage)
-        self.assertIn("when (mixerWorkspaceTab)", stage)
+        self.assertIn("WorkspaceSection.MIXER_E_FX ->", stage)
+        self.assertIn("WorkspaceSection.EFEITOS ->", stage)
+        self.assertIn('EFEITOS("Efeitos", Icons.Default.Tune)', navigation)
+        self.assertIn("effectsWorkspaceTab", stage)
+        self.assertIn('listOf("FX POR CAMADA", "FX MASTER")', stage)
+        self.assertIn("when (effectsWorkspaceTab)", stage)
+        self.assertIn("FaderLayerMixerSection(", stage)
         for group in ("DELAY", "SPACE", "MOTION", "TONE"):
             self.assertIn("LayerFxGroup." + group, effects)
         self.assertIn("rememberSaveable", effects)
