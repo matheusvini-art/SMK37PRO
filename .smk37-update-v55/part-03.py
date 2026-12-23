@@ -1,15 +1,3 @@
-        latchedChromaticPads.clear()
-        _uiState.update { it.copy(activeNotes = emptySet(), statusMessage = "Pânico executado · todas as notas foram interrompidas") }
-    }
-''',
-'''    fun panicStop() {
-        audioEngine.allNotesOff()
-        latchedChromaticPads.clear()
-        loopingPadFlashes.toList().forEach(::releasePadFeedback)
-        heldPadFlashes.toList().forEach(::releasePadFeedback)
-        _uiState.update { it.copy(activeNotes = emptySet(), statusMessage = "Pânico executado · todas as notas foram interrompidas") }
-    }
-''', 'panic pad feedback cleanup')
 s = replace_once(s,
 '''    fun triggerPad(padIndex: Int, velocity: Int = 115) {
         if (padIndex !in 0 until Smk37RgbProtocol.PAD_COUNT) return
