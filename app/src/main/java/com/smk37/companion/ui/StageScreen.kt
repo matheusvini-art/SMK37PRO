@@ -4,6 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -25,6 +27,7 @@ import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Piano
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -34,6 +37,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -208,6 +214,7 @@ fun StageScreen(
     onNavigate: (WorkspaceSection) -> Unit = {}
 ) {
     val preset = uiState.activePreset
+    var mixerWorkspaceTab by rememberSaveable { mutableIntStateOf(0) }
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val phone = maxWidth < 600.dp
         val tabletPortrait = maxWidth >= 600.dp && maxWidth < 900.dp && maxHeight > maxWidth
@@ -352,70 +359,100 @@ fun StageScreen(
                     }
                     WorkspaceSection.MIXER_E_FX -> {
                         item {
-                            SectionIntro("MIXER DAS CAMADAS", "Oito instrumentos independentes. Alterne os quatro faders entre os bancos 1–4 e 5–8.")
-                            FaderLayerMixerSection(
-                                ccNumbers = faderCcNumbers,
-                                isMidiConnected = uiState.isMidiConnected,
-                                faderLayerTargets = faderLayerTargets,
-                                selectedBank = faderBank,
-                                onSelectBank = onSelectFaderBank,
-                                volumes = faderVolumes,
-                                pans = faderPans,
-                                mutes = faderMutes,
-                                solos = faderSolos,
-                                onLayerVolumeChange = onLayerVolumeChange,
-                                onLayerPanChange = onLayerPanChange,
-                                onLayerMuteChange = onLayerMuteChange,
-                                onLayerSoloChange = onLayerSoloChange,
-                                programs = preset.layerPrograms,
-                                octaveShifts = preset.layerOctaves,
-                                learningIndex = learningFaderIndex,
-                                testingIndex = testingFaderIndex,
-                                onLearn = onLearnFader,
-                                onTest = onTestFader,
-                                onClearMapping = onClearFaderMapping,
-                                onSelectFaderLayer = onSelectFaderLayer,
-                                onSelectProgram = onSelectLayerProgram,
-                                onSelectOctave = onSelectLayerOctave,
-                                modulationEnabled = modulationEnabled,
-                                modulationCcNumber = modulationCcNumber,
-                                modulationValue = modulationValue,
-                                learningModulation = learningModulation,
-                                onLearnModulation = onLearnModulation,
-                                onModulationEnabledChange = onModulationEnabledChange,
-                                patchModeEnabled = patchModeEnabled,
-                                patchTargetLayer = patchTargetLayer,
-                                lastPatchProgram = lastPatchProgram,
-                                onPatchModeEnabledChange = onPatchModeEnabledChange,
-                                onPatchTargetLayerChange = onPatchTargetLayerChange,
-                                showControllerSections = false
+                            SectionIntro(
+                                "MIXER & EFEITOS",
+                                "Controle as camadas e configure os efeitos em áreas independentes."
                             )
+                            Row(
+                                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                listOf("MIXER", "FX POR CAMADA", "FX MASTER").forEachIndexed { index, label ->
+                                    FilterChip(
+                                        selected = mixerWorkspaceTab == index,
+                                        onClick = { mixerWorkspaceTab = index },
+                                        label = { Text(label, maxLines = 1) }
+                                    )
+                                }
+                            }
                         }
-                        item {
-                            SectionIntro("INSERT FX POR INSTRUMENTO", "Cada camada tem Delay, Reverb, Chorus, Drive e EQ próprios, salvos no preset.")
-                            LayerEffectsSection(
-                                effects = layerEffects,
-                                onChange = onLayerEffectsChange
-                            )
-                        }
-                        item {
-                            SectionIntro("EFEITOS MASTER E CENAS", "Processamento global aplicado à soma final dos instrumentos e pads.")
-                            EffectsSection(
-                                delayMix = delayMix, delayFeedback = delayFeedback, delayTimeMs = delayTimeMs,
-                                eqLowDb = eqLowDb, eqMidDb = eqMidDb, eqHighDb = eqHighDb,
-                                bpm = preset.bpm, delaySyncEnabled = preset.delaySyncEnabled, delayDivision = preset.delayDivision,
-                                reverbMix = reverbMix, reverbSize = reverbSize, reverbDamping = reverbDamping,
-                                chorusMix = chorusMix, chorusRate = chorusRate, drive = drive, stereoWidth = stereoWidth,
-                                sceneId = effectSceneId,
-                                onDelayChange = onDelayChange, onDelayFeedbackChange = onDelayFeedbackChange,
-                                onDelayTimeChange = onDelayTimeChange, onEqLowChange = onEqLowChange,
-                                onEqMidChange = onEqMidChange, onEqHighChange = onEqHighChange,
-                                onDelaySyncChange = onDelaySyncChange, onDelayDivisionChange = onDelayDivisionChange,
-                                onReverbChange = onReverbChange, onReverbSizeChange = onReverbSizeChange,
-                                onReverbDampingChange = onReverbDampingChange, onChorusChange = onChorusChange,
-                                onChorusRateChange = onChorusRateChange, onDriveChange = onDriveChange,
-                                onStereoWidthChange = onStereoWidthChange, onApplyScene = onApplyEffectScene
-                            )
+                        when (mixerWorkspaceTab) {
+                            0 -> item {
+                                SectionIntro(
+                                    "MIXER DAS CAMADAS",
+                                    "Oito instrumentos independentes. Alterne os quatro faders entre os bancos 1–4 e 5–8."
+                                )
+                                FaderLayerMixerSection(
+                                    ccNumbers = faderCcNumbers,
+                                    isMidiConnected = uiState.isMidiConnected,
+                                    faderLayerTargets = faderLayerTargets,
+                                    selectedBank = faderBank,
+                                    onSelectBank = onSelectFaderBank,
+                                    volumes = faderVolumes,
+                                    pans = faderPans,
+                                    mutes = faderMutes,
+                                    solos = faderSolos,
+                                    onLayerVolumeChange = onLayerVolumeChange,
+                                    onLayerPanChange = onLayerPanChange,
+                                    onLayerMuteChange = onLayerMuteChange,
+                                    onLayerSoloChange = onLayerSoloChange,
+                                    programs = preset.layerPrograms,
+                                    octaveShifts = preset.layerOctaves,
+                                    learningIndex = learningFaderIndex,
+                                    testingIndex = testingFaderIndex,
+                                    onLearn = onLearnFader,
+                                    onTest = onTestFader,
+                                    onClearMapping = onClearFaderMapping,
+                                    onSelectFaderLayer = onSelectFaderLayer,
+                                    onSelectProgram = onSelectLayerProgram,
+                                    onSelectOctave = onSelectLayerOctave,
+                                    modulationEnabled = modulationEnabled,
+                                    modulationCcNumber = modulationCcNumber,
+                                    modulationValue = modulationValue,
+                                    learningModulation = learningModulation,
+                                    onLearnModulation = onLearnModulation,
+                                    onModulationEnabledChange = onModulationEnabledChange,
+                                    patchModeEnabled = patchModeEnabled,
+                                    patchTargetLayer = patchTargetLayer,
+                                    lastPatchProgram = lastPatchProgram,
+                                    onPatchModeEnabledChange = onPatchModeEnabledChange,
+                                    onPatchTargetLayerChange = onPatchTargetLayerChange,
+                                    showControllerSections = false
+                                )
+                            }
+                            1 -> item {
+                                SectionIntro(
+                                    "FX POR INSTRUMENTO",
+                                    "Cada timbre tem seus próprios efeitos, independentes e salvos no preset."
+                                )
+                                LayerEffectsSection(
+                                    effects = layerEffects,
+                                    onChange = onLayerEffectsChange
+                                )
+                            }
+                            else -> item {
+                                SectionIntro(
+                                    "EFEITOS MASTER",
+                                    "Processamento global aplicado à soma final dos instrumentos e pads."
+                                )
+                                EffectsSection(
+                                    delayMix = delayMix, delayFeedback = delayFeedback, delayTimeMs = delayTimeMs,
+                                    eqLowDb = eqLowDb, eqMidDb = eqMidDb, eqHighDb = eqHighDb,
+                                    bpm = preset.bpm, delaySyncEnabled = preset.delaySyncEnabled, delayDivision = preset.delayDivision,
+                                    reverbMix = reverbMix, reverbSize = reverbSize, reverbDamping = reverbDamping,
+                                    chorusMix = chorusMix, chorusRate = chorusRate, drive = drive, stereoWidth = stereoWidth,
+                                    sceneId = effectSceneId,
+                                    onDelayChange = onDelayChange, onDelayFeedbackChange = onDelayFeedbackChange,
+                                    onDelayTimeChange = onDelayTimeChange, onEqLowChange = onEqLowChange,
+                                    onEqMidChange = onEqMidChange, onEqHighChange = onEqHighChange,
+                                    onDelaySyncChange = onDelaySyncChange, onDelayDivisionChange = onDelayDivisionChange,
+                                    onReverbChange = onReverbChange, onReverbSizeChange = onReverbSizeChange,
+                                    onReverbDampingChange = onReverbDampingChange, onChorusChange = onChorusChange,
+                                    onChorusRateChange = onChorusRateChange, onDriveChange = onDriveChange,
+                                    onStereoWidthChange = onStereoWidthChange, onApplyScene = onApplyEffectScene
+                                )
+                            }
                         }
                     }
                     WorkspaceSection.AJUSTES -> {
