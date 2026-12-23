@@ -342,9 +342,21 @@ std::wstring layerProgramName(int layer) {
     case 36: return L"Baixo slap 1"; case 37: return L"Baixo slap 2";
     case 38: return L"Synth bass 1"; case 39: return L"Synth bass 2";
     case 80: return L"Lead square"; case 81: return L"Lead saw"; case 83: return L"Lead chiff";
+    case 44: return L"Tremolo Strings"; case 45: return L"Pizzicato Strings";
+    case 48: return L"String Ensemble 1"; case 49: return L"String Ensemble 2";
+    case 50: return L"Synth Strings 1"; case 51: return L"Synth Strings 2";
+    case 52: return L"Choir Aahs"; case 53: return L"Voice Oohs";
+    case 54: return L"Synth Voice"; case 55: return L"Orchestra Hit";
+    case 16: return L"Drawbar Organ"; case 17: return L"Percussive Organ";
+    case 18: return L"Rock Organ"; case 19: return L"Church Organ";
+    case 20: return L"Reed Organ"; case 21: return L"Accordion";
+    case 22: return L"Harmonica"; case 23: return L"Bandoneon";
     case 88: return L"Pad New Age"; case 89: return L"Pad Warm"; case 90: return L"Pad Polysynth";
     case 91: return L"Pad Choir"; case 92: return L"Pad Bowed"; case 93: return L"Pad Metallic";
     case 94: return L"Pad Halo"; case 95: return L"Pad Sweep";
+    case 96: return L"FX Rain"; case 97: return L"FX Soundtrack"; case 98: return L"FX Crystal";
+    case 99: return L"FX Atmosphere"; case 100: return L"FX Brightness"; case 101: return L"FX Goblins";
+    case 102: return L"FX Echoes"; case 103: return L"FX Sci-Fi";
     default: return L"GM · Programa " + std::to_wstring(std::max(0, p));
     }
 }
@@ -1124,7 +1136,7 @@ void drawEffectsPage(Graphics& g, const Layout& l) {
         drawSlider(g, SliderChorusMix, modulation.X + 20.0f, modulation.Y + 64.0f, cardW - 40.0f, 0.0f, 0.5f, gChorusMix, L"CHORUS", percentText(gChorusMix));
         drawSlider(g, SliderChorusRate, modulation.X + 20.0f, modulation.Y + 111.0f, cardW - 40.0f, 0.05f, 4.0f, gChorusRate, L"VELOCIDADE", std::to_wstring(gChorusRate).substr(0,4));
         drawSlider(g, SliderDrive, modulation.X + 20.0f, modulation.Y + 158.0f, cardW - 40.0f, 0.0f, 1.0f, gDrive, L"DRIVE", percentText(gDrive));
-        drawSlider(g, SliderStereoWidth, modulation.X + 20.0f, modulation.Y + 203.0f, cardW - 40.0f, 0.0f, 2.0f, gStereoWidth, L"LARGURA ESTÉREO", std::to_wstring(static_cast<int>(gStereoWidth * 100.0f)) + L"%");
+        drawSlider(g, SliderStereoWidth, modulation.X + 20.0f, modulation.Y + 186.0f, cardW - 40.0f, 0.0f, 2.0f, gStereoWidth, L"LARGURA ESTÉREO", std::to_wstring(static_cast<int>(gStereoWidth * 100.0f)) + L"%");
         return;
     }
 
@@ -1146,7 +1158,7 @@ void drawEffectsPage(Graphics& g, const Layout& l) {
     drawSlider(g, SliderFxLayerChorusMix, motion.X + 18.0f, motion.Y + 62.0f, cardW - 36.0f, 0.0f, 0.5f, fx.chorusMix, L"CHORUS", percentText(fx.chorusMix));
     drawSlider(g, SliderFxLayerChorusRate, motion.X + 18.0f, motion.Y + 108.0f, cardW - 36.0f, 0.10f, 2.50f, fx.chorusRate, L"VELOCIDADE", std::to_wstring(fx.chorusRate).substr(0,4));
     drawSlider(g, SliderFxLayerDrive, motion.X + 18.0f, motion.Y + 154.0f, cardW - 36.0f, 0.0f, 0.75f, fx.drive, L"DRIVE", percentText(fx.drive));
-    drawSlider(g, SliderFxLayerStereoWidth, motion.X + 18.0f, motion.Y + 200.0f, cardW - 36.0f, 0.65f, 1.35f, fx.stereoWidth, L"STEREO", std::to_wstring(static_cast<int>(fx.stereoWidth * 100.0f)) + L"%");
+    drawSlider(g, SliderFxLayerStereoWidth, motion.X + 18.0f, motion.Y + 186.0f, cardW - 36.0f, 0.65f, 1.35f, fx.stereoWidth, L"STEREO", std::to_wstring(static_cast<int>(fx.stereoWidth * 100.0f)) + L"%");
     drawCard(g, tone, active + L" · TONE", L"Equalização só deste instrumento");
     drawSlider(g, SliderFxLayerEqLow, tone.X + 18.0f, tone.Y + 62.0f, cardW - 36.0f, -9.0f, 9.0f, fx.eqLow, L"GRAVES", std::to_wstring(static_cast<int>(fx.eqLow)) + L" dB");
     drawSlider(g, SliderFxLayerEqMid, tone.X + 18.0f, tone.Y + 108.0f, cardW - 36.0f, -9.0f, 9.0f, fx.eqMid, L"MÉDIOS", std::to_wstring(static_cast<int>(fx.eqMid)) + L" dB");
@@ -1348,7 +1360,10 @@ void showFaderTargetMenu(HWND window, int x, int y, int slot) {
     HMENU menu = CreatePopupMenu();
     for (int layer = 0; layer < 8; ++layer)
         AppendMenuW(menu, MF_STRING | (gFaderLayerTargets[slot] == layer ? MF_CHECKED : 0), 13000u + static_cast<UINT>(layer), names[layer]);
-    const UINT selected = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, x, y, 0, window, nullptr);
+    POINT screenPoint{ x, y };
+    ClientToScreen(window, &screenPoint);
+    const UINT selected = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON,
+        screenPoint.x, screenPoint.y, 0, window, nullptr);
     DestroyMenu(menu);
     if (selected >= 13000u && selected < 13008u) {
         const int target = static_cast<int>(selected - 13000u);
@@ -1637,7 +1652,10 @@ void showLayerProgramMenu(HWND window, int x, int y, int layer) {
         AppendMenuW(menu, MF_STRING | (gLayerPrograms[layer] == tones[i].program ? MF_CHECKED : 0),
                     id, tones[i].label);
     }
-    const UINT selected = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, x, y, 0, window, nullptr);
+    POINT screenPoint{ x, y };
+    ClientToScreen(window, &screenPoint);
+    const UINT selected = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON,
+        screenPoint.x, screenPoint.y, 0, window, nullptr);
     DestroyMenu(menu);
     if (selected >= 8000 && selected < 9024) {
         const int value = static_cast<int>((selected - 8000) % 128) - 1;
@@ -1767,7 +1785,10 @@ void showMidiOutputMenu(HWND window, int x, int y) {
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(menu, MF_STRING, 6590, L"Atualizar saídas MIDI");
     AppendMenuW(menu, MF_STRING, 6591, L"Desconectar saída MIDI");
-    const UINT selected = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, x, y, 0, window, nullptr);
+    POINT screenPoint{ x, y };
+    ClientToScreen(window, &screenPoint);
+    const UINT selected = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON,
+        screenPoint.x, screenPoint.y, 0, window, nullptr);
     DestroyMenu(menu);
     if (selected >= 6500 && selected < 6590) {
         std::wstring error;
@@ -2320,7 +2341,10 @@ void showDrumKitMenu(HWND window, int x, int y) {
         AppendMenuW(menu, MF_STRING | (gSelectedDrumKit == index ? MF_CHECKED : 0),
                     id, DrumKitCatalog[static_cast<size_t>(index)].name);
     }
-    const UINT selected = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, x, y, 0, window, nullptr);
+    POINT screenPoint{ x, y };
+    ClientToScreen(window, &screenPoint);
+    const UINT selected = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON,
+        screenPoint.x, screenPoint.y, 0, window, nullptr);
     DestroyMenu(menu);
     if (selected == 12000u + 5u || selected == 12000u + 6u) {
         gSelectedDrumKit = static_cast<int>(selected - 12000u);
