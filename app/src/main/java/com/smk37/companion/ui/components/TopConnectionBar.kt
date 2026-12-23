@@ -88,11 +88,11 @@ fun TopConnectionBar(
         Column(
             modifier = Modifier.fillMaxWidth()
                 .padding(horizontal = if (phone) 10.dp else 18.dp, vertical = if (phone) 6.dp else 10.dp)
-                .clip(RoundedCornerShape(20.dp))
+                .clip(RoundedCornerShape(24.dp))
                 .background(GraphiteSurface)
-                .border(1.dp, GraphiteBorder, RoundedCornerShape(20.dp))
-                .padding(horizontal = if (phone) 12.dp else 18.dp, vertical = if (phone) 11.dp else 12.dp),
-            verticalArrangement = Arrangement.spacedBy(if (phone) 10.dp else 0.dp)
+                .border(1.dp, GraphiteBorder, RoundedCornerShape(24.dp))
+                .padding(horizontal = if (phone) 14.dp else 22.dp, vertical = if (phone) 14.dp else 16.dp),
+            verticalArrangement = Arrangement.spacedBy(if (phone) 12.dp else 14.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Surface(color = LimeAccent, shape = RoundedCornerShape(12.dp)) {
