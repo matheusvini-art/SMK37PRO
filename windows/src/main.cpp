@@ -72,6 +72,13 @@ constexpr int BtnLayerOctMinusBase = 220;
 constexpr int BtnLayerOctPlusBase = 230;
 constexpr int BtnMasterOctMinus = 240;
 constexpr int BtnLayerMidiLearnBase = 260;
+constexpr int BtnLayerBankOne = 270;
+constexpr int BtnLayerBankTwo = 271;
+constexpr int BtnFaderTargetBase = 550;
+constexpr int BtnFxLayerBase = 560;
+constexpr int BtnFxMaster = 568;
+constexpr int BtnLayerMuteBase = 570;
+constexpr int BtnLayerSoloBase = 580;
 constexpr int BtnDrumKitSelect = 470;
 constexpr int BtnMasterOctPlus = 241;
 
@@ -165,6 +172,10 @@ enum SliderId {
     SliderLayer1,
     SliderLayer2,
     SliderLayer3,
+    SliderLayerPan0 = 14,
+    SliderLayerPan1,
+    SliderLayerPan2,
+    SliderLayerPan3,
     SliderEqLow = 30,
     SliderEqMid,
     SliderEqHigh,
@@ -178,7 +189,20 @@ enum SliderId {
     SliderChorusRate,
     SliderDrive,
     SliderStereoWidth,
-    SliderRgbBpm = 50
+    SliderRgbBpm = 50,
+    SliderFxLayerDelayMix = 60,
+    SliderFxLayerDelayFeedback,
+    SliderFxLayerDelayTime,
+    SliderFxLayerReverbMix,
+    SliderFxLayerReverbSize,
+    SliderFxLayerReverbDamping,
+    SliderFxLayerChorusMix,
+    SliderFxLayerChorusRate,
+    SliderFxLayerDrive,
+    SliderFxLayerStereoWidth,
+    SliderFxLayerEqLow,
+    SliderFxLayerEqMid,
+    SliderFxLayerEqHigh
 };
 
 struct ButtonHit {
@@ -223,9 +247,18 @@ std::vector<ButtonHit> gButtonHits;
 std::vector<SliderHit> gSliderHits;
 
 float gMasterVolume = 0.80f;
-std::array<float, 4> gLayerVolumes{0.85f, 0.0f, 0.0f, 0.0f};
-std::array<int, 4> gLayerPrograms{-1, 89, 4, 33};
-std::array<int, 4> gLayerOctaves{0, 0, 0, 0};
+std::array<float, 8> gLayerVolumes{0.85f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
+std::array<float, 8> gLayerPans{0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f};
+std::array<bool, 8> gLayerMutes{};
+std::array<bool, 8> gLayerSolos{};
+std::array<int, 8> gLayerPrograms{-1, 89, 4, 33, 48, 52, 19, 90};
+std::array<int, 8> gLayerOctaves{0, 0, 0, 0, 0, 0, 0, 0};
+std::array<int, 4> gFaderLayerTargets{0, 1, 2, 3};
+int gSelectedMixerBank = 0;
+struct LayerFxControls { float delayMix=0.0f, delayFeedback=0.28f, delayTime=360.0f; float reverbMix=0.0f, reverbSize=0.55f, reverbDamping=0.45f; float chorusMix=0.0f, chorusRate=0.65f, drive=0.0f, stereoWidth=1.0f; float eqLow=0.0f, eqMid=0.0f, eqHigh=0.0f; };
+std::array<LayerFxControls, 8> gLayerFx{};
+int gSelectedFxLayer = 0;
+bool gFxMasterTab = false;
 int gMasterOctave = 0;
 int gSelectedPreset = 0;
 int gSelectedPad = 0;
@@ -256,8 +289,8 @@ std::array<int, 16> gRgbTouchOriginals{};
 bool gStartupSoundEnabled = true;
 std::wstring gActivePresetName = L"Stage Default";
 std::wstring gSoundFontName = L"GeneralUser GS";
-std::array<int, 4> gLayerMidiCc{-1, -1, -1, -1};
-int gMidiLearnLayer = -1;
+std::array<int, 4> gFaderMidiCc{-1, -1, -1, -1};
+int gMidiLearnFader = -1;
 int gSelectedDrumKit = 6;
 struct DrumKitInfo { const wchar_t* name; int nativeKitId; int sampleBank; };
 const std::array<DrumKitInfo, 23> DrumKitCatalog{{
@@ -296,7 +329,7 @@ std::wstring drumPadLabel(int kitIndex, int padIndex) {
 }
 
 std::wstring layerProgramName(int layer) {
-    if (layer < 0 || layer >= 4) return L"Instrumento";
+    if (layer < 0 || layer >= 8) return L"Instrumento";
     const int p = gLayerPrograms[layer];
     if (layer == 0 && p < 0) return L"Preset principal · SoundFont";
     switch (p) {
@@ -858,11 +891,11 @@ void drawMixerPage(Graphics& g, const Layout& l) {
                  (gLayerOctaves[i] > 0 ? L"+" : L"") + std::to_wstring(gLayerOctaves[i]),
                  C_CARD_ALT, C_CYAN);
         drawButton(g, BtnLayerOctPlusBase + i, RectF(card.X + 160.0f, card.Y + 282.0f, 42.0f, 34.0f), L"+");
-        const std::wstring learnLabel = (gMidiLearnLayer == i) ? L"MOVA O FADER FÍSICO AGORA" :
-            (gLayerMidiCc[i] >= 0 ? L"CC " + std::to_wstring(gLayerMidiCc[i]) + L" · REAPRENDER" : L"APRENDER FADER FÍSICO");
+        const std::wstring learnLabel = (gMidiLearnFader == i) ? L"MOVA O FADER FÍSICO AGORA" :
+            (gFaderMidiCc[i] >= 0 ? L"CC " + std::to_wstring(gFaderMidiCc[i]) + L" · REAPRENDER" : L"APRENDER FADER FÍSICO");
         drawButton(g, BtnLayerMidiLearnBase + i,
             RectF(card.X + 16.0f, card.Y + 326.0f, card.Width - 32.0f, 36.0f),
-            learnLabel, gMidiLearnLayer == i, gLayerMidiCc[i] >= 0, 9.5f);
+            learnLabel, gMidiLearnFader == i, gFaderMidiCc[i] >= 0, 9.5f);
     }
 
     const float footerY = top + cardH + 10.0f;
@@ -2087,7 +2120,7 @@ void saveLayerMidiMappings() {
     const std::wstring ini = appDirectory() + L"\\SMK37Pro.ini";
     for (int layer = 0; layer < 4; ++layer) {
         const std::wstring key = L"Layer" + std::to_wstring(layer + 1) + L"CC";
-        const std::wstring value = std::to_wstring(gLayerMidiCc[layer]);
+        const std::wstring value = std::to_wstring(gFaderMidiCc[layer]);
         WritePrivateProfileStringW(L"Controller", key.c_str(), value.c_str(), ini.c_str());
     }
 }
@@ -2095,8 +2128,8 @@ void saveLayerMidiMappings() {
 void applyButton(HWND hwnd, int id, int x, int y) {
     if (id == BtnDrumKitSelect) showDrumKitMenu(hwnd, x, y);
     else if (id >= BtnLayerMidiLearnBase && id < BtnLayerMidiLearnBase + 4) {
-        gMidiLearnLayer = id - BtnLayerMidiLearnBase;
-        gStatusMessage = L"Aprendendo Fader " + std::to_wstring(gMidiLearnLayer + 1) + L" · mova o controle físico do SMK-37.";
+        gMidiLearnFader = id - BtnLayerMidiLearnBase;
+        gStatusMessage = L"Aprendendo Fader " + std::to_wstring(gMidiLearnFader + 1) + L" · mova o controle físico do SMK-37.";
     }
     else if (id == BtnMidi) showMidiMenu(hwnd, x, y);
     else if (id == BtnAudio) showAudioMenu(hwnd, x, y);
@@ -2285,12 +2318,12 @@ LRESULT CALLBACK windowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPara
         const int channel = status & 0x0Fu;
         if (controlChange) {
             const int cc = data1;
-            if (gMidiLearnLayer >= 0 && gMidiLearnLayer < 4) {
-                const int target = gMidiLearnLayer;
+            if (gMidiLearnFader >= 0 && gMidiLearnFader < 4) {
+                const int target = gMidiLearnFader;
                 if (cc <= 119 && cc != 64) {
-                    for (int i = 0; i < 4; ++i) if (i != target && gLayerMidiCc[i] == cc) gLayerMidiCc[i] = -1;
-                    gLayerMidiCc[target] = cc;
-                    gMidiLearnLayer = -1;
+                    for (int i = 0; i < 4; ++i) if (i != target && gFaderMidiCc[i] == cc) gFaderMidiCc[i] = -1;
+                    gFaderMidiCc[target] = cc;
+                    gMidiLearnFader = -1;
                     gLayerVolumes[target] = static_cast<float>(data2) / 127.0f;
                     if (gAudio) gAudio->setLayerVolume(target, gLayerVolumes[target]);
                     saveLayerMidiMappings();
@@ -2300,7 +2333,7 @@ LRESULT CALLBACK windowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPara
                 }
             } else {
                 for (int i = 0; i < 4; ++i) {
-                    if (gLayerMidiCc[i] == cc) {
+                    if (gFaderMidiCc[i] == cc) {
                         gLayerVolumes[i] = static_cast<float>(data2) / 127.0f;
                         if (gAudio) gAudio->setLayerVolume(i, gLayerVolumes[i]);
                         gStatusMessage = L"Camada " + std::to_wstring(i + 1) + L" · CC " + std::to_wstring(cc) + L" · " + std::to_wstring(data2) + L"/127";
@@ -2336,7 +2369,7 @@ LRESULT CALLBACK windowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPara
         gSelectedDrumKit = (savedKit == 5 || savedKit == 6) ? savedKit : 6;
         for (int i = 0; i < 4; ++i) {
             const std::wstring key = L"Layer" + std::to_wstring(i + 1) + L"CC";
-            gLayerMidiCc[i] = GetPrivateProfileIntW(L"Controller", key.c_str(), -1, ini.c_str());
+            gFaderMidiCc[i] = GetPrivateProfileIntW(L"Controller", key.c_str(), -1, ini.c_str());
         }
         gStartupSoundEnabled = GetPrivateProfileIntW(L"General", L"StartupSoundEnabled", 1, ini.c_str()) != 0;
         std::wstring chimeError;
