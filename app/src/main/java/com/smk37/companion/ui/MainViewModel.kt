@@ -419,9 +419,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             stopAppArpeggiator(clearHeld = true)
             sequencerJob?.cancel()
             sequencerJob = null
-            chordNotesByInput.values.flatten().forEach { note -> audioEngine.noteOff(0, note) }
-            chordNotesByInput.clear()
-            _uiState.update { it.copy(sequencerPlaying = false, sequencerStep = -1, activeNotes = emptySet()) }
+            _uiState.update { it.copy(sequencerPlaying = false, sequencerStep = -1) }
         }
         _uiState.update { it.copy(activePresetId = presetId) }
         persistCurrentState()
@@ -680,16 +678,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private fun performanceNoteOff(channel: Int, note: Int) {
         val preset = _uiState.value.activePreset
         val key = channel to note
-        if (preset.arpeggiatorEnabled || preset.noteRepeatEnabled) {
+        // Release the exact chord created at Note On, even if a new preset was selected meanwhile.
+        val storedChord = chordNotesByInput.remove(key)
+        if (storedChord != null) {
+            storedChord.forEach { audioEngine.noteOff(channel, it) }
+            _uiState.update { state -> state.copy(activeNotes = state.activeNotes - storedChord.toSet()) }
+        } else if (preset.arpeggiatorEnabled || preset.noteRepeatEnabled) {
             val empty = synchronized(performanceNotesLock) {
                 if (!preset.arpeggiatorHold) heldPerformanceNotes.remove(key)
                 heldPerformanceNotes.isEmpty()
             }
             if (empty) stopAppArpeggiator(clearHeld = false)
         } else {
-            val chord = chordNotesByInput.remove(key) ?: listOf(note)
-            chord.forEach { audioEngine.noteOff(channel, it) }
-            _uiState.update { state -> state.copy(activeNotes = state.activeNotes - chord.toSet()) }
+            audioEngine.noteOff(channel, note)
+            _uiState.update { it.copy(activeNotes = it.activeNotes - note) }
         }
     }
 
