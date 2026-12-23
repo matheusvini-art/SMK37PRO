@@ -946,7 +946,7 @@ jobs:
           python3 "$RUNNER_TEMP/smk37-v55.py" "$PROJECT_DIR"
           grep -q 'versionCode = 36' "$PROJECT_DIR/app/build.gradle.kts"
           grep -q 'versionName = "4.0.0"' "$PROJECT_DIR/app/build.gradle.kts"
-          grep -q 'CC:${event.channel}:${event.controller}' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
+          grep -q 'CC:${event.sourcePortIndex}:${event.channel}:${event.controller}' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
           grep -q 'registerAudioDeviceCallback' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/audio/InstrumentAudioFocus.kt"
           grep -q 'setPreferredOutputDeviceId' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.h"
           grep -q 'resolveSmkUsbOutput' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/audio/InstrumentAudioFocus.kt"
