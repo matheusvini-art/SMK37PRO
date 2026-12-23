@@ -210,9 +210,7 @@ class InstrumentAudioFocus(context: Context) {
 
     private fun refreshRoute(forceStart: Boolean) {
         if (released) return
-        val outputs = runCatching {
-            audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).filter { it.isSink }
-        }.getOrDefault(emptyList())
+        val outputs = listSelectableOutputs()
         val signature = outputs.sortedBy { it.id }.joinToString("|") {
             "${it.id}:${it.type}:${it.productName}"
         }
