@@ -314,8 +314,8 @@ fun DrumPadGrid(
             }
         }
 
-        if (showKitManagement) BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-            if (maxWidth < 600.dp) {
+        if (showKitManagement) Box(modifier = Modifier.fillMaxWidth()) {
+            if (!landscapeLayout) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
