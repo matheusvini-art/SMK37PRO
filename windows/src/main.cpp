@@ -920,18 +920,17 @@ void drawMixerPage(Graphics& g, const Layout& l) {
                std::min(380.0f, l.body.Width - 180.0f), 0.0f, 1.0f, gMasterVolume, L"", percentText(gMasterVolume));
 }
 
-void drawTimbresPage(Graphics& g, const Layout& l) {void drawTimbresPage(Graphics& g, const Layout& l) {
+void drawTimbresPage(Graphics& g, const Layout& l) {
     const float top = l.body.Y;
     const float cardH = std::min(390.0f, l.body.Height - 150.0f);
     const float leftW = l.body.Width * 0.38f;
     RectF soundCard(l.body.X, top, leftW - 8.0f, cardH);
     RectF layerCard(l.body.X + leftW + 8.0f, top, l.body.Width - leftW - 8.0f, cardH);
     drawCard(g, soundCard, L"TIMBRES", L"Biblioteca SoundFont e instrumento principal");
-    drawCard(g, layerCard, L"CAMADAS DE PERFORMANCE", L"Quatro sons independentes que respondem ao teclado");
-
+    drawCard(g, layerCard, L"CAMADAS DE PERFORMANCE", L"Oito instrumentos independentes · seleção por banco");
     drawText(g, L"SOUNDFONT CARREGADO", soundCard.X + 20.0f, soundCard.Y + 76.0f, 10.0f, C_GRAY, true);
-    drawTextBox(g, gSoundFontName, RectF(soundCard.X + 20.0f, soundCard.Y + 91.0f,
-                soundCard.Width - 40.0f, 28.0f), 14.0f, C_WHITE, true, Gdiplus::StringAlignmentNear);
+    drawTextBox(g, gSoundFontName, RectF(soundCard.X + 20.0f, soundCard.Y + 91.0f, soundCard.Width - 40.0f, 28.0f),
+                14.0f, C_WHITE, true, Gdiplus::StringAlignmentNear);
     drawButton(g, BtnLoadSf2, RectF(soundCard.X + 18.0f, soundCard.Y + 126.0f, soundCard.Width - 36.0f, 36.0f),
                L"ABRIR SOUNDFONT (.SF2)", false, false, 10.0f);
     drawText(g, L"PRESET PRINCIPAL", soundCard.X + 20.0f, soundCard.Y + 183.0f, 10.0f, C_GRAY, true);
@@ -940,30 +939,40 @@ void drawTimbresPage(Graphics& g, const Layout& l) {void drawTimbresPage(Graphic
     drawButton(g, BtnPreset, RectF(soundCard.X + 18.0f, soundCard.Y + 204.0f, soundCard.Width - 36.0f, 38.0f),
                presetName, false, true, 10.0f);
     drawSlider(g, SliderMaster, soundCard.X + 20.0f, soundCard.Y + 260.0f,
-               soundCard.Width - 40.0f, 0.0f, 1.0f, gMasterVolume,
-               L"VOLUME GERAL", percentText(gMasterVolume));
+               soundCard.Width - 40.0f, 0.0f, 1.0f, gMasterVolume, L"VOLUME GERAL", percentText(gMasterVolume));
     drawText(g, L"TRANSPOSIÇÃO", soundCard.X + 20.0f, soundCard.Y + 315.0f, 10.0f, C_GRAY, true);
     drawButton(g, BtnMasterOctMinus, RectF(soundCard.X + 20.0f, soundCard.Y + 337.0f, 42.0f, 32.0f), L"−");
     drawPill(g, RectF(soundCard.X + 70.0f, soundCard.Y + 340.0f, 90.0f, 26.0f),
-             (gMasterOctave > 0 ? L"+" : L"") + std::to_wstring(gMasterOctave),
-             C_CARD_ALT, C_CYAN);
+             (gMasterOctave > 0 ? L"+" : L"") + std::to_wstring(gMasterOctave), C_CARD_ALT, C_CYAN);
     drawButton(g, BtnMasterOctPlus, RectF(soundCard.X + 168.0f, soundCard.Y + 337.0f, 42.0f, 32.0f), L"+");
 
-    const std::array<std::wstring, 4> names{L"PIANO PRINCIPAL", L"PAD / AMBIÊNCIA", L"PIANO ELÉTRICO", L"BAIXO / CAMADA"};
-    const float rowY = layerCard.Y + 88.0f;
-    const float rowStep = std::min(76.0f, (cardH - 112.0f) / 4.0f);
-    for (int i = 0; i < 4; ++i) {
-        const float y = rowY + i * rowStep;
-        drawText(g, names[i], layerCard.X + 20.0f, y, 11.0f, C_WHITE, true);
-        drawText(g, percentText(gLayerVolumes[i]), layerCard.X + layerCard.Width - 20.0f,
-                 y, 11.0f, C_AMBER, true, Gdiplus::StringAlignmentFar);
-        drawButton(g, BtnLayerProgramBase + i,
-            RectF(layerCard.X + 20.0f, y + 15.0f, std::min(340.0f, layerCard.Width - 40.0f), 22.0f),
-            layerProgramName(i), false, false, 9.0f);
-        drawSlider(g, SliderLayer0 + i, layerCard.X + 20.0f, y + 43.0f,
-                   layerCard.Width - 40.0f, 0.0f, 1.0f, gLayerVolumes[i], L"");
+    const float bankY = layerCard.Y + 54.0f;
+    const float bankW = (layerCard.Width - 52.0f) * 0.5f;
+    drawButton(g, BtnLayerBankOne, RectF(layerCard.X + 18.0f, bankY, bankW, 30.0f),
+               L"BANCO 1 · 1–4", gSelectedMixerBank == 0, false, 9.0f);
+    drawButton(g, BtnLayerBankTwo, RectF(layerCard.X + 26.0f + bankW, bankY, bankW, 30.0f),
+               L"BANCO 2 · 5–8", gSelectedMixerBank == 1, false, 9.0f);
+    const float rowY = layerCard.Y + 96.0f;
+    const float rowStep = std::min(70.0f, (cardH - 108.0f) / 4.0f);
+    static constexpr const wchar_t* names[8] = {
+        L"PIANO ACÚSTICO", L"SYNTH / PAD", L"PIANO ELÉTRICO", L"BAIXO",
+        L"CORDAS", L"CORAL", L"ÓRGÃO", L"ATMOSFERA"
+    };
+    for (int slot = 0; slot < 4; ++slot) {
+        const int layer = std::clamp(gFaderLayerTargets[slot], 0, 7);
+        const float y = rowY + slot * rowStep;
+        drawText(g, names[layer], layerCard.X + 20.0f, y, 10.5f, C_WHITE, true);
+        drawText(g, percentText(gLayerVolumes[layer]), layerCard.X + layerCard.Width - 20.0f,
+                 y, 10.5f, C_AMBER, true, Gdiplus::StringAlignmentFar);
+        drawButton(g, BtnFaderTargetBase + slot,
+            RectF(layerCard.X + 18.0f, y + 13.0f, std::min(118.0f, layerCard.Width * 0.26f), 24.0f),
+            L"CAMADA " + std::to_wstring(layer + 1), false, false, 8.5f);
+        const float controlX = layerCard.X + 142.0f;
+        const float controlW = layerCard.Width - 162.0f;
+        drawButton(g, BtnLayerProgramBase + slot, RectF(controlX, y + 13.0f, controlW, 24.0f),
+                   layerProgramName(layer), false, false, 8.7f);
+        drawSlider(g, SliderLayer0 + slot, controlX, y + 44.0f, controlW, 0.0f, 1.0f, gLayerVolumes[layer], L"");
     }
-
     const float keyboardY = top + cardH + 30.0f;
     drawText(g, L"TECLADO VIRTUAL · 37 TECLAS", l.body.X + 4.0f, keyboardY - 20.0f, 10.0f, C_GRAY, true);
     RectF keyboard(l.body.X + 4.0f, keyboardY, l.body.Width - 8.0f,
@@ -971,7 +980,6 @@ void drawTimbresPage(Graphics& g, const Layout& l) {void drawTimbresPage(Graphic
     gLayout.keyboard = keyboard;
     drawVirtualKeyboard(g, keyboard);
 }
-
 const RgbModeItem* findRgbModeItem(RgbMode mode) {
     for (const auto& item : RgbModeItems) if (item.mode == mode) return &item;
     return &RgbModeItems[0];
