@@ -641,12 +641,39 @@ void drawQuickAccess(Graphics& g, const Layout& l) {
     }
 }
 
+void drawVirtualKeyboard(Graphics& g, const RectF& keyboard) {
+    gLayout.keyboard = keyboard;
+    const int whiteKeys = 21;
+    const float keyW = keyboard.Width / static_cast<float>(whiteKeys);
+    const float y0 = keyboard.Y;
+    constexpr int whiteSemitones[7] = {0, 2, 4, 5, 7, 9, 11};
+    for (int i = 0; i < whiteKeys; ++i) {
+        const int note = 48 + (i / 7) * 12 + whiteSemitones[i % 7];
+        RectF key(keyboard.X + i * keyW, y0, keyW - 1.0f, keyboard.Height);
+        const Color fill = gHeldVirtualNote == note
+            ? Color(255, 255, 232, 192)
+            : Color(255, 244, 246, 247);
+        fillRound(g, key, fill, Color(255, 83, 99, 110), 4.0f, 0.8f);
+    }
+    constexpr int beforeWhite[5] = {0, 1, 3, 4, 5};
+    constexpr int semitones[5] = {1, 3, 6, 8, 10};
+    for (int octave = 0; octave < 3; ++octave) {
+        for (int k = 0; k < 5; ++k) {
+            const float center = keyboard.X + (octave * 7 + beforeWhite[k] + 1) * keyW;
+            const int note = 48 + octave * 12 + semitones[k];
+            const bool pressed = gHeldVirtualNote == note;
+            RectF key(center - keyW * 0.27f, y0, keyW * 0.54f, keyboard.Height * 0.58f);
+            fillRound(g, key, pressed ? C_AMBER : Color(255, 12, 18, 24), C_BORDER, 4.0f, 0.8f);
+        }
+    }
+}
+
 void drawStagePage(Graphics& g, const Layout& l) {
     const float gap = 14.0f;
     const float mainW = l.body.Width * 0.60f;
     const float quickX = l.body.X + mainW + gap;
     const float quickW = l.body.Width - mainW - gap;
-    const float topH = std::min(220.0f, l.body.Height * 0.48f);
+    const float topH = std::min(220.0f, l.body.Height * 0.42f);
 
     RectF scene(l.body.X, l.body.Y, mainW, topH);
     RectF quick(quickX, l.body.Y, quickW, topH);
@@ -678,28 +705,29 @@ void drawStagePage(Graphics& g, const Layout& l) {
     drawButton(g, BtnTabEffects, RectF(quick.X + 28.0f + btnW, btnY + 61.0f, btnW, 48.0f), L"EFEITOS", false, false, 10.0f);
 
     const float controlsY = l.body.Y + topH + gap;
-    const float controlsH = l.body.Height - topH - gap;
+    const float controlsH = std::min(112.0f, std::max(96.0f, l.body.Height * 0.22f));
     RectF controls(l.body.X, controlsY, l.body.Width, controlsH);
-    drawCard(g, controls, L"CONTROLES DE PERFORMANCE", L"Volume geral e resposta imediata");
-    drawSlider(g, SliderMaster, controls.X + 22.0f, controls.Y + 78.0f,
-               std::min(520.0f, controls.Width - 300.0f), 0.0f, 1.0f, gMasterVolume,
+    drawCard(g, controls, L"CONTROLES DE PERFORMANCE", L"Volume geral, conexão e transporte");
+    drawSlider(g, SliderMaster, controls.X + 22.0f, controls.Y + 68.0f,
+               std::max(240.0f, controls.Width - 440.0f), 0.0f, 1.0f, gMasterVolume,
                L"VOLUME GERAL", percentText(gMasterVolume));
-    drawText(g, L"TRANSPOSIÇÃO", controls.X + 22.0f, controls.Y + 137.0f, 9.5f, C_GRAY, true);
-    drawButton(g, BtnMasterOctMinus, RectF(controls.X + 22.0f, controls.Y + 158.0f, 42.0f, 34.0f), L"−");
-    drawPill(g, RectF(controls.X + 72.0f, controls.Y + 162.0f, 82.0f, 26.0f),
-             (gMasterOctave > 0 ? L"+" : L"") + std::to_wstring(gMasterOctave), C_CARD_ALT, C_CYAN);
-    drawButton(g, BtnMasterOctPlus, RectF(controls.X + 164.0f, controls.Y + 158.0f, 42.0f, 34.0f), L"+");
-
-    drawPill(g, RectF(controls.X + controls.Width - 285.0f, controls.Y + 78.0f, 120.0f, 26.0f),
+    drawPill(g, RectF(controls.X + controls.Width - 410.0f, controls.Y + 68.0f, 126.0f, 26.0f),
              gMidi && gMidi->connected() ? L"MIDI CONECTADO" : L"MIDI OFFLINE",
              gMidi && gMidi->connected() ? Color(255, 24, 61, 48) : Color(255, 58, 33, 43),
              gMidi && gMidi->connected() ? C_GREEN : C_CORAL);
-    drawPill(g, RectF(controls.X + controls.Width - 155.0f, controls.Y + 78.0f, 135.0f, 26.0f),
-             L"ÁUDIO ATIVO", C_CARD_ALT, C_CYAN);
-    drawButton(g, BtnTestAudio, RectF(controls.X + controls.Width - 285.0f, controls.Y + 125.0f, 120.0f, 38.0f),
+    drawButton(g, BtnTestAudio, RectF(controls.X + controls.Width - 270.0f, controls.Y + 64.0f, 122.0f, 34.0f),
                L"TESTAR ÁUDIO", false, true, 9.0f);
-    drawButton(g, BtnPanicStop, RectF(controls.X + controls.Width - 155.0f, controls.Y + 125.0f, 135.0f, 38.0f),
+    drawButton(g, BtnPanicStop, RectF(controls.X + controls.Width - 136.0f, controls.Y + 64.0f, 122.0f, 34.0f),
                L"PARAR TUDO", false, false, 9.0f);
+
+    const float keyboardY = controls.Y + controlsH + gap;
+    const float keyboardCardH = std::max(100.0f, l.body.Y + l.body.Height - keyboardY);
+    RectF keyboardCard(l.body.X, keyboardY, l.body.Width, keyboardCardH);
+    drawCard(g, keyboardCard, L"TECLADO VIRTUAL · 37 TECLAS", L"Toque ou arraste pelas teclas para testar o timbre selecionado");
+    const float keyboardHeight = std::max(60.0f, std::min(220.0f, keyboardCardH - 72.0f));
+    RectF keyboard(keyboardCard.X + 18.0f, keyboardCard.Y + 60.0f,
+                   keyboardCard.Width - 36.0f, keyboardHeight);
+    drawVirtualKeyboard(g, keyboard);
 }
 
 void drawSystemPage(Graphics& g, const Layout& l) {
@@ -893,26 +921,7 @@ void drawTimbresPage(Graphics& g, const Layout& l) {
     RectF keyboard(l.body.X + 4.0f, keyboardY, l.body.Width - 8.0f,
                    std::min(250.0f, l.body.Height - cardH - 34.0f));
     gLayout.keyboard = keyboard;
-    const int whiteKeys = 21;
-    const float keyW = keyboard.Width / static_cast<float>(whiteKeys);
-    const float y0 = keyboard.Y;
-    for (int i = 0; i < whiteKeys; ++i) {
-        RectF key(keyboard.X + i * keyW, y0, keyW - 1.0f, keyboard.Height);
-        Color fill = (gHeldVirtualNote >= 0 && gHeldVirtualNote == (48 + (i / 7) * 12 +
-            std::array<int,7>{0,2,4,5,7,9,11}[i % 7])) ? Color(255, 255, 232, 192) : Color(255, 244, 246, 247);
-        fillRound(g, key, fill, Color(255, 83, 99, 110), 4.0f, 0.8f);
-    }
-    constexpr int beforeWhite[5] = {0, 1, 3, 4, 5};
-    constexpr int semitones[5] = {1, 3, 6, 8, 10};
-    for (int octave = 0; octave < 3; ++octave) {
-        for (int k = 0; k < 5; ++k) {
-            const float center = keyboard.X + (octave * 7 + beforeWhite[k] + 1) * keyW;
-            const int note = 48 + octave * 12 + semitones[k];
-            const bool pressed = gHeldVirtualNote == note;
-            RectF key(center - keyW * 0.27f, y0, keyW * 0.54f, keyboard.Height * 0.58f);
-            fillRound(g, key, pressed ? C_AMBER : Color(255, 12, 18, 24), C_BORDER, 4.0f, 0.8f);
-        }
-    }
+    drawVirtualKeyboard(g, keyboard);
 }
 
 const RgbModeItem* findRgbModeItem(RgbMode mode) {
@@ -1097,6 +1106,7 @@ void drawApp(HWND hwnd, HDC hdc) {
     gUiScale = static_cast<float>(dpiForWindow(hwnd)) / 96.0f;
     g.ScaleTransform(gUiScale, gUiScale);
     gLayout = makeLayout(hwnd);
+    gLayout.keyboard = RectF(0.0f, 0.0f, 0.0f, 0.0f);
 
     SolidBrush background(C_BG);
     g.FillRectangle(&background, 0, 0, gLayout.width, gLayout.height);
@@ -2206,7 +2216,7 @@ bool onMouseDown(HWND hwnd, int x, int y) {
         }
     }
 
-    if (gSection == Section::Timbres) {
+    if (gSection == Section::Timbres || gSection == Section::Stage) {
         int note = -1;
         if (hitVirtualKey(logicalX, logicalY, note)) {
             gHeldVirtualNote = note;
@@ -2234,7 +2244,7 @@ void onMouseMove(HWND hwnd, int x, int y) {
     if (gDragging && gDraggingSlider >= 0) {
         updateSliderFromX(gDraggingSlider, logicalX);
         InvalidateRect(hwnd, nullptr, FALSE);
-    } else if (gHeldVirtualNote >= 0 && gSection == Section::Timbres) {
+    } else if (gHeldVirtualNote >= 0 && (gSection == Section::Timbres || gSection == Section::Stage)) {
         int note = -1;
         const bool overKey = hitVirtualKey(logicalX, logicalY, note);
         if (overKey && note != gHeldVirtualNote) {
