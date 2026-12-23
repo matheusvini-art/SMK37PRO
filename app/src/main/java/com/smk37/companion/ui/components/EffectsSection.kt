@@ -26,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -78,7 +79,7 @@ fun EffectsSection(
     onApplyScene: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var selectedProcessorGroup by remember { mutableStateOf("Todos") }
+    var selectedProcessorGroup by rememberSaveable { mutableStateOf("Todos") }
     Column(
         modifier = modifier.fillMaxWidth()
             .background(GraphiteCard, RoundedCornerShape(22.dp))
