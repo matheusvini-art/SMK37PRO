@@ -9,7 +9,7 @@ on:
       run_id:
         description: "Successful SMK37 build run id"
         required: true
-        default: "51222715485"
+        default: "51219697085"
 permissions:
   actions: read
   contents: read
@@ -24,7 +24,7 @@ jobs:
         with:
           name: SMK37-Companion-Source-Snapshot
           path: source-snapshot
-          run-id: ${{ github.event.inputs.run_id || '51222715485' }}
+          run-id: ${{ github.event.inputs.run_id || '51219697085' }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
       - name: Create compact source review archive
         shell: bash
@@ -49,6 +49,27 @@ jobs:
                -o -name '*.properties' -o -name '*.md' -o -name '*.txt' \) \
             ! -path '*/build/*' ! -path '*/.gradle/*' -print0 \
             | tar --null -T - -czf review/smk37-source-review.tar.gz
+          mkdir -p review/exact-files
+          for relative_path in \
+            app/src/main/java/com/smk37/companion/ui/MainViewModel.kt \
+            app/src/main/java/com/smk37/companion/midi/MidiController.kt \
+            app/src/main/java/com/smk37/companion/data/PresetDataStore.kt \
+            app/src/main/java/com/smk37/companion/audio/StartupChime.kt \
+            app/src/main/java/com/smk37/companion/ui/StageScreen.kt \
+            app/src/main/java/com/smk37/companion/ui/components/DrumPadGrid.kt \
+            app/src/main/java/com/smk37/companion/ui/components/GlobalKnobControlSection.kt \
+            app/build.gradle.kts; do
+            test -f "$ROOT/$relative_path"
+            mkdir -p "review/exact-files/$(dirname "$relative_path")"
+            cp "$ROOT/$relative_path" "review/exact-files/$relative_path"
+          done
+          mkdir -p review/rejections
+          find "$ROOT" -type f -name '*.rej' -print0 | while IFS= read -r -d '' rejected; do
+            rel="${rejected#"$ROOT"/}"
+            mkdir -p "review/rejections/$(dirname "$rel")"
+            cp "$rejected" "review/rejections/$rel"
+          done
+          (cd review && find exact-files rejections -type f -print0 | sort -z | xargs -0 sha256sum) > review/EXACT-SOURCE-SHA256.txt
           du -h review/smk37-source-review.tar.gz
       - name: Upload compact source review
         uses: actions/upload-artifact@v4
