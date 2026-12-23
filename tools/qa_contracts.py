@@ -170,6 +170,8 @@ class Smk37SourceContracts(unittest.TestCase):
         self.assertIn('if (rgbWorkspaceTab == 1)', rgb)
         self.assertIn("selectedEffectGroupName", rgb)
         self.assertIn("rememberSaveable", rgb)
+        self.assertIn("import androidx.compose.foundation.horizontalScroll", rgb)
+        self.assertIn("import androidx.compose.foundation.rememberScrollState", rgb)
         self.assertIn("for (row in 0 until 4)", rgb)
         self.assertIn("for (col in 0 until 4)", rgb)
 
