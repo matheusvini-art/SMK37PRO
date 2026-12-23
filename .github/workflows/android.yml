@@ -317,6 +317,43 @@ jobs:
           grep -q 'private fun HomeAction(' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/StageScreen.kt"
           grep -q 'import androidx.compose.runtime.setValue' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/StageScreen.kt"
 
+          python3 - "$PROJECT_DIR/app/src/main/java/com/smk37/companion/recording/StudioMediaMuxer.kt" <<'PY'
+          from pathlib import Path
+          import sys
+
+          path = Path(sys.argv[1])
+          source = path.read_text(encoding="utf-8")
+          old = """                    val flags = extractor.sampleFlags
+                    val pts = extractor.sampleTime.coerceAtLeast(0L)
+                    val sampleInfo = MediaCodec.BufferInfo().apply {
+                        set(0, size, pts, flags)
+                    }
+          """
+          new = """                    val extractorFlags = extractor.sampleFlags
+                    require((extractorFlags and MediaExtractor.SAMPLE_FLAG_ENCRYPTED) == 0) {
+                        "Não é possível mesclar uma faixa de mídia criptografada"
+                    }
+                    var bufferFlags = 0
+                    if ((extractorFlags and MediaExtractor.SAMPLE_FLAG_SYNC) != 0) {
+                        bufferFlags = bufferFlags or MediaCodec.BUFFER_FLAG_KEY_FRAME
+                    }
+                    if ((extractorFlags and MediaExtractor.SAMPLE_FLAG_PARTIAL_FRAME) != 0) {
+                        bufferFlags = bufferFlags or MediaCodec.BUFFER_FLAG_PARTIAL_FRAME
+                    }
+                    val pts = extractor.sampleTime.coerceAtLeast(0L)
+                    val sampleInfo = MediaCodec.BufferInfo().apply {
+                        set(0, size, pts, bufferFlags)
+                    }
+          """
+          if old in source:
+              source = source.replace(old, new, 1)
+          elif "val extractorFlags = extractor.sampleFlags" not in source:
+              raise SystemExit("MediaExtractor flags block changed; refusing unsafe replacement")
+          path.write_text(source, encoding="utf-8")
+          PY
+          grep -q 'MediaCodec.BUFFER_FLAG_KEY_FRAME' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/recording/StudioMediaMuxer.kt"
+          grep -q 'set(0, size, pts, bufferFlags)' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/recording/StudioMediaMuxer.kt"
+
       - name: Verify source-level MIDI, audio and performance contracts
         shell: bash
         run: |
@@ -497,6 +534,8 @@ jobs:
             ${{ runner.temp }}/gradle-release.log
             ${{ runner.temp }}/zipalign-check.log
             ${{ runner.temp }}/release-zipalign.log
+            ${{ env.PROJECT_DIR }}/app/build/reports/lint-results-debug.html
+            ${{ env.PROJECT_DIR }}/app/build/intermediates/lint_intermediate_text_report/debug/lintReportDebug/lint-results-debug.txt
             ${{ env.PROJECT_DIR }}/app/.cxx/**
             ${{ env.PROJECT_DIR }}/app/build/intermediates/cxx/**
           include-hidden-files: true
