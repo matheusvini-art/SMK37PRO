@@ -643,7 +643,7 @@ void drawQuickAccess(Graphics& g, const Layout& l) {
 
 void drawVirtualKeyboard(Graphics& g, const RectF& keyboard) {
     gLayout.keyboard = keyboard;
-    const int whiteKeys = 21;
+    const int whiteKeys = 22;
     const float keyW = keyboard.Width / static_cast<float>(whiteKeys);
     const float y0 = keyboard.Y;
     constexpr int whiteSemitones[7] = {0, 2, 4, 5, 7, 9, 11};
@@ -682,12 +682,12 @@ void drawStagePage(Graphics& g, const Layout& l) {
 
     std::wstring timbre = gAudio ? gAudio->presetName(gSelectedPreset) : L"";
     if (timbre.empty()) timbre = L"Acoustic Grand Piano";
-    drawText(g, L"SOM PRINCIPAL", scene.X + 20.0f, scene.Y + 70.0f, 10.0f, C_AMBER, true);
-    drawTextBox(g, timbre, RectF(scene.X + 20.0f, scene.Y + 88.0f, mainW - 40.0f, 31.0f),
-                18.0f, C_WHITE, true, Gdiplus::StringAlignmentNear);
-    drawText(g, L"CENA ATIVA", scene.X + 20.0f, scene.Y + 131.0f, 9.5f, C_GRAY, true);
-    drawTextBox(g, gActivePresetName, RectF(scene.X + 20.0f, scene.Y + 148.0f, mainW - 40.0f, 22.0f),
-                12.0f, C_WHITE, true, Gdiplus::StringAlignmentNear);
+    drawText(g, L"SOM PRINCIPAL", scene.X + 20.0f, scene.Y + 54.0f, 10.0f, C_AMBER, true);
+    drawTextBox(g, timbre, RectF(scene.X + 20.0f, scene.Y + 72.0f, mainW - 40.0f, 30.0f),
+                17.0f, C_WHITE, true, Gdiplus::StringAlignmentNear);
+    drawText(g, L"CENA ATIVA", scene.X + 20.0f, scene.Y + 111.0f, 9.0f, C_GRAY, true);
+    drawTextBox(g, gActivePresetName, RectF(scene.X + 20.0f, scene.Y + 128.0f, mainW - 40.0f, 19.0f),
+                11.0f, C_WHITE, true, Gdiplus::StringAlignmentNear);
 
     const float metricY = scene.Y + topH - 28.0f;
     const float metricW = (mainW - 52.0f) / 3.0f;
@@ -698,11 +698,11 @@ void drawStagePage(Graphics& g, const Layout& l) {
 
     const float btnGap = 10.0f;
     const float btnW = (quickW - 48.0f - btnGap) / 2.0f;
-    const float btnY = quick.Y + 76.0f;
-    drawButton(g, BtnTabTimbres, RectF(quick.X + 18.0f, btnY, btnW, 48.0f), L"TIMBRES", false, false, 10.0f);
-    drawButton(g, BtnTabPads, RectF(quick.X + 28.0f + btnW, btnY, btnW, 48.0f), L"DRUM PADS", false, false, 10.0f);
-    drawButton(g, BtnTabMixer, RectF(quick.X + 18.0f, btnY + 61.0f, btnW, 48.0f), L"MIXER", false, false, 10.0f);
-    drawButton(g, BtnTabEffects, RectF(quick.X + 28.0f + btnW, btnY + 61.0f, btnW, 48.0f), L"EFEITOS", false, false, 10.0f);
+    const float btnY = quick.Y + 66.0f;
+    drawButton(g, BtnTabTimbres, RectF(quick.X + 18.0f, btnY, btnW, 40.0f), L"TIMBRES", false, false, 9.5f);
+    drawButton(g, BtnTabPads, RectF(quick.X + 28.0f + btnW, btnY, btnW, 40.0f), L"DRUM PADS", false, false, 9.5f);
+    drawButton(g, BtnTabMixer, RectF(quick.X + 18.0f, btnY + 50.0f, btnW, 40.0f), L"MIXER", false, false, 9.5f);
+    drawButton(g, BtnTabEffects, RectF(quick.X + 28.0f + btnW, btnY + 50.0f, btnW, 40.0f), L"EFEITOS", false, false, 9.5f);
 
     const float controlsY = l.body.Y + topH + gap;
     const float controlsH = std::min(112.0f, std::max(96.0f, l.body.Height * 0.22f));
@@ -1200,9 +1200,9 @@ void updateSliderFromX(int id, float x) {
 bool hitVirtualKey(float x, float y, int& note) {
     const RectF k = gLayout.keyboard;
     if (k.Width <= 0 || x < k.X || x >= k.X + k.Width || y < k.Y || y >= k.Y + k.Height) return false;
-    const int whiteIndex = std::clamp(static_cast<int>((x - k.X) / (k.Width / 21.0f)), 0, 20);
+    const int whiteIndex = std::clamp(static_cast<int>((x - k.X) / (k.Width / 22.0f)), 0, 21);
     constexpr int semitones[7] = {0, 2, 4, 5, 7, 9, 11};
-    const float keyW = k.Width / 21.0f;
+    const float keyW = k.Width / 22.0f;
     constexpr int beforeWhite[5] = {0, 1, 3, 4, 5};
     constexpr int blackSemi[5] = {1, 3, 6, 8, 10};
     if (y <= k.Y + k.Height * 0.57f) {
