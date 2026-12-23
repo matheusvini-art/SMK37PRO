@@ -1232,6 +1232,133 @@ void drawApp(HWND hwnd, HDC hdc) {
              9.0f, C_GRAY, false, Gdiplus::StringAlignmentFar);
 }
 
+void publishLayerFx(int layer) {
+    if (!gAudio || layer < 0 || layer >= 8) return;
+    const auto& fx = gLayerFx[static_cast<size_t>(layer)];
+    gAudio->setLayerEffects(layer, fx.delayMix, fx.delayFeedback, static_cast<int>(std::lround(fx.delayTime)),
+        fx.reverbMix, fx.reverbSize, fx.reverbDamping, fx.chorusMix, fx.chorusRate, fx.drive,
+        fx.stereoWidth, fx.eqLow, fx.eqMid, fx.eqHigh);
+}
+
+void saveLayerFxSettings(int layer) {
+    if (layer < 0 || layer >= 8) return;
+    const std::wstring ini = appDirectory() + L"\\SMK37Pro.ini";
+    const std::wstring section = L"LayerFX" + std::to_wstring(layer + 1);
+    const auto& fx = gLayerFx[static_cast<size_t>(layer)];
+    auto write = [&](const wchar_t* key, float value) {
+        const std::wstring text = std::to_wstring(value);
+        WritePrivateProfileStringW(section.c_str(), key, text.c_str(), ini.c_str());
+    };
+    write(L"DelayMix", fx.delayMix); write(L"DelayFeedback", fx.delayFeedback); write(L"DelayTime", fx.delayTime);
+    write(L"ReverbMix", fx.reverbMix); write(L"ReverbSize", fx.reverbSize); write(L"ReverbDamping", fx.reverbDamping);
+    write(L"ChorusMix", fx.chorusMix); write(L"ChorusRate", fx.chorusRate); write(L"Drive", fx.drive);
+    write(L"StereoWidth", fx.stereoWidth); write(L"EqLow", fx.eqLow); write(L"EqMid", fx.eqMid); write(L"EqHigh", fx.eqHigh);
+}
+
+void loadLayerFxSettings() {
+    const std::wstring ini = appDirectory() + L"\\SMK37Pro.ini";
+    for (int layer = 0; layer < 8; ++layer) {
+        const std::wstring section = L"LayerFX" + std::to_wstring(layer + 1);
+        auto read = [&](const wchar_t* key, float fallback) {
+            wchar_t buffer[64]{};
+            GetPrivateProfileStringW(section.c_str(), key, L"", buffer, static_cast<DWORD>(std::size(buffer)), ini.c_str());
+            if (!buffer[0]) return fallback;
+            wchar_t* end = nullptr;
+            const float value = std::wcstof(buffer, &end);
+            return end != buffer && std::isfinite(value) ? value : fallback;
+        };
+        auto& fx = gLayerFx[static_cast<size_t>(layer)];
+        fx.delayMix = std::clamp(read(L"DelayMix", fx.delayMix), 0.0f, 0.75f);
+        fx.delayFeedback = std::clamp(read(L"DelayFeedback", fx.delayFeedback), 0.0f, 0.82f);
+        fx.delayTime = std::clamp(read(L"DelayTime", fx.delayTime), 80.0f, 900.0f);
+        fx.reverbMix = std::clamp(read(L"ReverbMix", fx.reverbMix), 0.0f, 0.65f);
+        fx.reverbSize = std::clamp(read(L"ReverbSize", fx.reverbSize), 0.0f, 1.0f);
+        fx.reverbDamping = std::clamp(read(L"ReverbDamping", fx.reverbDamping), 0.0f, 1.0f);
+        fx.chorusMix = std::clamp(read(L"ChorusMix", fx.chorusMix), 0.0f, 0.5f);
+        fx.chorusRate = std::clamp(read(L"ChorusRate", fx.chorusRate), 0.10f, 2.50f);
+        fx.drive = std::clamp(read(L"Drive", fx.drive), 0.0f, 0.75f);
+        fx.stereoWidth = std::clamp(read(L"StereoWidth", fx.stereoWidth), 0.65f, 1.35f);
+        fx.eqLow = std::clamp(read(L"EqLow", fx.eqLow), -9.0f, 9.0f);
+        fx.eqMid = std::clamp(read(L"EqMid", fx.eqMid), -9.0f, 9.0f);
+        fx.eqHigh = std::clamp(read(L"EqHigh", fx.eqHigh), -9.0f, 9.0f);
+    }
+}
+
+void saveLayerMixerSettings() {
+    const std::wstring ini = appDirectory() + L"\\SMK37Pro.ini";
+    for (int layer = 0; layer < 8; ++layer) {
+        const std::wstring section = L"Layer" + std::to_wstring(layer + 1);
+        const std::wstring volume = std::to_wstring(static_cast<int>(std::lround(gLayerVolumes[layer] * 100.0f)));
+        const std::wstring pan = std::to_wstring(static_cast<int>(std::lround(gLayerPans[layer] * 100.0f)));
+        WritePrivateProfileStringW(section.c_str(), L"VolumePercent", volume.c_str(), ini.c_str());
+        WritePrivateProfileStringW(section.c_str(), L"PanPercent", pan.c_str(), ini.c_str());
+        WritePrivateProfileStringW(section.c_str(), L"Mute", gLayerMutes[layer] ? L"1" : L"0", ini.c_str());
+        WritePrivateProfileStringW(section.c_str(), L"Solo", gLayerSolos[layer] ? L"1" : L"0", ini.c_str());
+        WritePrivateProfileStringW(section.c_str(), L"Octave", std::to_wstring(gLayerOctaves[layer]).c_str(), ini.c_str());
+    }
+}
+
+void saveLayerMidiMappings() {
+    const std::wstring ini = appDirectory() + L"\\SMK37Pro.ini";
+    WritePrivateProfileStringW(L"Mixer", L"FaderBank", std::to_wstring(gSelectedMixerBank).c_str(), ini.c_str());
+    for (int slot = 0; slot < 4; ++slot) {
+        const std::wstring ccKey = L"Fader" + std::to_wstring(slot + 1) + L"CC";
+        const std::wstring layerKey = L"Fader" + std::to_wstring(slot + 1) + L"Layer";
+        WritePrivateProfileStringW(L"Controller", ccKey.c_str(), std::to_wstring(gFaderMidiCc[slot]).c_str(), ini.c_str());
+        WritePrivateProfileStringW(L"Controller", layerKey.c_str(), std::to_wstring(gFaderLayerTargets[slot]).c_str(), ini.c_str());
+    }
+}
+
+void loadLayerMixerSettings(const std::wstring& ini) {
+    gSelectedMixerBank = std::clamp(static_cast<int>(GetPrivateProfileIntW(L"Mixer", L"FaderBank", 0, ini.c_str())), 0, 1);
+    for (int layer = 0; layer < 8; ++layer) {
+        const std::wstring section = L"Layer" + std::to_wstring(layer + 1);
+        const int defaultVolume = layer == 0 ? 85 : 0;
+        gLayerVolumes[layer] = std::clamp(static_cast<float>(GetPrivateProfileIntW(section.c_str(), L"VolumePercent", defaultVolume, ini.c_str())) / 100.0f, 0.0f, 1.0f);
+        gLayerPans[layer] = std::clamp(static_cast<float>(GetPrivateProfileIntW(section.c_str(), L"PanPercent", 50, ini.c_str())) / 100.0f, 0.0f, 1.0f);
+        gLayerMutes[layer] = GetPrivateProfileIntW(section.c_str(), L"Mute", 0, ini.c_str()) != 0;
+        gLayerSolos[layer] = GetPrivateProfileIntW(section.c_str(), L"Solo", 0, ini.c_str()) != 0;
+        gLayerOctaves[layer] = std::clamp(static_cast<int>(GetPrivateProfileIntW(section.c_str(), L"Octave", 0, ini.c_str())), -2, 2);
+    }
+    for (int slot = 0; slot < 4; ++slot) {
+        const std::wstring keyLayer = L"Fader" + std::to_wstring(slot + 1) + L"Layer";
+        const std::wstring keyCc = L"Fader" + std::to_wstring(slot + 1) + L"CC";
+        const std::wstring legacyCc = L"Layer" + std::to_wstring(slot + 1) + L"CC";
+        gFaderLayerTargets[slot] = std::clamp(static_cast<int>(GetPrivateProfileIntW(L"Controller", keyLayer.c_str(), gSelectedMixerBank * 4 + slot, ini.c_str())), 0, 7);
+        gFaderMidiCc[slot] = static_cast<int>(GetPrivateProfileIntW(L"Controller", keyCc.c_str(),
+            GetPrivateProfileIntW(L"Controller", legacyCc.c_str(), -1, ini.c_str()), ini.c_str()));
+    }
+    for (int slot = 0; slot < 4; ++slot) {
+        for (int previous = 0; previous < slot; ++previous) {
+            if (gFaderLayerTargets[slot] == gFaderLayerTargets[previous])
+                gFaderLayerTargets[slot] = gSelectedMixerBank * 4 + slot;
+        }
+    }
+}
+
+void showFaderTargetMenu(HWND window, int x, int y, int slot) {
+    if (slot < 0 || slot >= 4) return;
+    static constexpr const wchar_t* names[8] = {
+        L"1 · Piano acústico", L"2 · Synth / Pad", L"3 · Piano elétrico", L"4 · Baixo",
+        L"5 · Cordas", L"6 · Coral", L"7 · Órgão", L"8 · Atmosfera"
+    };
+    HMENU menu = CreatePopupMenu();
+    for (int layer = 0; layer < 8; ++layer)
+        AppendMenuW(menu, MF_STRING | (gFaderLayerTargets[slot] == layer ? MF_CHECKED : 0), 13000u + static_cast<UINT>(layer), names[layer]);
+    const UINT selected = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, x, y, 0, window, nullptr);
+    DestroyMenu(menu);
+    if (selected >= 13000u && selected < 13008u) {
+        const int target = static_cast<int>(selected - 13000u);
+        const int previousTarget = gFaderLayerTargets[slot];
+        const int displaced = static_cast<int>(std::find(gFaderLayerTargets.begin(), gFaderLayerTargets.end(), target) - gFaderLayerTargets.begin());
+        if (displaced >= 0 && displaced < 4 && displaced != slot) gFaderLayerTargets[displaced] = previousTarget;
+        gFaderLayerTargets[slot] = target;
+        saveLayerMidiMappings();
+        gStatusMessage = L"Fader " + std::to_wstring(slot + 1) + L" atribuído à camada " + std::to_wstring(target + 1);
+    }
+    InvalidateRect(window, nullptr, FALSE);
+}
+
 void saveRgbSettings();
 
 void applySlider(int id, float value) {
@@ -1239,9 +1366,35 @@ void applySlider(int id, float value) {
         gMasterVolume = value;
         if (gAudio) gAudio->setMasterVolume(value);
     } else if (id >= SliderLayer0 && id <= SliderLayer3) {
-        const int layer = id - SliderLayer0;
+        const int slot = id - SliderLayer0;
+        const int layer = std::clamp(gFaderLayerTargets[slot], 0, 7);
         gLayerVolumes[layer] = value;
         if (gAudio) gAudio->setLayerVolume(layer, value);
+    } else if (id >= SliderLayerPan0 && id <= SliderLayerPan3) {
+        const int slot = id - SliderLayerPan0;
+        const int layer = std::clamp(gFaderLayerTargets[slot], 0, 7);
+        gLayerPans[layer] = value;
+        if (gAudio) gAudio->setLayerPan(layer, value);
+    } else if (id >= SliderFxLayerDelayMix && id <= SliderFxLayerEqHigh) {
+        auto& fx = gLayerFx[static_cast<size_t>(gSelectedFxLayer)];
+        switch (id) {
+        case SliderFxLayerDelayMix: fx.delayMix = value; break;
+        case SliderFxLayerDelayFeedback: fx.delayFeedback = value; break;
+        case SliderFxLayerDelayTime: fx.delayTime = value; break;
+        case SliderFxLayerReverbMix: fx.reverbMix = value; break;
+        case SliderFxLayerReverbSize: fx.reverbSize = value; break;
+        case SliderFxLayerReverbDamping: fx.reverbDamping = value; break;
+        case SliderFxLayerChorusMix: fx.chorusMix = value; break;
+        case SliderFxLayerChorusRate: fx.chorusRate = value; break;
+        case SliderFxLayerDrive: fx.drive = value; break;
+        case SliderFxLayerStereoWidth: fx.stereoWidth = value; break;
+        case SliderFxLayerEqLow: fx.eqLow = value; break;
+        case SliderFxLayerEqMid: fx.eqMid = value; break;
+        case SliderFxLayerEqHigh: fx.eqHigh = value; break;
+        default: break;
+        }
+        publishLayerFx(gSelectedFxLayer);
+        saveLayerFxSettings(gSelectedFxLayer);
     } else {
         switch (id) {
         case SliderEqLow: gEqLow = value; break;
@@ -1262,16 +1415,6 @@ void applySlider(int id, float value) {
         }
         if (gAudio) {
             gAudio->setEqualizer(gEqLow, gEqMid, gEqHigh);
-        gAudio->setDelayMix(gDelayMix);
-        gAudio->setDelayFeedback(gDelayFeedback);
-        gAudio->setDelayTimeMs(static_cast<int>(gDelayTime));
-        gAudio->setReverbMix(gReverbMix);
-        gAudio->setReverbSize(gReverbSize);
-        gAudio->setReverbDamping(gReverbDamping);
-        gAudio->setChorusMix(gChorusMix);
-        gAudio->setChorusRate(gChorusRate);
-        gAudio->setDrive(gDrive);
-        gAudio->setStereoWidth(gStereoWidth);
             gAudio->setDelayMix(gDelayMix);
             gAudio->setDelayFeedback(gDelayFeedback);
             gAudio->setDelayTimeMs(static_cast<int>(std::round(gDelayTime)));
@@ -1285,7 +1428,6 @@ void applySlider(int id, float value) {
         }
     }
 }
-
 void updateSliderFromX(int id, float x) {
     auto it = std::find_if(gSliderHits.begin(), gSliderHits.end(),
         [id](const SliderHit& hit) { return hit.id == id; });
