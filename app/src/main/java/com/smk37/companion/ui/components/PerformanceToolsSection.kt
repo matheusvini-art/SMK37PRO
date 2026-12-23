@@ -58,6 +58,9 @@ fun ShowModeSection(
     val active = presets.firstOrNull { it.id == activePresetId } ?: presets.firstOrNull()
     val songs = presets.filter { it.setlistName == (active?.setlistName ?: "Geral") }
         .sortedWith(compareBy<CompanionPreset> { it.showOrder }.thenBy { presets.indexOf(it) })
+    val activeIndex = songs.indexOfFirst { it.id == activePresetId }.coerceAtLeast(0)
+    val previousSong = songs.getOrNull(activeIndex - 1)
+    val nextSong = songs.getOrNull(activeIndex + 1)
     var editOrder by remember(active?.setlistName) { mutableStateOf(false) }
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -73,6 +76,26 @@ fun ShowModeSection(
                 }
                 Text(if (editOrder) "EDITANDO ORDEM" else "MODO PALCO · BLOQUEADO", color = if (editOrder) LimeAccent else SoftGray, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Switch(checked = editOrder, onCheckedChange = { editOrder = it })
+            }
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                color = GraphiteSurface,
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.dp, GraphiteBorder)
+            ) {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("${if (songs.isEmpty()) 0 else activeIndex + 1} / ${songs.size}", color = LimeAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text(active?.name ?: "Nenhuma música selecionada", color = PureWhite, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text("${active?.bpm ?: 120} BPM", color = SoftGray, fontSize = 13.sp)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(onClick = { previousSong?.let { onSelectPreset(it.id) } }, enabled = previousSong != null, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                            Text("← ANTERIOR", color = if (previousSong != null) PureWhite else SoftGray)
+                        }
+                        androidx.compose.material3.Button(onClick = { nextSong?.let { onSelectPreset(it.id) } }, enabled = nextSong != null, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                            Text("PRÓXIMA →", fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
             }
             Row(
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),

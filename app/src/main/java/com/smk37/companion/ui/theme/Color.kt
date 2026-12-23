@@ -25,8 +25,6 @@ val PadPalette = listOf(
 
 /** Fixed layer identity colors from the SMK37 commercial design system. */
 val PerformanceLayerColors = listOf(
-    Color(0xFF4DA3FF),
-    Color(0xFFA78BFA),
-    Color(0xFF2DD4BF),
-    Color(0xFFFB923C)
+    Color(0xFF4DA3FF), Color(0xFFA78BFA), Color(0xFF2DD4BF), Color(0xFFFB923C),
+    Color(0xFFF4D35E), Color(0xFFF472B6), Color(0xFF60A5FA), Color(0xFF34D399)
 )

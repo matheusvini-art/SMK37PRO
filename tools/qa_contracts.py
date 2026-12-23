@@ -19,16 +19,16 @@ class Smk37SourceContracts(unittest.TestCase):
         self.assertRegex(rgb, r"const val PAD_COUNT\s*=\s*16")
         self.assertIn("require(padIndex in 0 until PAD_COUNT)", rgb)
 
-    def test_default_four_performance_layers(self):
+    def test_default_eight_performance_layers(self):
         model = read("data/PresetModels.kt")
-        self.assertRegex(model, r"layerPrograms:\s*List<Int>\s*=\s*listOf\(-1,\s*89,\s*4,\s*33\)")
-        self.assertRegex(model, r"layerVolumes:\s*List<Float>\s*=\s*listOf\(0\.85f,\s*0f,\s*0f,\s*0f\)")
+        self.assertRegex(model, r"layerPrograms:\s*List<Int>\s*=\s*listOf\(-1,\s*89,\s*4,\s*33,\s*48,\s*52,\s*19,\s*90\)")
+        self.assertRegex(model, r"layerVolumes:\s*List<Float>\s*=\s*listOf\(0\.85f,\s*0f,\s*0f,\s*0f,\s*0f,\s*0f,\s*0f,\s*0f\)")
         self.assertIn("fun setFaderLayerTarget", read("ui/MainViewModel.kt"))
 
     def test_fader_assignment_is_unique_and_bounded(self):
         vm = read("ui/MainViewModel.kt")
         store = read("data/PresetDataStore.kt")
-        self.assertIn("faderIndex !in 0..3 || targetLayer !in 0..3", vm)
+        self.assertIn("faderIndex !in 0..3 || targetLayer !in 0 until PerformanceLayerCatalog.LAYER_COUNT", vm)
         self.assertIn("val displacedFader = targets.indexOf(targetLayer)", vm)
         self.assertIn("val claimed = mutableSetOf<String>()", store)
         self.assertIn("val uniqueGlobals = globals.map", store)

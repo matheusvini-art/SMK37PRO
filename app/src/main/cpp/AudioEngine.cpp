@@ -450,11 +450,11 @@ WavSampleBuffer synthesizeFactoryPad(int kitId, int padIndex, uint32_t sampleRat
 AudioEngine::AudioEngine() {
     mLayerVolumes[0].store(0.85f);
     mLayerAppliedVolumes[0] = 0.85f;
-    for (int layer = 1; layer < 4; ++layer) {
+    for (int layer = 1; layer < NUM_LAYERS; ++layer) {
         mLayerVolumes[layer].store(0.0f);
         mLayerAppliedVolumes[layer] = 0.0f;
     }
-    for (int layer = 0; layer < 4; ++layer) {
+    for (int layer = 0; layer < NUM_LAYERS; ++layer) {
         mLayerPans[layer].store(0.5f);
         mLayerMuted[layer].store(false);
         mLayerSolo[layer].store(false);
@@ -690,7 +690,7 @@ void AudioEngine::applyPerformanceLayerPresetsLocked() {
 
     // Each fader owns an independent General MIDI program. Layer 1 may follow
     // the currently selected SoundFont preset (-1) until the user chooses a piano.
-    for (int layer = 0; layer < 4; ++layer) {
+    for (int layer = 0; layer < NUM_LAYERS; ++layer) {
         const int program = mLayerPrograms[layer];
         if (layer == 0 && program < 0) {
             tsf_channel_set_presetindex(mTsf, layer, mCurrentPresetIndex);
@@ -846,9 +846,9 @@ void AudioEngine::setMasterVolume(float volume) {
 }
 
 float AudioEngine::effectiveLayerVolume(int layerIndex) const {
-    if (layerIndex < 0 || layerIndex >= 4) return 0.0f;
+    if (layerIndex < 0 || layerIndex >= NUM_LAYERS) return 0.0f;
     bool anySolo = false;
-    for (int layer = 0; layer < 4; ++layer) anySolo = anySolo || mLayerSolo[layer].load(std::memory_order_relaxed);
+    for (int layer = 0; layer < NUM_LAYERS; ++layer) anySolo = anySolo || mLayerSolo[layer].load(std::memory_order_relaxed);
     const bool muted = mLayerMuted[layerIndex].load(std::memory_order_relaxed);
     const bool solo = mLayerSolo[layerIndex].load(std::memory_order_relaxed);
     if (muted || (anySolo && !solo)) return 0.0f;
@@ -856,27 +856,27 @@ float AudioEngine::effectiveLayerVolume(int layerIndex) const {
 }
 
 void AudioEngine::setLayerVolume(int layerIndex, float volume) {
-    if (layerIndex < 0 || layerIndex >= 4) return;
+    if (layerIndex < 0 || layerIndex >= NUM_LAYERS) return;
     mLayerVolumes[layerIndex].store(std::clamp(volume, 0.0f, 1.0f), std::memory_order_release);
 }
 
 void AudioEngine::setLayerPan(int layerIndex, float pan) {
-    if (layerIndex < 0 || layerIndex >= 4) return;
+    if (layerIndex < 0 || layerIndex >= NUM_LAYERS) return;
     mLayerPans[layerIndex].store(std::clamp(pan, 0.0f, 1.0f), std::memory_order_release);
 }
 
 void AudioEngine::setLayerMute(int layerIndex, bool muted) {
-    if (layerIndex < 0 || layerIndex >= 4) return;
+    if (layerIndex < 0 || layerIndex >= NUM_LAYERS) return;
     mLayerMuted[layerIndex].store(muted, std::memory_order_release);
 }
 
 void AudioEngine::setLayerSolo(int layerIndex, bool solo) {
-    if (layerIndex < 0 || layerIndex >= 4) return;
+    if (layerIndex < 0 || layerIndex >= NUM_LAYERS) return;
     mLayerSolo[layerIndex].store(solo, std::memory_order_release);
 }
 
 bool AudioEngine::setLayerProgram(int layerIndex, int programNumber) {
-    if (layerIndex < 0 || layerIndex >= 4 || programNumber < -1 || programNumber > 127) return false;
+    if (layerIndex < 0 || layerIndex >= NUM_LAYERS || programNumber < -1 || programNumber > 127) return false;
     if (programNumber == -1 && layerIndex != 0) return false;
     std::lock_guard<std::mutex> lock(mSynthMutex);
     if (mTsf) {
@@ -893,7 +893,7 @@ bool AudioEngine::setLayerProgram(int layerIndex, int programNumber) {
 }
 
 void AudioEngine::setLayerOctaveShift(int layerIndex, int octaves) {
-    if (layerIndex < 0 || layerIndex >= 4) return;
+    if (layerIndex < 0 || layerIndex >= NUM_LAYERS) return;
     mLayerOctaveShifts[layerIndex].store(std::clamp(octaves, -2, 2));
 }
 
@@ -1066,9 +1066,9 @@ void AudioEngine::noteOn(int channel, int note, int velocity) {
     const float velFloat = std::clamp(static_cast<float>(velocity) / 127.0f, 0.0f, 1.0f);
     std::lock_guard<std::mutex> synthLock(mSynthMutex);
     if (mTsf) {
-        // Every keyboard note feeds the four independent performance layers.
+        // Every keyboard note feeds the eight independent performance layers.
         // Their channel volumes are driven individually by the SMK-37 faders.
-        for (int layer = 0; layer < 4; ++layer) {
+        for (int layer = 0; layer < NUM_LAYERS; ++layer) {
             const int layerNote = std::clamp(
                 transposed + (mLayerOctaveShifts[layer].load() * 12), 0, 127
             );
@@ -1124,7 +1124,7 @@ void AudioEngine::noteOff(int channel, int note) {
     const int transposed = std::clamp(note + (mOctaveShift.load() * 12), 0, 127);
     std::lock_guard<std::mutex> synthLock(mSynthMutex);
     if (mTsf) {
-        for (int layer = 0; layer < 4; ++layer) {
+        for (int layer = 0; layer < NUM_LAYERS; ++layer) {
             const int lastNote = mLayerLastNotes[layer][note];
             const int layerNote = lastNote >= 0 ? lastNote : std::clamp(
                 transposed + (mLayerOctaveShifts[layer].load() * 12), 0, 127
@@ -1138,7 +1138,7 @@ void AudioEngine::noteOff(int channel, int note) {
 void AudioEngine::controlChange(int channel, int controller, int value) {
     // TinySoundFont currently does not implement SF2 modulators (including the
     // usual CC1 modulation-wheel route). Normalize CC1 into the dedicated LFO
-    // value; the audio callback applies it to all four melodic layers.
+    // value; the audio callback applies it to all eight melodic layers.
     if (controller == 1) {
         mModulationValue.store(std::clamp(value, 0, 127), std::memory_order_release);
         return;
@@ -1151,7 +1151,7 @@ void AudioEngine::controlChange(int channel, int controller, int value) {
     if (channel == mPadMidiChannel.load()) {
         tsf_channel_midi_control(mTsf, channel, controller, value);
     } else {
-        for (int layer = 0; layer < 4; ++layer) {
+        for (int layer = 0; layer < NUM_LAYERS; ++layer) {
             tsf_channel_midi_control(mTsf, layer, controller, value);
         }
     }
@@ -1386,20 +1386,20 @@ oboe::DataCallbackResult AudioEngine::onAudioReady(
                 const float vibrato = static_cast<float>(std::sin(mModulationPhase)) * depth;
                 const int pitchWheel = std::clamp(
                     8192 + static_cast<int>(std::lrintf(vibrato * 8191.0f)), 0, 16383);
-                for (int layer = 0; layer < 4; ++layer) {
+                for (int layer = 0; layer < NUM_LAYERS; ++layer) {
                     tsf_channel_set_pitchwheel(mTsf, layer, pitchWheel);
                 }
                 mModulationPhase += phaseStep;
                 while (mModulationPhase >= twoPi) mModulationPhase -= twoPi;
             } else {
                 // Always recenter when the wheel returns to zero, without a pitch offset.
-                for (int layer = 0; layer < 4; ++layer) {
+                for (int layer = 0; layer < NUM_LAYERS; ++layer) {
                     tsf_channel_set_pitchwheel(mTsf, layer, 8192);
                 }
             }
             const float smoothing = std::min(1.0f, static_cast<float>(numFrames) /
                 std::max(1.0f, static_cast<float>(mSampleRate) * 0.030f));
-            for (int layer = 0; layer < 4; ++layer) {
+            for (int layer = 0; layer < NUM_LAYERS; ++layer) {
                 const float targetVolume = effectiveLayerVolume(layer);
                 float appliedVolume = mLayerAppliedVolumes[layer];
                 appliedVolume += (targetVolume - appliedVolume) * smoothing;

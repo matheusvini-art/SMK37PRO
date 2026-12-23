@@ -4,8 +4,9 @@ data class LayerToneOption(val program: Int, val label: String)
 data class LayerOctaveOption(val shift: Int, val label: String)
 
 object PerformanceLayerCatalog {
-    val defaultPrograms = listOf(-1, 89, 4, 33)
-    val defaultOctaves = listOf(0, 0, 0, 0)
+    const val LAYER_COUNT = 8
+    val defaultPrograms = listOf(-1, 89, 4, 33, 48, 52, 19, 90)
+    val defaultOctaves = List(LAYER_COUNT) { 0 }
 
     val octaveOptions = listOf(
         LayerOctaveOption(-2, "Subgrave · -2 oitavas"),
@@ -57,6 +58,23 @@ object PerformanceLayerCatalog {
         LayerToneOption(103, "Synth FX Sci-Fi")
     )
 
+    private val strings = listOf(
+        LayerToneOption(48, "String Ensemble 1"),
+        LayerToneOption(49, "String Ensemble 2"),
+        LayerToneOption(50, "Synth Strings 1"),
+        LayerToneOption(51, "Synth Strings 2")
+    )
+    private val choirs = listOf(
+        LayerToneOption(52, "Choir Aahs"),
+        LayerToneOption(53, "Voice Oohs"),
+        LayerToneOption(54, "Synth Voice"),
+        LayerToneOption(55, "Orchestra Hit")
+    )
+    private val organs = (16..23).mapIndexed { index, program ->
+        LayerToneOption(program, listOf("Drawbar Organ", "Percussive Organ", "Rock Organ", "Church Organ", "Reed Organ", "Accordion", "Harmonica", "Bandoneon")[index])
+    }
+    private val atmospheres = synths.filter { it.program in 88..103 }
+
     private val basses = listOf(
         LayerToneOption(38, "Subgrave · Synth Bass 1"),
         LayerToneOption(39, "Subgrave · Synth Bass 2"),
@@ -73,6 +91,10 @@ object PerformanceLayerCatalog {
         1 -> synths
         2 -> electricPianos + synths
         3 -> basses + synths
+        4 -> strings + synths
+        5 -> choirs + strings
+        6 -> organs + synths
+        7 -> atmospheres + synths
         else -> emptyList()
     }
 

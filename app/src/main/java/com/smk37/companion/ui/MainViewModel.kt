@@ -77,10 +77,11 @@ data class MainUiState(
     val padBaseNote: Int = 36,
     val faderCcNumbers: List<Int?> = listOf(null, null, null, null),
     val faderLayerTargets: List<Int> = listOf(0, 1, 2, 3),
-    val faderVolumes: List<Float> = listOf(0.85f, 0f, 0f, 0f),
-    val faderPans: List<Float> = listOf(0.5f, 0.5f, 0.5f, 0.5f),
-    val faderMutes: List<Boolean> = listOf(false, false, false, false),
-    val faderSolos: List<Boolean> = listOf(false, false, false, false),
+    val faderBank: Int = 0,
+    val faderVolumes: List<Float> = listOf(0.85f, 0f, 0f, 0f, 0f, 0f, 0f, 0f),
+    val faderPans: List<Float> = List(8) { 0.5f },
+    val faderMutes: List<Boolean> = List(8) { false },
+    val faderSolos: List<Boolean> = List(8) { false },
     val learningFaderIndex: Int? = null,
     val testingFaderIndex: Int? = null,
     val globalMidiBindings: List<String?> = List(8) { null },
@@ -242,7 +243,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
         viewModelScope.launch {
             dataStore.faderLayerTargetsFlow.collectLatest { targets ->
-                _uiState.update { it.copy(faderLayerTargets = targets) }
+                val bank = if (targets == listOf(4, 5, 6, 7)) 1 else 0
+                _uiState.update { it.copy(faderLayerTargets = targets, faderBank = bank) }
             }
         }
 
@@ -314,10 +316,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         audioEngine.setOctaveShift(preset.octaveShift)
         applyEffectsToEngine(preset)
         _uiState.update { state -> state.copy(
-            faderVolumes = List(4) { index -> preset.layerVolumes.getOrNull(index)?.coerceIn(0f, 1f) ?: if (index == 0) 0.85f else 0f },
-            faderPans = List(4) { index -> LayerMixerRules.normalizePan(preset.layerPans.getOrNull(index) ?: 0.5f) },
-            faderMutes = List(4) { index -> preset.layerMutes.getOrNull(index) ?: false },
-            faderSolos = List(4) { index -> preset.layerSolos.getOrNull(index) ?: false },
+            faderVolumes = List(8) { index -> preset.layerVolumes.getOrNull(index)?.coerceIn(0f, 1f) ?: if (index == 0) 0.85f else 0f },
+            faderPans = List(8) { index -> LayerMixerRules.normalizePan(preset.layerPans.getOrNull(index) ?: 0.5f) },
+            faderMutes = List(8) { index -> preset.layerMutes.getOrNull(index) ?: false },
+            faderSolos = List(8) { index -> preset.layerSolos.getOrNull(index) ?: false },
             delayMix = preset.delayMix,
             delayFeedback = preset.delayFeedback,
             delayTimeMs = preset.delayTimeMs,
@@ -330,16 +332,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             stereoWidth = preset.stereoWidth,
             effectSceneId = preset.effectSceneId
         ) }
-        val presetLayerVolumes = List(4) { index ->
+        val presetLayerVolumes = List(8) { index ->
             preset.layerVolumes.getOrNull(index)?.coerceIn(0f, 1f) ?: if (index == 0) 0.85f else 0f
         }
         presetLayerVolumes.forEachIndexed { index, volume -> audioEngine.setLayerVolume(index, volume) }
-        for (index in 0 until 4) {
+        for (index in 0 until PerformanceLayerCatalog.LAYER_COUNT) {
             audioEngine.setLayerPan(index, LayerMixerRules.normalizePan(preset.layerPans.getOrNull(index) ?: 0.5f))
             audioEngine.setLayerMute(index, preset.layerMutes.getOrNull(index) ?: false)
             audioEngine.setLayerSolo(index, preset.layerSolos.getOrNull(index) ?: false)
         }
-        for (index in 0 until 4) {
+        for (index in 0 until PerformanceLayerCatalog.LAYER_COUNT) {
             val program = preset.layerPrograms.getOrNull(index)
                 ?: PerformanceLayerCatalog.defaultPrograms[index]
             val octave = preset.layerOctaves.getOrNull(index)
@@ -392,7 +394,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (count > 0) {
             audioEngine.selectPreset(safeIdx)
             val active = _uiState.value.activePreset
-            for (layer in 0 until 4) {
+            for (layer in 0 until PerformanceLayerCatalog.LAYER_COUNT) {
                 audioEngine.setLayerProgram(
                     layer,
                     active.layerPrograms.getOrNull(layer) ?: PerformanceLayerCatalog.defaultPrograms[layer]
@@ -998,7 +1000,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         audioEngine.setLayerProgram(0, -1)
         updateActivePreset {
             val programs = it.layerPrograms.toMutableList().also {
-                while (it.size < 4) it.add(PerformanceLayerCatalog.defaultPrograms[it.size])
+                while (it.size < PerformanceLayerCatalog.LAYER_COUNT) it.add(PerformanceLayerCatalog.defaultPrograms[it.size])
             }
             programs[0] = -1
             it.copy(soundFontPresetIndex = index, layerPrograms = programs)
@@ -1007,7 +1009,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun applyPhysicalPatch(layerIndex: Int, programNumber: Int, midiChannel: Int) {
-        if (layerIndex !in 0..3 || programNumber !in 0..127) return
+        if (layerIndex !in 0 until PerformanceLayerCatalog.LAYER_COUNT || programNumber !in 0..127) return
         if (!audioEngine.setLayerProgram(layerIndex, programNumber)) {
             _uiState.update {
                 it.copy(lastMidiInputMessage = "Patch GM ${programNumber + 1} indisponível no SoundFont atual · CH ${midiChannel + 1}")
@@ -1016,7 +1018,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
         updateActivePreset { preset ->
             val programs = preset.layerPrograms.toMutableList().also {
-                while (it.size < 4) it.add(PerformanceLayerCatalog.defaultPrograms[it.size])
+                while (it.size < PerformanceLayerCatalog.LAYER_COUNT) it.add(PerformanceLayerCatalog.defaultPrograms[it.size])
             }
             programs[layerIndex] = programNumber
             preset.copy(layerPrograms = programs)
@@ -1031,7 +1033,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun selectLayerProgram(layerIndex: Int, programNumber: Int) {
-        if (layerIndex !in 0..3) return
+        if (layerIndex !in 0 until PerformanceLayerCatalog.LAYER_COUNT) return
         if (PerformanceLayerCatalog.tonesFor(layerIndex).none { it.program == programNumber }) return
         if (!audioEngine.setLayerProgram(layerIndex, programNumber)) {
             _uiState.update { it.copy(statusMessage = "Esse timbre não está disponível no SoundFont carregado.") }
@@ -1039,7 +1041,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
         updateActivePreset {
             val programs = it.layerPrograms.toMutableList().also {
-                while (it.size < 4) it.add(PerformanceLayerCatalog.defaultPrograms[it.size])
+                while (it.size < PerformanceLayerCatalog.LAYER_COUNT) it.add(PerformanceLayerCatalog.defaultPrograms[it.size])
             }
             programs[layerIndex] = programNumber
             it.copy(layerPrograms = programs)
@@ -1048,11 +1050,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun selectLayerOctave(layerIndex: Int, octaves: Int) {
-        if (layerIndex !in 0..3 || octaves !in -2..2) return
+        if (layerIndex !in 0 until PerformanceLayerCatalog.LAYER_COUNT || octaves !in -2..2) return
         audioEngine.setLayerOctaveShift(layerIndex, octaves)
         updateActivePreset {
             val shifts = it.layerOctaves.toMutableList().also {
-                while (it.size < 4) it.add(0)
+                while (it.size < PerformanceLayerCatalog.LAYER_COUNT) it.add(0)
             }
             shifts[layerIndex] = octaves
             it.copy(layerOctaves = shifts)
@@ -1085,9 +1087,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Configure a physical fader to control one of the four independent sound layers. */
     fun setFaderLayerTarget(faderIndex: Int, targetLayer: Int) {
-        if (faderIndex !in 0..3 || targetLayer !in 0..3) return
+        if (faderIndex !in 0..3 || targetLayer !in 0 until PerformanceLayerCatalog.LAYER_COUNT) return
         val targets = FaderLayerAssignments.assign(_uiState.value.faderLayerTargets, faderIndex, targetLayer)
-        _uiState.update { it.copy(faderLayerTargets = targets, statusMessage = "Fader ${faderIndex + 1} agora controla ${layerDisplayName(targetLayer)}") }
+        val bank = if (targets == listOf(4, 5, 6, 7)) 1 else 0
+        _uiState.update { it.copy(faderLayerTargets = targets, faderBank = bank, statusMessage = "Fader ${faderIndex + 1} agora controla ${layerDisplayName(targetLayer)}") }
+        viewModelScope.launch { dataStore.saveFaderLayerTargets(targets) }
+    }
+
+    fun setFaderLayerBank(bank: Int) {
+        if (bank !in 0..1) return
+        val targets = List(4) { index -> index + (bank * 4) }
+        _uiState.update { it.copy(faderLayerTargets = targets, faderBank = bank, statusMessage = if (bank == 0) "Banco de faders 1–4 ativado" else "Banco de faders 5–8 ativado") }
         viewModelScope.launch { dataStore.saveFaderLayerTargets(targets) }
     }
 
@@ -1096,6 +1106,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         1 -> "Synth / Pad"
         2 -> "Piano elétrico"
         3 -> "Baixo"
+        4 -> "Cordas"
+        5 -> "Coral"
+        6 -> "Órgão"
+        7 -> "Atmosfera"
         else -> "Camada ${layer + 1}"
     }
 
@@ -1150,7 +1164,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun setPatchTargetLayer(layer: Int) {
-        if (layer !in 0..3) return
+        if (layer !in 0 until PerformanceLayerCatalog.LAYER_COUNT) return
         _uiState.update { it.copy(patchTargetLayer = layer) }
         viewModelScope.launch { dataStore.savePatchTargetLayer(layer) }
     }
@@ -1221,17 +1235,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun setPerformanceLayerVolume(index: Int, rawValue: Int) {
-        if (index !in 0..3) return
+        if (index !in 0 until PerformanceLayerCatalog.LAYER_COUNT) return
         val volume = rawValue.coerceIn(0, 127) / 127f
         audioEngine.setLayerVolume(index, volume)
         _uiState.update { state ->
-            val updated = List(4) { slot ->
+            val updated = List(PerformanceLayerCatalog.LAYER_COUNT) { slot ->
                 if (slot == index) volume else state.faderVolumes.getOrNull(slot) ?: 0f
             }
             state.copy(faderVolumes = updated)
         }
         updateActivePreset { preset ->
-            val levels = List(4) { slot -> if (slot == index) volume else preset.layerVolumes.getOrNull(slot) ?: 0f }
+            val levels = List(PerformanceLayerCatalog.LAYER_COUNT) { slot -> if (slot == index) volume else preset.layerVolumes.getOrNull(slot) ?: 0f }
             preset.copy(layerVolumes = levels)
         }
         masterMidiPersistJob?.cancel()
@@ -1240,33 +1254,33 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Volume strip shares the 0..127 level path used by the hardware faders. */
     fun setLayerMixerVolume(layerIndex: Int, volume: Float) {
-        if (layerIndex !in 0..3) return
+        if (layerIndex !in 0 until PerformanceLayerCatalog.LAYER_COUNT) return
         setPerformanceLayerVolume(layerIndex, (volume.coerceIn(0f, 1f) * 127f).toInt())
     }
 
     fun setLayerPan(layerIndex: Int, pan: Float) {
-        if (layerIndex !in 0..3) return
+        if (layerIndex !in 0 until PerformanceLayerCatalog.LAYER_COUNT) return
         val safePan = LayerMixerRules.normalizePan(pan)
         audioEngine.setLayerPan(layerIndex, safePan)
-        val pans = _uiState.value.activePreset.layerPans.toMutableList().also { while (it.size < 4) it.add(0.5f); it[layerIndex] = safePan }
+        val pans = _uiState.value.activePreset.layerPans.toMutableList().also { while (it.size < PerformanceLayerCatalog.LAYER_COUNT) it.add(0.5f); it[layerIndex] = safePan }
         updateActivePreset { it.copy(layerPans = pans) }
         _uiState.update { it.copy(faderPans = pans) }
         scheduleLayerMixPersistence()
     }
 
     fun setLayerMute(layerIndex: Int, muted: Boolean) {
-        if (layerIndex !in 0..3) return
+        if (layerIndex !in 0 until PerformanceLayerCatalog.LAYER_COUNT) return
         audioEngine.setLayerMute(layerIndex, muted)
-        val values = _uiState.value.activePreset.layerMutes.toMutableList().also { while (it.size < 4) it.add(false); it[layerIndex] = muted }
+        val values = _uiState.value.activePreset.layerMutes.toMutableList().also { while (it.size < PerformanceLayerCatalog.LAYER_COUNT) it.add(false); it[layerIndex] = muted }
         updateActivePreset { it.copy(layerMutes = values) }
         _uiState.update { it.copy(faderMutes = values) }
         scheduleLayerMixPersistence()
     }
 
     fun setLayerSolo(layerIndex: Int, solo: Boolean) {
-        if (layerIndex !in 0..3) return
+        if (layerIndex !in 0 until PerformanceLayerCatalog.LAYER_COUNT) return
         audioEngine.setLayerSolo(layerIndex, solo)
-        val values = _uiState.value.activePreset.layerSolos.toMutableList().also { while (it.size < 4) it.add(false); it[layerIndex] = solo }
+        val values = _uiState.value.activePreset.layerSolos.toMutableList().also { while (it.size < PerformanceLayerCatalog.LAYER_COUNT) it.add(false); it[layerIndex] = solo }
         updateActivePreset { it.copy(layerSolos = values) }
         _uiState.update { it.copy(faderSolos = values) }
         scheduleLayerMixPersistence()
@@ -1296,7 +1310,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val preset = _uiState.value.activePreset
         applyEffectsToEngine(preset)
         _uiState.update { state -> state.copy(
-            faderVolumes = List(4) { index -> preset.layerVolumes.getOrNull(index)?.coerceIn(0f, 1f) ?: if (index == 0) 0.85f else 0f },
+            faderVolumes = List(8) { index -> preset.layerVolumes.getOrNull(index)?.coerceIn(0f, 1f) ?: if (index == 0) 0.85f else 0f },
             delayMix = preset.delayMix,
             delayFeedback = preset.delayFeedback,
             delayTimeMs = preset.delayTimeMs,

@@ -3,6 +3,7 @@ package com.smk37.companion
 import com.smk37.companion.data.CompanionPreset
 import com.smk37.companion.data.FaderLayerAssignments
 import com.smk37.companion.data.LayerMixerRules
+import com.smk37.companion.data.PresetLayerMigration
 import com.smk37.companion.performance.PerformanceNoteProcessor
 import com.smk37.companion.midi.MidiEventDeduplicator
 import kotlinx.serialization.decodeFromString
@@ -34,7 +35,12 @@ class FaderLayerAssignmentsTest {
     fun invalidAssignmentDoesNotChangeSavedState() {
         val current = listOf(0, 1, 2, 3)
         assertEquals(current, FaderLayerAssignments.assign(current, faderIndex = 4, targetLayer = 0))
-        assertEquals(current, FaderLayerAssignments.assign(current, faderIndex = 0, targetLayer = 4))
+        assertEquals(current, FaderLayerAssignments.assign(current, faderIndex = 0, targetLayer = 8))
+    }
+
+    @Test
+    fun physicalFaderCanSelectLayerEight() {
+        assertEquals(listOf(7, 1, 2, 3), FaderLayerAssignments.assign(listOf(0, 1, 2, 3), 0, 7))
     }
 }
 
@@ -62,6 +68,26 @@ class PerformanceNoteProcessorTest {
     fun sixteenthNoteDurationTracksTempo() {
         assertEquals(125L, PerformanceNoteProcessor.stepDurationMs(120, "1/16"))
         assertTrue(PerformanceNoteProcessor.stepDurationMs(60, "1/16") > PerformanceNoteProcessor.stepDurationMs(120, "1/16"))
+    }
+}
+
+class PresetLayerMigrationTest {
+    @Test
+    fun expandsOldPresetsWithoutChangingExistingLayerSettings() {
+        val old = CompanionPreset(
+            id = "legacy",
+            layerPrograms = listOf(-1, 89, 4, 33),
+            layerOctaves = listOf(0, 1, -1, 0),
+            layerVolumes = listOf(0.8f, 0.5f, 0.4f, 0.3f),
+            layerPans = listOf(0.5f, 0.2f, 0.8f, 0.5f),
+            layerMutes = listOf(false, true, false, false),
+            layerSolos = listOf(true, false, false, false)
+        )
+        val migrated = PresetLayerMigration.normalize(old)
+        assertEquals(8, migrated.layerPrograms.size)
+        assertEquals(listOf(-1, 89, 4, 33), migrated.layerPrograms.take(4))
+        assertEquals(listOf(0.8f, 0.5f, 0.4f, 0.3f), migrated.layerVolumes.take(4))
+        assertEquals(listOf(0f, 0f, 0f, 0f), migrated.layerVolumes.drop(4))
     }
 }
 

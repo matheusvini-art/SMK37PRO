@@ -43,7 +43,7 @@ import com.smk37.companion.ui.theme.PureWhite
 import com.smk37.companion.ui.theme.PerformanceLayerColors
 import com.smk37.companion.ui.theme.SoftGray
 
-private val layerNames = listOf("PIANO ACÚSTICO", "SYNTH / PAD", "PIANO ELÉTRICO", "BAIXO")
+private val layerNames = listOf("PIANO ACÚSTICO", "SYNTH / PAD", "PIANO ELÉTRICO", "BAIXO", "CORDAS", "CORAL", "ÓRGÃO", "ATMOSFERA")
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -51,6 +51,8 @@ fun FaderLayerMixerSection(
     ccNumbers: List<Int?>,
     isMidiConnected: Boolean,
     faderLayerTargets: List<Int>,
+    selectedBank: Int,
+    onSelectBank: (Int) -> Unit,
     volumes: List<Float>,
     pans: List<Float>,
     mutes: List<Boolean>,
@@ -97,15 +99,23 @@ fun FaderLayerMixerSection(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text("CONTROLADOR FÍSICO", color = LimeAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    Text("4 faders · atribuição independente", color = SoftGray, fontSize = 12.sp)
+                    Text("4 faders físicos · 8 camadas independentes", color = SoftGray, fontSize = 12.sp)
                 }
                 Text("SMK-37 PRO", color = PureWhite, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }
             Text(
-                "Escolha qual instrumento cada fader controla. O vínculo MIDI e o instrumento são configurações separadas.",
+                "Alterne os bancos para controlar as oito camadas disponíveis com os quatro faders físicos.",
                 color = SoftGray,
                 fontSize = 12.sp
             )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = { onSelectBank(0) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                    Text(if (selectedBank == 0) "● BANCO 1 · 1–4" else "BANCO 1 · 1–4", color = if (selectedBank == 0) LimeAccent else SoftGray, fontWeight = FontWeight.Bold)
+                }
+                TextButton(onClick = { onSelectBank(1) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                    Text(if (selectedBank == 1) "● BANCO 2 · 5–8" else "BANCO 2 · 5–8", color = if (selectedBank == 1) LimeAccent else SoftGray, fontWeight = FontWeight.Bold)
+                }
+            }
 
             BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                 val faderCardWidth = if (maxWidth < 700.dp) maxWidth else (maxWidth - 10.dp) / 2
@@ -115,7 +125,7 @@ fun FaderLayerMixerSection(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
             repeat(4) { faderIndex ->
-                val targetLayer = faderLayerTargets.getOrNull(faderIndex)?.coerceIn(0, 3) ?: listOf(0, 1, 2, 3)[faderIndex]
+                val targetLayer = faderLayerTargets.getOrNull(faderIndex)?.coerceIn(0, 7) ?: listOf(0, 1, 2, 3)[faderIndex]
                 val layerAccent = PerformanceLayerColors[targetLayer]
                 val volume = volumes.getOrNull(targetLayer)?.coerceIn(0f, 1f) ?: 0f
                 val pan = com.smk37.companion.data.LayerMixerRules.normalizePan(pans.getOrNull(targetLayer) ?: 0.5f)
@@ -292,7 +302,7 @@ fun FaderLayerMixerSection(
                                     onClick = { patchLayerMenuExpanded = true },
                                     contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 0.dp, vertical = 0.dp)
                                 ) {
-                                    Text(layerNames[patchTargetLayer.coerceIn(0, 3)], color = LimeAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    Text(layerNames[patchTargetLayer.coerceIn(0, 7)], color = LimeAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                 }
                                 DropdownMenu(expanded = patchLayerMenuExpanded, onDismissRequest = { patchLayerMenuExpanded = false }) {
                                     layerNames.forEachIndexed { layer, name ->

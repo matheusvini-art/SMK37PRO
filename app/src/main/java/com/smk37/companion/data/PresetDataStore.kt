@@ -52,7 +52,7 @@ class PresetDataStore(private val context: Context) {
             )
         } else {
             runCatching {
-                json.decodeFromString<List<CompanionPreset>>(raw)
+                json.decodeFromString<List<CompanionPreset>>(raw).map(PresetLayerMigration::normalize)
             }.getOrElse {
                 listOf(CompanionPreset(id = "default-1", name = "Padrão de palco"))
             }
@@ -86,7 +86,7 @@ class PresetDataStore(private val context: Context) {
     val faderLayerTargetsFlow: Flow<List<Int>> = context.dataStore.data.map { prefs ->
         val defaults = listOf(0, 1, 2, 3)
         val values = prefs[KEY_FADER_LAYER_MAP]?.split(',').orEmpty()
-        val parsed = List(4) { index -> values.getOrNull(index)?.toIntOrNull()?.takeIf { it in 0..3 } ?: defaults[index] }
+        val parsed = List(4) { index -> values.getOrNull(index)?.toIntOrNull()?.takeIf { it in 0..7 } ?: defaults[index] }
         if (parsed.distinct().size == 4) parsed else defaults
     }
 
@@ -103,7 +103,7 @@ class PresetDataStore(private val context: Context) {
     }
 
     val patchTargetLayerFlow: Flow<Int> = context.dataStore.data.map { prefs ->
-        (prefs[KEY_PATCH_TARGET_LAYER] ?: 0).coerceIn(0, 3)
+        (prefs[KEY_PATCH_TARGET_LAYER] ?: 0).coerceIn(0, 7)
     }
 
     val globalMidiMapFlow: Flow<List<String?>> = context.dataStore.data.map { prefs ->
@@ -270,7 +270,7 @@ class PresetDataStore(private val context: Context) {
     }
 
     suspend fun saveFaderLayerTargets(targets: List<Int>) {
-        val requested = List(4) { index -> targets.getOrNull(index)?.coerceIn(0, 3) ?: listOf(0, 1, 2, 3)[index] }
+        val requested = List(4) { index -> targets.getOrNull(index)?.coerceIn(0, 7) ?: listOf(0, 1, 2, 3)[index] }
         val normalized = if (requested.distinct().size == 4) requested else listOf(0, 1, 2, 3)
         context.dataStore.edit { prefs -> prefs[KEY_FADER_LAYER_MAP] = normalized.joinToString(",") }
     }
@@ -288,7 +288,7 @@ class PresetDataStore(private val context: Context) {
     }
 
     suspend fun savePatchTargetLayer(layer: Int) {
-        context.dataStore.edit { prefs -> prefs[KEY_PATCH_TARGET_LAYER] = layer.coerceIn(0, 3) }
+        context.dataStore.edit { prefs -> prefs[KEY_PATCH_TARGET_LAYER] = layer.coerceIn(0, 7) }
     }
 
     suspend fun saveStartupSoundEnabled(enabled: Boolean) {
@@ -308,7 +308,7 @@ class PresetDataStore(private val context: Context) {
         val prefs = context.dataStore.data.first()
         val storedPresets = prefs[KEY_PRESETS]
         val presets = storedPresets?.takeIf { it.isNotBlank() }
-            ?.let { json.decodeFromString<List<CompanionPreset>>(it) }
+            ?.let { json.decodeFromString<List<CompanionPreset>>(it).map(PresetLayerMigration::normalize) }
             ?: listOf(
                 CompanionPreset(id = "default-1", name = "Padrão de palco"),
                 CompanionPreset(id = "default-2", name = "Ao vivo · Groove")
@@ -340,9 +340,10 @@ class PresetDataStore(private val context: Context) {
         require(backup.presets.isNotEmpty()) { "O backup não contém presets" }
         require(backup.presets.size <= 200) { "Quantidade de presets acima do limite" }
         require(backup.presets.map { it.id }.distinct().size == backup.presets.size) { "O backup contém IDs de preset repetidos" }
-        val activeId = backup.activePresetId.takeIf { id -> backup.presets.any { it.id == id } } ?: backup.presets.first().id
+        val normalizedPresets = backup.presets.map(PresetLayerMigration::normalize)
+        val activeId = backup.activePresetId.takeIf { id -> normalizedPresets.any { it.id == id } } ?: normalizedPresets.first().id
         context.dataStore.edit { prefs ->
-            prefs[KEY_PRESETS] = json.encodeToString(backup.presets)
+            prefs[KEY_PRESETS] = json.encodeToString(normalizedPresets)
             prefs[KEY_ACTIVE_PRESET_ID] = activeId
             prefs[KEY_PAD_MIDI_CHANNEL] = backup.padMidiChannel.coerceIn(1, 16)
             prefs[KEY_PAD_BASE_NOTE] = backup.padBaseNote.coerceIn(0, 112)
@@ -354,7 +355,7 @@ class PresetDataStore(private val context: Context) {
             prefs[KEY_MODULATION_ENABLED] = backup.modulationEnabled
             prefs[KEY_MODULATION_CC] = backup.modulationCc.coerceIn(0, 119)
             prefs[KEY_PATCH_MODE_ENABLED] = backup.patchModeEnabled
-            prefs[KEY_PATCH_TARGET_LAYER] = backup.patchTargetLayer.coerceIn(0, 3)
+            prefs[KEY_PATCH_TARGET_LAYER] = backup.patchTargetLayer.coerceIn(0, 7)
             prefs[KEY_USB_MIDI_ENABLED] = backup.usbMidiEnabled
             prefs[KEY_RGB_FAVORITE_MODES] = backup.rgbFavoriteModeIds
         }
@@ -362,7 +363,7 @@ class PresetDataStore(private val context: Context) {
 
     suspend fun savePresets(presets: List<CompanionPreset>, activeId: String) {
         context.dataStore.edit { prefs ->
-            prefs[KEY_PRESETS] = json.encodeToString(presets)
+            prefs[KEY_PRESETS] = json.encodeToString(presets.map(PresetLayerMigration::normalize))
             prefs[KEY_ACTIVE_PRESET_ID] = activeId
         }
     }

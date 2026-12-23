@@ -61,5 +61,14 @@ class LayerMixerContracts(unittest.TestCase):
         self.assertIn("muted || (anySolo && !solo)", rules)
         self.assertIn("mLayerMuted", (ROOT / "app/src/main/cpp/AudioEngine.cpp").read_text(encoding="utf-8"))
 
+    def test_eight_layer_fader_targets(self):
+        catalog = source("data/PerformanceLayerCatalog.kt")
+        mixer = source("ui/components/FaderLayerMixerSection.kt")
+        assignment = source("data/FaderLayerAssignments.kt")
+        self.assertIn("LAYER_COUNT = 8", catalog)
+        self.assertIn("ATMOSFERA", mixer)
+        self.assertIn("selectedBank: Int", mixer)
+        self.assertIn("targetLayer !in 0 until LAYER_COUNT", assignment)
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

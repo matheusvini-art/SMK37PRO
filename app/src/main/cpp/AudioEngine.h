@@ -20,6 +20,7 @@ class AudioEngine : public oboe::AudioStreamDataCallback,
                     public oboe::AudioStreamErrorCallback {
 public:
     static constexpr int NUM_PADS = 16;
+    static constexpr int NUM_LAYERS = 8;
     static constexpr int MAX_PAD_VOICES = 32;
 
     AudioEngine();
@@ -136,15 +137,15 @@ private:
     std::atomic<int> mCurrentBuiltinKit{0};
 
     std::atomic<float> mMasterVolume{0.8f};
-    std::array<std::atomic<float>, 4> mLayerVolumes;
-    std::array<std::atomic<float>, 4> mLayerPans;
-    std::array<std::atomic<bool>, 4> mLayerMuted;
-    std::array<std::atomic<bool>, 4> mLayerSolo;
-    std::array<float, 4> mLayerAppliedVolumes{};
-    std::array<float, 4> mLayerAppliedPans{{0.5f, 0.5f, 0.5f, 0.5f}};
-    std::array<int, 4> mLayerPrograms{{-1, 89, 4, 33}};
-    std::array<std::atomic<int>, 4> mLayerOctaveShifts;
-    std::array<std::array<int, 128>, 4> mLayerLastNotes{};
+    std::array<std::atomic<float>, NUM_LAYERS> mLayerVolumes;
+    std::array<std::atomic<float>, NUM_LAYERS> mLayerPans;
+    std::array<std::atomic<bool>, NUM_LAYERS> mLayerMuted;
+    std::array<std::atomic<bool>, NUM_LAYERS> mLayerSolo;
+    std::array<float, NUM_LAYERS> mLayerAppliedVolumes{};
+    std::array<float, NUM_LAYERS> mLayerAppliedPans{{0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f}};
+    std::array<int, NUM_LAYERS> mLayerPrograms{{-1, 89, 4, 33, 48, 52, 19, 90}};
+    std::array<std::atomic<int>, NUM_LAYERS> mLayerOctaveShifts;
+    std::array<std::array<int, 128>, NUM_LAYERS> mLayerLastNotes{};
     std::atomic<int> mOctaveShift{0};
     // The bundled TinySoundFont does not implement SF2 modulators, so CC1 drives
     // a lightweight per-layer vibrato LFO in the real-time audio callback.
