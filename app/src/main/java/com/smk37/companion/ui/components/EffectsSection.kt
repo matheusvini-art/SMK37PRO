@@ -2,6 +2,8 @@ package com.smk37.companion.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -79,17 +81,17 @@ fun EffectsSection(
     var selectedProcessorGroup by remember { mutableStateOf("Todos") }
     Column(
         modifier = modifier.fillMaxWidth()
-            .background(GraphiteCard, RoundedCornerShape(14.dp))
-            .border(1.dp, GraphiteBorder, RoundedCornerShape(14.dp))
-            .padding(horizontal = 12.dp, vertical = 11.dp),
-        verticalArrangement = Arrangement.spacedBy(9.dp)
+            .background(GraphiteCard, RoundedCornerShape(22.dp))
+            .border(1.dp, GraphiteBorder, RoundedCornerShape(22.dp))
+            .padding(horizontal = 18.dp, vertical = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("ESTÚDIO DE EFEITOS", style = MaterialTheme.typography.titleSmall, color = PureWhite)
             Text("6 PROCESSADORES · FILTROS RÁPIDOS", style = MaterialTheme.typography.labelSmall, color = LimeAccent)
         }
-        Text("Cenas rápidas", color = SoftGray, style = MaterialTheme.typography.labelSmall)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text("CENAS DE REFERÊNCIA", color = SoftGray, style = MaterialTheme.typography.labelMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+        Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(
                 "clean" to "Limpo", "studio" to "Studio", "hall" to "Hall",
                 "worship" to "Gospel", "worship_wide" to "Ambiência ampla", "estacoes_live" to "Palco amplo",
@@ -109,8 +111,8 @@ fun EffectsSection(
             }
         }
 
-        Text("Exibir processadores", color = SoftGray, style = MaterialTheme.typography.labelSmall)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text("PROCESSADORES", color = SoftGray, style = MaterialTheme.typography.labelMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+        Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("Todos", "Espaço", "Movimento", "Dinâmica", "Equalização").forEach { group ->
                 FilterChip(
                     selected = selectedProcessorGroup == group,
@@ -214,10 +216,10 @@ fun EffectsSection(
 private fun FxGroup(title: String, subtitle: String, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Column(
         modifier = modifier.fillMaxWidth()
-            .background(GraphiteSurface, RoundedCornerShape(12.dp))
-            .border(1.dp, GraphiteBorder, RoundedCornerShape(10.dp))
-            .padding(horizontal = 10.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(5.dp)
+            .background(GraphiteSurface, RoundedCornerShape(16.dp))
+            .border(1.dp, GraphiteBorder, RoundedCornerShape(16.dp))
+            .padding(horizontal = 15.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(9.dp)
     ) {
         Text(title, color = LimeAccent, style = MaterialTheme.typography.labelMedium)
         Text(subtitle, color = SoftGray, style = MaterialTheme.typography.labelSmall)
