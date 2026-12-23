@@ -948,8 +948,8 @@ jobs:
           # prevents relative encoder wrap from snapping values to zero, and
           # restores the per-fader instrument program when a fader is moved.
           bash .smk37-update-v56/part-01.sh
-          grep -q 'versionCode = 36' "$PROJECT_DIR/app/build.gradle.kts"
-          grep -q 'versionName = "4.0.0"' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'versionCode = 37' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'versionName = "4.0.1"' "$PROJECT_DIR/app/build.gradle.kts"
           grep -q 'val ccBinding = "CC:${event.channel}:${event.controller}"' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
           grep -q 'faderMidiBindingsFlow' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/PresetDataStore.kt"
           grep -q 'saveFaderMidiBindings' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/PresetDataStore.kt"
@@ -966,8 +966,8 @@ jobs:
           grep -q 'private fun flashPhysicalPad(padIndex: Int, hold: Boolean = false)' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
           grep -q 'fun releasePad(padIndex: Int)' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
 
-          grep -q 'versionCode = 36' "$PROJECT_DIR/app/build.gradle.kts"
-          grep -q 'versionName = "4.0.0"' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'versionCode = 37' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'versionName = "4.0.1"' "$PROJECT_DIR/app/build.gradle.kts"
           grep -q 'duplicateMidiWindowNanos = 12_000_000L' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/midi/MidiController.kt"
           grep -q 'setAcceptsDelayedFocusGain(true)' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/audio/InstrumentAudioFocus.kt"
           grep -q 'listOf(0, 1, 2, 3)' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/PresetDataStore.kt"
