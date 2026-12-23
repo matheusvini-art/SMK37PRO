@@ -36,6 +36,12 @@ checks = {
     "Active pad voices retain old immutable banks until shutdown": "std::shared_ptr<const PadSampleBank> samples" in header and "retiredPadSampleBanks_" in header and "retiredPadSampleBanks_.push_back" in engine and "voice.samples" in engine,
     "Legacy four-layer MIDI mapping saver is not duplicated": ui.count("void saveLayerMidiMappings() {") == 1,
     "Android launcher is branded SMK37 Studio": '<string name="app_name">SMK37 Studio</string>' in app_strings,
+    "Windows preset browser exposes library, style packs and keyboard tabs": "BtnPresetTabLibrary" in ui and "BtnPresetTabPacks" in ui and "BtnPresetTabKeyboard" in ui,
+    "Windows preset browser has seven instrument categories": "PresetCategories" in ui and "Synths / Pads" in ui and "Efeitos" in ui,
+    "Windows style packs filter the loaded SoundFont programs": "PresetStylePacks" in ui and "presetMatchesPack" in ui and "Filtros de estilo sobre os programas" in ui,
+    "Windows preset name search is a native editable field with EN_CHANGE": 'CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT"' in ui and "PresetSearchControlId" in ui and "HIWORD(wParam) == EN_CHANGE" in ui,
+    "Windows preset favorites load, toggle and persist": "loadPresetFavorites();" in ui and "savePresetFavorites();" in ui and "gFavoritePresetIndices.insert(gSelectedPreset)" in ui,
+    "Windows preset browser remains C++17 compatible": "gFavoritePresetIndices.contains(" not in ui,
 }
 
 failed = [name for name, passed in checks.items() if not passed]

@@ -1770,7 +1770,7 @@ bool presetMatchesPack(const std::wstring& name, int packIndex) {
 }
 
 bool presetMatchesCurrentFilter(int index, const std::wstring& name) {
-    if (gPresetFavoritesOnly && !gFavoritePresetIndices.find(index) == gFavoritePresetIndices.end()) return false;
+    if (gPresetFavoritesOnly && gFavoritePresetIndices.find(index) == gFavoritePresetIndices.end()) return false;
     if (gPresetWorkspaceTab == 0 && !presetMatchesCategory(name, gPresetCategoryIndex)) return false;
     if (gPresetWorkspaceTab == 1 && !presetMatchesPack(name, gPresetPackIndex)) return false;
     if (!gPresetSearchQuery.empty()) {
