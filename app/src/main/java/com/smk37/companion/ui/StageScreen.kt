@@ -214,6 +214,7 @@ fun StageScreen(
 ) {
     val preset = uiState.activePreset
     var effectsWorkspaceTab by rememberSaveable { mutableIntStateOf(0) }
+    var systemWorkspaceTab by rememberSaveable { mutableIntStateOf(0) }
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val phone = maxWidth < 600.dp
         val tabletPortrait = maxWidth >= 600.dp && maxWidth < 900.dp && maxHeight > maxWidth
@@ -458,104 +459,181 @@ fun StageScreen(
                     }
                     WorkspaceSection.AJUSTES -> {
                         item {
-                            DiagnosticsSection(
-                                uiState = uiState,
-                                onTestAudio = onTestAudioOutput,
-                                onTestLed = onTestLedOutput,
-                                onTestFader = onTestFader,
-                                audioOutputRoutes = audioOutputRoutes,
-                                selectedAudioRouteId = selectedAudioRouteId,
-                                audioRouteStatus = audioRouteStatus,
-                                onSelectAudioRoute = onSelectAudioRoute,
-                                onExportReport = onExportDiagnostics
-                            )
+                            Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                                SectionIntro("CENTRAL DO SISTEMA", "Configurações organizadas por função. Cada área abre somente os controles relacionados.")
+                                SystemSettingsTabs(selected = systemWorkspaceTab, onSelect = { systemWorkspaceTab = it }, compact = phone)
+                                when (systemWorkspaceTab) {
+                                    0 -> {
+                                        SectionIntro("CONEXÃO E ÁUDIO", "Estado do MIDI, motor de áudio, saída física e ferramentas de diagnóstico.")
+                                        DiagnosticsSection(
+                                            uiState = uiState,
+                                            onTestAudio = onTestAudioOutput,
+                                            onTestLed = onTestLedOutput,
+                                            onTestFader = onTestFader,
+                                            audioOutputRoutes = audioOutputRoutes,
+                                            selectedAudioRouteId = selectedAudioRouteId,
+                                            audioRouteStatus = audioRouteStatus,
+                                            onSelectAudioRoute = onSelectAudioRoute,
+                                            onExportReport = onExportDiagnostics
+                                        )
+                                    }
+                                    1 -> {
+                                        SectionIntro("CONTROLADORES MIDI", "Vincule faders e knobs, configure a roda de modulação e o roteamento dos pads.")
+                                        FaderLayerMixerSection(
+                                            ccNumbers = faderCcNumbers,
+                                            isMidiConnected = uiState.isMidiConnected,
+                                            faderLayerTargets = faderLayerTargets,
+                                            selectedBank = faderBank,
+                                            onSelectBank = onSelectFaderBank,
+                                            volumes = faderVolumes,
+                                            pans = faderPans,
+                                            mutes = faderMutes,
+                                            solos = faderSolos,
+                                            onLayerVolumeChange = onLayerVolumeChange,
+                                            onLayerPanChange = onLayerPanChange,
+                                            onLayerMuteChange = onLayerMuteChange,
+                                            onLayerSoloChange = onLayerSoloChange,
+                                            programs = preset.layerPrograms,
+                                            octaveShifts = preset.layerOctaves,
+                                            learningIndex = learningFaderIndex,
+                                            testingIndex = testingFaderIndex,
+                                            onLearn = onLearnFader,
+                                            onTest = onTestFader,
+                                            onClearMapping = onClearFaderMapping,
+                                            onSelectFaderLayer = onSelectFaderLayer,
+                                            onSelectProgram = onSelectLayerProgram,
+                                            onSelectOctave = onSelectLayerOctave,
+                                            modulationEnabled = modulationEnabled,
+                                            modulationCcNumber = modulationCcNumber,
+                                            modulationValue = modulationValue,
+                                            learningModulation = learningModulation,
+                                            onLearnModulation = onLearnModulation,
+                                            onModulationEnabledChange = onModulationEnabledChange,
+                                            patchModeEnabled = patchModeEnabled,
+                                            patchTargetLayer = patchTargetLayer,
+                                            lastPatchProgram = lastPatchProgram,
+                                            onPatchModeEnabledChange = onPatchModeEnabledChange,
+                                            onPatchTargetLayerChange = onPatchTargetLayerChange,
+                                            settingsOnly = true,
+                                            showControllerSections = true
+                                        )
+                                        GlobalKnobControlSection(
+                                            midiBindings = globalMidiBindings,
+                                            masterVolume = preset.masterVolume,
+                                            reverbMix = reverbMix,
+                                            delayMix = delayMix,
+                                            faderVolumes = faderVolumes,
+                                            ambienceEnabled = ambienceEnabled,
+                                            lastMidiInputMessage = uiState.lastMidiInputMessage,
+                                            learningIndex = learningGlobalControlIndex,
+                                            onLearn = onLearnGlobalControl,
+                                            onClear = onClearGlobalControl,
+                                            onAmbienceChange = onAmbienceEnabledChange
+                                        )
+                                        PadRoutingSettings(
+                                            channel = padMidiChannel,
+                                            baseNote = padBaseNote,
+                                            onChannelChange = onPadMidiChannelChange,
+                                            onBaseNoteChange = onPadBaseNoteChange
+                                        )
+                                    }
+                                    2 -> {
+                                        SectionIntro("ILUMINAÇÃO RGB", "Pré-visualize animações, personalize as cores dos 16 pads e envie a configuração ao teclado.")
+                                        RgbControlScreen(
+                                            uiState = uiState,
+                                            onSelectMode = onSelectRgbMode,
+                                            favoriteModeIds = rgbFavoriteModeIds,
+                                            onToggleFavorite = onToggleRgbFavorite,
+                                            onBpmChange = onBpmChange,
+                                            onSelectPadColor = onSelectPadColor,
+                                            onApplyColorToAll = onApplyColorToAll,
+                                            onPushRgbNow = onPushRgbNow,
+                                            onStartupSoundEnabledChange = onStartupSoundEnabledChange,
+                                            modifier = Modifier.fillMaxWidth().heightIn(min = 520.dp, max = 880.dp)
+                                        )
+                                    }
+                                    else -> {
+                                        SectionIntro("DADOS E LICENÇAS", "Proteja suas cenas, restaure configurações e consulte os créditos dos recursos incluídos.")
+                                        PresetBackupSection(onExport = onExportBackup, onImport = onImportBackup)
+                                        LicenseInfoSection()
+                                    }
+                                }
+                            }
                         }
-                        item {
-                            SectionIntro("MIDI E CONTROLES", "Aprenda knobs e faders com o teclado conectado. O CC aprendido fica reservado ao controle selecionado.")
-                            FaderLayerMixerSection(
-                                ccNumbers = faderCcNumbers,
-                                isMidiConnected = uiState.isMidiConnected,
-                                faderLayerTargets = faderLayerTargets,
-                                selectedBank = faderBank,
-                                onSelectBank = onSelectFaderBank,
-                                volumes = faderVolumes,
-                                pans = faderPans,
-                                mutes = faderMutes,
-                                solos = faderSolos,
-                                onLayerVolumeChange = onLayerVolumeChange,
-                                onLayerPanChange = onLayerPanChange,
-                                onLayerMuteChange = onLayerMuteChange,
-                                onLayerSoloChange = onLayerSoloChange,
-                                programs = preset.layerPrograms,
-                                octaveShifts = preset.layerOctaves,
-                                learningIndex = learningFaderIndex,
-                                testingIndex = testingFaderIndex,
-                                onLearn = onLearnFader,
-                                onTest = onTestFader,
-                                onClearMapping = onClearFaderMapping,
-                                onSelectFaderLayer = onSelectFaderLayer,
-                                onSelectProgram = onSelectLayerProgram,
-                                onSelectOctave = onSelectLayerOctave,
-                                modulationEnabled = modulationEnabled,
-                                modulationCcNumber = modulationCcNumber,
-                                modulationValue = modulationValue,
-                                learningModulation = learningModulation,
-                                onLearnModulation = onLearnModulation,
-                                onModulationEnabledChange = onModulationEnabledChange,
-                                patchModeEnabled = patchModeEnabled,
-                                patchTargetLayer = patchTargetLayer,
-                                lastPatchProgram = lastPatchProgram,
-                                onPatchModeEnabledChange = onPatchModeEnabledChange,
-                                onPatchTargetLayerChange = onPatchTargetLayerChange,
-                                settingsOnly = true,
-                                showControllerSections = true
-                            )
-                        }
-                        item {
-                            GlobalKnobControlSection(
-                                midiBindings = globalMidiBindings,
-                                masterVolume = preset.masterVolume,
-                                reverbMix = reverbMix,
-                                delayMix = delayMix,
-                                faderVolumes = faderVolumes,
-                                ambienceEnabled = ambienceEnabled,
-                                lastMidiInputMessage = uiState.lastMidiInputMessage,
-                                learningIndex = learningGlobalControlIndex,
-                                onLearn = onLearnGlobalControl,
-                                onClear = onClearGlobalControl,
-                                onAmbienceChange = onAmbienceEnabledChange
-                            )
-                        }
-                        item {
-                            PadRoutingSettings(
-                                channel = padMidiChannel,
-                                baseNote = padBaseNote,
-                                onChannelChange = onPadMidiChannelChange,
-                                onBaseNoteChange = onPadBaseNoteChange
-                            )
-                        }
-                        item {
-                            SectionIntro("ILUMINAÇÃO E PREFERÊNCIAS", "Escolha animações, ajuste as cores físicas e ative o som de abertura somente quando desejar.")
-                            RgbControlScreen(
-                                uiState = uiState,
-                                onSelectMode = onSelectRgbMode,
-                                favoriteModeIds = rgbFavoriteModeIds,
-                                onToggleFavorite = onToggleRgbFavorite,
-                                onBpmChange = onBpmChange,
-                                onSelectPadColor = onSelectPadColor,
-                                onApplyColorToAll = onApplyColorToAll,
-                                onPushRgbNow = onPushRgbNow,
-                                onStartupSoundEnabledChange = onStartupSoundEnabledChange,
-                                modifier = Modifier.fillMaxWidth().height(if (phone) 620.dp else 760.dp)
-                            )
-                        }
-                        item {
-                            PresetBackupSection(onExport = onExportBackup, onImport = onImportBackup)
-                        }
-                        item { LicenseInfoSection() }
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun SystemSettingsTabs(
+    selected: Int,
+    onSelect: (Int) -> Unit,
+    compact: Boolean
+) {
+    val labels = listOf("Áudio", "MIDI", "RGB", "Dados")
+    val details = listOf("Conexão e diagnóstico", "Faders, knobs e pads", "Luz e personalização", "Backup e licenças")
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            (0 until if (compact) 2 else 4).forEach { index ->
+                SystemSettingsTab(
+                    index = index,
+                    title = labels[index],
+                    description = details[index],
+                    selected = selected == index,
+                    compact = compact,
+                    modifier = Modifier.weight(1f),
+                    onClick = { onSelect(index) }
+                )
+            }
+        }
+        if (compact) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                (2..3).forEach { index ->
+                    SystemSettingsTab(
+                        index = index,
+                        title = labels[index],
+                        description = details[index],
+                        selected = selected == index,
+                        compact = true,
+                        modifier = Modifier.weight(1f),
+                        onClick = { onSelect(index) }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SystemSettingsTab(
+    index: Int,
+    title: String,
+    description: String,
+    selected: Boolean,
+    compact: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        modifier = modifier.heightIn(min = if (compact) 68.dp else 84.dp),
+        color = if (selected) LimeAccent.copy(alpha = 0.14f) else GraphiteCard,
+        contentColor = PureWhite,
+        shape = RoundedCornerShape(16.dp),
+        border = androidx.compose.foundation.BorderStroke(
+            width = if (selected) 1.5.dp else 1.dp,
+            color = if (selected) LimeAccent else GraphiteBorder
+        )
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 11.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            Text("0${index + 1}  /  ${title.uppercase()}", color = if (selected) LimeAccent else SoftGray, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp)
+            if (!compact) Text(description, color = if (selected) PureWhite else SoftGray, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -647,21 +725,26 @@ private fun LicenseInfoSection() {
 private fun ScreenHeading(section: WorkspaceSection, phone: Boolean) {
     val title = when (section) {
         WorkspaceSection.TOCAR -> "Palco"
-        WorkspaceSection.SONS -> "Timbres"
+        WorkspaceSection.SONS -> "Biblioteca de timbres"
         WorkspaceSection.PADS -> "Drum Pads"
-        WorkspaceSection.MIXER_E_FX -> "Mixer e FX"
+        WorkspaceSection.MIXER_E_FX -> "Mixer de camadas"
+        WorkspaceSection.EFEITOS -> "Central de efeitos"
         WorkspaceSection.AJUSTES -> "Sistema"
     }
     val subtitle = when (section) {
-        WorkspaceSection.TOCAR -> "Setlists e ferramentas para tocar ao vivo."
-        WorkspaceSection.SONS -> "Biblioteca de timbres, categorias e favoritos."
-        WorkspaceSection.PADS -> "Matriz 4×4, kits, samples e controles por pad."
-        WorkspaceSection.MIXER_E_FX -> "Oito camadas, quatro faders e insert FX independentes."
-        WorkspaceSection.AJUSTES -> "Conexão, MIDI, iluminação, diagnóstico e backup."
+        WorkspaceSection.TOCAR -> "Performance ao vivo, cenas e ferramentas musicais."
+        WorkspaceSection.SONS -> "Encontre, organize e selecione os instrumentos da sua sessão."
+        WorkspaceSection.PADS -> "Bateria eletrônica, kits, samples e edição dos 16 pads."
+        WorkspaceSection.MIXER_E_FX -> "Oito camadas independentes e controle dos bancos físicos."
+        WorkspaceSection.EFEITOS -> "Processamento por instrumento e efeitos globais da sessão."
+        WorkspaceSection.AJUSTES -> "Conexão, controladores, iluminação e gerenciamento de dados."
     }
-    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Text("SMK37 COMPANION", color = LimeAccent, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
-        Text(title, color = PureWhite, style = if (phone) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(top = if (phone) 2.dp else 8.dp, bottom = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        Text("ESTÚDIO  /  ${title.uppercase()}", color = LimeAccent, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+        Text(title, color = PureWhite, style = if (phone) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(subtitle, color = SoftGray, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
