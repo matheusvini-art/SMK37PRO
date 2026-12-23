@@ -111,6 +111,8 @@ fun ShowModeSection(
 @Composable
 fun PerformanceToolsSection(
     preset: CompanionPreset,
+    bpm: Int,
+    onBpmChange: (Int) -> Unit,
     sequencerPlaying: Boolean,
     sequencerStep: Int,
     onArpeggiatorEnabled: (Boolean) -> Unit,
@@ -127,6 +129,7 @@ fun PerformanceToolsSection(
     onScaleType: (String) -> Unit,
     onChordType: (String) -> Unit,
     onSelectSequencerPattern: (Int) -> Unit,
+    onCopySequencerPattern: () -> Unit,
     onToggleSequencerStep: (Int, Int) -> Unit,
     onClearSequencerPattern: () -> Unit,
     onToggleSequencerPlayback: () -> Unit,
@@ -134,6 +137,7 @@ fun PerformanceToolsSection(
 ) {
     var selectedPad by remember(preset.id) { mutableIntStateOf(0) }
     var stepPage by remember(preset.id) { mutableIntStateOf(0) }
+    var lastTapMs by remember(preset.id) { mutableStateOf(0L) }
     val pattern = preset.sequencerPatterns.getOrNull(preset.activeSequencerPattern)
     val divisions = listOf("1/4", "1/8", "1/8T", "1/16", "1/16T", "1/32")
     val scaleNames = listOf("MAJOR" to "Maior", "MINOR" to "Menor", "PENTATONIC" to "Pentatônica", "BLUES" to "Blues", "DORIAN" to "Dórico", "MIXOLYDIAN" to "Mixolídio")
@@ -220,6 +224,18 @@ fun PerformanceToolsSection(
                     Text("SEQUENCIADOR DE DRUM PADS", color = PureWhite, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                     Text("8 padrões · 64 passos · 16 faixas de pad", color = SoftGray, fontSize = 12.sp)
                 }
+                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("BPM $bpm", color = LimeAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    TextButton(
+                        onClick = {
+                            val now = System.currentTimeMillis()
+                            val delta = now - lastTapMs
+                            if (delta in 250L..2000L) onBpmChange((60_000L / delta).toInt().coerceIn(40, 240))
+                            lastTapMs = now
+                        },
+                        modifier = Modifier.heightIn(min = 44.dp)
+                    ) { Text("TAP TEMPO", color = PureWhite, fontSize = 12.sp) }
+                }
                 Button(
                     onClick = onToggleSequencerPlayback,
                     colors = ButtonDefaults.buttonColors(
@@ -236,6 +252,11 @@ fun PerformanceToolsSection(
                     TextButton(onClick = { onSelectSequencerPattern(index) }, modifier = Modifier.heightIn(min = 48.dp)) {
                         Text("P${index + 1}", color = if (index == preset.activeSequencerPattern) LimeAccent else SoftGray, fontWeight = FontWeight.Bold)
                     }
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = onCopySequencerPattern, modifier = Modifier.heightIn(min = 44.dp)) {
+                    Text("COPIAR PARA O PRÓXIMO PADRÃO", color = LimeAccent, fontSize = 12.sp)
                 }
             }
             SettingSelect(
