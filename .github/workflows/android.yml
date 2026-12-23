@@ -263,7 +263,7 @@ jobs:
           grep -q 'registerAudioDeviceCallback' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/audio/InstrumentAudioFocus.kt"
           grep -q 'resolveSmkUsbOutput' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/audio/InstrumentAudioFocus.kt"
           grep -q 'setPreferredOutputDeviceId' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.h"
-          grep -q 'class DrumPadGrid' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/components/DrumPadGrid.kt"
+          grep -q 'fun DrumPadGrid' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/components/DrumPadGrid.kt"
           grep -q 'PAD_COUNT' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/midi/Smk37RgbProtocol.kt"
 
       - name: Run unit tests, lint and build the installable debug APK
@@ -421,7 +421,7 @@ jobs:
             ${{ runner.temp }}/gradle-release.log
             ${{ runner.temp }}/zipalign-check.log
             ${{ runner.temp }}/release-zipalign.log
-            ${{ runner.temp }}/smk37-source/SMK37-Companion/app/.cxx/**
-            ${{ runner.temp }}/smk37-source/SMK37-Companion/app/build/intermediates/cxx/**
+            ${{ github.workspace }}/app/.cxx/**
+            ${{ github.workspace }}/app/build/intermediates/cxx/**
           include-hidden-files: true
           if-no-files-found: warn
