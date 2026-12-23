@@ -876,10 +876,13 @@ void drawMixerPage(Graphics& g, const Layout& l) {
                L"BANCO 1 · CAMADAS 1–4", gSelectedMixerBank == 0, false, 9.0f);
     drawButton(g, BtnLayerBankTwo, RectF(l.body.X + bankW + 8.0f, top, bankW, 34.0f),
                L"BANCO 2 · CAMADAS 5–8", gSelectedMixerBank == 1, false, 9.0f);
+    drawSlider(g, SliderMaster, l.body.X + bankW * 2.0f + 40.0f, top + 10.0f,
+               std::max(180.0f, l.body.Width - bankW * 2.0f - 60.0f),
+               0.0f, 1.0f, gMasterVolume, L"MASTER", percentText(gMasterVolume));
     const float contentTop = top + 46.0f;
     const float gap = 12.0f;
     const float cardW = (l.body.Width - gap * 3.0f) / 4.0f;
-    const float cardH = l.body.Height - 100.0f;
+    const float cardH = l.body.Height - 54.0f;
     static constexpr const wchar_t* names[8] = {
         L"PIANO ACÚSTICO", L"SYNTH / PAD", L"PIANO ELÉTRICO", L"BAIXO",
         L"CORDAS", L"CORAL", L"ÓRGÃO", L"ATMOSFERA"
@@ -888,36 +891,36 @@ void drawMixerPage(Graphics& g, const Layout& l) {
         const int layer = std::clamp(gFaderLayerTargets[slot], 0, 7);
         RectF card(l.body.X + slot * (cardW + gap), contentTop, cardW, cardH);
         drawCard(g, card, L"CAMADA " + std::to_wstring(layer + 1), names[layer]);
-        drawButton(g, BtnFaderTargetBase + slot, RectF(card.X + 14.0f, card.Y + 70.0f, card.Width - 28.0f, 28.0f),
+        drawButton(g, BtnFaderTargetBase + slot,
+                   RectF(card.X + 14.0f, card.Y + 62.0f, card.Width - 28.0f, 28.0f),
                    L"FADER " + std::to_wstring(slot + 1) + L" → CAMADA " + std::to_wstring(layer + 1),
                    false, false, 9.0f);
-        drawText(g, L"INSTRUMENTO", card.X + 16.0f, card.Y + 108.0f, 9.5f, C_GRAY, true);
-        drawButton(g, BtnLayerProgramBase + slot, RectF(card.X + 14.0f, card.Y + 126.0f, card.Width - 28.0f, 34.0f),
+        drawText(g, L"INSTRUMENTO", card.X + 16.0f, card.Y + 101.0f, 9.5f, C_GRAY, true);
+        drawButton(g, BtnLayerProgramBase + slot,
+                   RectF(card.X + 14.0f, card.Y + 119.0f, card.Width - 28.0f, 34.0f),
                    layerProgramName(layer), false, false, 9.5f);
-        drawSlider(g, SliderLayer0 + slot, card.X + 16.0f, card.Y + 190.0f,
+        drawSlider(g, SliderLayer0 + slot, card.X + 16.0f, card.Y + 180.0f,
                    card.Width - 32.0f, 0.0f, 1.0f, gLayerVolumes[layer], L"VOLUME", percentText(gLayerVolumes[layer]));
-        drawSlider(g, SliderLayerPan0 + slot, card.X + 16.0f, card.Y + 250.0f,
+        drawSlider(g, SliderLayerPan0 + slot, card.X + 16.0f, card.Y + 238.0f,
                    card.Width - 32.0f, 0.0f, 1.0f, gLayerPans[layer], L"PAN",
                    gLayerPans[layer] < 0.48f ? L"ESQUERDA" : (gLayerPans[layer] > 0.52f ? L"DIREITA" : L"CENTRO"));
-        drawText(g, L"OITAVA", card.X + 16.0f, card.Y + 306.0f, 9.5f, C_GRAY, true);
-        drawButton(g, BtnLayerOctMinusBase + slot, RectF(card.X + 14.0f, card.Y + 325.0f, 40.0f, 30.0f), L"−");
-        drawPill(g, RectF(card.X + 61.0f, card.Y + 328.0f, card.Width - 122.0f, 24.0f),
+        drawText(g, L"OITAVA", card.X + 16.0f, card.Y + 290.0f, 9.5f, C_GRAY, true);
+        drawButton(g, BtnLayerOctMinusBase + slot, RectF(card.X + 14.0f, card.Y + 309.0f, 40.0f, 30.0f), L"−");
+        drawPill(g, RectF(card.X + 61.0f, card.Y + 312.0f, card.Width - 122.0f, 24.0f),
                  (gLayerOctaves[layer] > 0 ? L"+" : L"") + std::to_wstring(gLayerOctaves[layer]), C_CARD_ALT, C_CYAN);
-        drawButton(g, BtnLayerOctPlusBase + slot, RectF(card.X + card.Width - 54.0f, card.Y + 325.0f, 40.0f, 30.0f), L"+");
+        drawButton(g, BtnLayerOctPlusBase + slot, RectF(card.X + card.Width - 54.0f, card.Y + 309.0f, 40.0f, 30.0f), L"+");
         const float half = (card.Width - 38.0f) * 0.5f;
-        drawButton(g, BtnLayerMuteBase + slot, RectF(card.X + 14.0f, card.Y + 366.0f, half, 30.0f),
+        drawButton(g, BtnLayerMuteBase + slot, RectF(card.X + 14.0f, card.Y + 350.0f, half, 30.0f),
                    gLayerMutes[layer] ? L"MUTE ON" : L"MUTE", gLayerMutes[layer], false, 8.8f);
-        drawButton(g, BtnLayerSoloBase + slot, RectF(card.X + 24.0f + half, card.Y + 366.0f, half, 30.0f),
+        drawButton(g, BtnLayerSoloBase + slot, RectF(card.X + 24.0f + half, card.Y + 350.0f, half, 30.0f),
                    gLayerSolos[layer] ? L"SOLO ON" : L"SOLO", gLayerSolos[layer], false, 8.8f);
         const std::wstring learnLabel = (gMidiLearnFader == slot) ? L"MOVA O FADER AGORA" :
-            (gFaderMidiCc[slot] >= 0 ? L"FADER " + std::to_wstring(slot + 1) + L" · CC " + std::to_wstring(gFaderMidiCc[slot]) : L"APRENDER FADER FÍSICO");
-        drawButton(g, BtnLayerMidiLearnBase + slot, RectF(card.X + 14.0f, card.Y + 410.0f, card.Width - 28.0f, 34.0f),
+            (gFaderMidiCc[slot] >= 0 ? L"FADER " + std::to_wstring(slot + 1) + L" · CC " +
+                std::to_wstring(gFaderMidiCc[slot]) : L"APRENDER FADER FÍSICO");
+        drawButton(g, BtnLayerMidiLearnBase + slot,
+                   RectF(card.X + 14.0f, card.Y + 392.0f, card.Width - 28.0f, 34.0f),
                    learnLabel, gMidiLearnFader == slot, gFaderMidiCc[slot] >= 0, 8.8f);
     }
-    const float footerY = contentTop + cardH + 9.0f;
-    drawText(g, L"VOLUME GERAL", l.body.X + 4.0f, footerY + 2.0f, 10.0f, C_GRAY, true);
-    drawSlider(g, SliderMaster, l.body.X + 120.0f, footerY - 1.0f,
-               std::min(380.0f, l.body.Width - 180.0f), 0.0f, 1.0f, gMasterVolume, L"", percentText(gMasterVolume));
 }
 
 void drawTimbresPage(Graphics& g, const Layout& l) {
