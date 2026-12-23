@@ -13,6 +13,7 @@ import com.smk37.companion.data.PadConfig
 import com.smk37.companion.data.PadPackSample
 import com.smk37.companion.data.PerformanceLayerCatalog
 import com.smk37.companion.data.PresetDataStore
+import com.smk37.companion.data.FaderLayerAssignments
 import com.smk37.companion.midi.MidiController
 import com.smk37.companion.midi.MidiDeviceUi
 import com.smk37.companion.midi.MidiEvent
@@ -1053,13 +1054,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     /** Configure a physical fader to control one of the four independent sound layers. */
     fun setFaderLayerTarget(faderIndex: Int, targetLayer: Int) {
         if (faderIndex !in 0..3 || targetLayer !in 0..3) return
-        val targets = _uiState.value.faderLayerTargets.toMutableList().also {
-            while (it.size < 4) it.add(listOf(0, 1, 2, 3)[it.size])
-        }
-        val previousTarget = targets[faderIndex]
-        val displacedFader = targets.indexOf(targetLayer)
-        targets[faderIndex] = targetLayer
-        if (displacedFader >= 0 && displacedFader != faderIndex) targets[displacedFader] = previousTarget
+        val targets = FaderLayerAssignments.assign(_uiState.value.faderLayerTargets, faderIndex, targetLayer)
         _uiState.update { it.copy(faderLayerTargets = targets, statusMessage = "Fader ${faderIndex + 1} agora controla ${layerDisplayName(targetLayer)}") }
         viewModelScope.launch { dataStore.saveFaderLayerTargets(targets) }
     }
