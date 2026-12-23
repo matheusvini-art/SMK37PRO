@@ -131,6 +131,32 @@ class Smk37SourceContracts(unittest.TestCase):
         self.assertIn("rememberSaveable", effects)
         self.assertIn("horizontalScroll", effects)
 
+    def test_system_and_sound_workspaces_are_separated_and_persistent(self):
+        stage = read("ui/StageScreen.kt")
+        navigation = read("ui/WorkspaceNavigation.kt")
+        synth = read("ui/components/SynthSection.kt")
+        effects = read("ui/components/EffectsSection.kt")
+        self.assertIn("private fun SystemSettingsTabs", stage)
+        self.assertIn("systemWorkspaceTab", stage)
+        for section in ("CONEXÃO E ÁUDIO", "CONTROLADORES MIDI", "ILUMINAÇÃO RGB", "DADOS E LICENÇAS"):
+            self.assertIn(section, stage)
+        for section in ("Áudio", "MIDI", "RGB", "Dados"):
+            self.assertIn(section, stage)
+        self.assertIn("NavigationBarItem(", navigation)
+        self.assertIn("NavigationRailItem(", navigation)
+        self.assertIn("when (soundWorkspaceTab)", synth)
+        self.assertIn('listOf("BIBLIOTECA", "PACKS DE ESTILO", "TECLADO")', synth)
+        self.assertIn("rememberSaveable", synth)
+        self.assertIn("rememberSaveable", effects)
+        self.assertIn("horizontalScroll", effects)
+
+    def test_mixer_uses_adaptive_one_two_or_four_column_fader_layout(self):
+        mixer = read("ui/components/FaderLayerMixerSection.kt")
+        self.assertIn("val columns = when", mixer)
+        self.assertIn("maxWidth < 560.dp -> 1", mixer)
+        self.assertIn("maxWidth < 1040.dp -> 2", mixer)
+        self.assertIn("else -> 4", mixer)
+
     def test_phone_tablet_layout_breakpoints_are_present(self):
         stage = read("ui/StageScreen.kt")
         self.assertIn("BoxWithConstraints", stage)
