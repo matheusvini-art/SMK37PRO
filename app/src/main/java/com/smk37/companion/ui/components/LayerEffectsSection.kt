@@ -125,14 +125,15 @@ fun LayerEffectsSection(
                     layerFxLabels.forEachIndexed { layer, label ->
                         val active = selectedLayer == layer
                         Surface(
-                            modifier = Modifier.clickable { selectedLayer = layer },
-                            color = if (active) LimeAccent else GraphiteSurface,
-                            shape = RoundedCornerShape(10.dp),
-                            border = if (active) null else BorderStroke(1.dp, GraphiteBorder)
+                            onClick = { selectedLayer = layer },
+                            color = if (active) LimeAccent.copy(alpha = 0.16f) else GraphiteSurface,
+                            contentColor = if (active) LimeAccent else PureWhite,
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(if (active) 1.5.dp else 1.dp, if (active) LimeAccent else GraphiteBorder)
                         ) {
                             Text(
                                 text = label,
-                                modifier = Modifier.padding(horizontal = 13.dp, vertical = 11.dp),
+                                modifier = Modifier.padding(horizontal = 15.dp, vertical = 12.dp),
                                 color = if (active) LimeDarkText else PureWhite,
                                 fontSize = 11.sp,
                                 fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
