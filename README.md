@@ -2,7 +2,7 @@
 
 **Estação musical digital para o controlador M-VAVE SMK-37 Pro.**
 
-O SMK37 Studio transforma o SMK-37 Pro em um controlador MIDI para tocar instrumentos, camadas, efeitos e pads gerados pelo aplicativo. O projeto reúne o aplicativo Android, o motor de áudio nativo e a documentação de instalação e validação.
+O SMK37 Studio é o aplicativo oficial deste projeto de software para o M-VAVE SMK-37 Pro, com versões Android e Windows e foco em performance MIDI, instrumentos, camadas, efeitos, pads e RGB. A designação oficial refere-se ao projeto SMK37 Studio; não significa parceria, endosso ou certificação da M-VAVE.
 
 [![Android CI](https://github.com/matheusvini-art/SMK37PRO/actions/workflows/android.yml/badge.svg?branch=main)](https://github.com/matheusvini-art/SMK37PRO/actions/workflows/android.yml)
 [![Windows Build](https://github.com/matheusvini-art/SMK37PRO/actions/workflows/build-windows.yml/badge.svg?branch=main)](https://github.com/matheusvini-art/SMK37PRO/actions/workflows/build-windows.yml)
@@ -77,7 +77,7 @@ A presença de uma tela ou de uma rotina no código não significa que a funçã
 | ABIs configuradas | `arm64-v8a` e `x86_64` |
 | Build Android | GitHub Actions |
 
-O SMK-37 Pro é tratado como controlador MIDI. O aplicativo gera os sons. Quando conectado, o sistema tenta utilizar a saída de áudio USB compatível; a rota efetiva e a saída P2 precisam ser conferidas no próprio aparelho.
+O SMK-37 Pro é tratado como controlador MIDI. O SMK37 Studio gera os sons. Quando conectado, o sistema tenta utilizar a saída de áudio USB compatível; a rota efetiva e a saída P2 precisam ser conferidas no próprio aparelho.
 
 ## Teste antes de usar ao vivo
 
