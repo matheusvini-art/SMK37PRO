@@ -498,7 +498,7 @@ jobs:
 
               def test_midi_learn_tracks_port_channel_and_controller(self):
                   vm = read("ui/MainViewModel.kt")
-                  self.assertIn('val ccBinding = "CC:\\u0024{event.sourcePortIndex}:\\u0024{event.channel}:\\u0024{event.controller}"', vm)
+                  self.assertIn('val ccBinding = "CC:${event.sourcePortIndex}:${event.channel}:${event.controller}"', vm)
                   self.assertIn("lastMidiInputMessage", vm)
                   self.assertIn("duplicateMidiWindowNanos = 12_000_000L", read("midi/MidiController.kt"))
 
@@ -542,6 +542,7 @@ jobs:
             cp -a "$PROJECT_DIR/app" "$GITHUB_WORKSPACE/app"
             rm -f "$GITHUB_WORKSPACE/app/src/main/java/com/smk37/companion/ui/StageScreen.kt.orig"
             cp -a "$PROJECT_DIR/gradle" "$GITHUB_WORKSPACE/gradle"
+            cp -a "$PROJECT_DIR/tools" "$GITHUB_WORKSPACE/tools"
             cp "$PROJECT_DIR/build.gradle.kts" "$GITHUB_WORKSPACE/build.gradle.kts"
             cp "$PROJECT_DIR/settings.gradle.kts" "$GITHUB_WORKSPACE/settings.gradle.kts"
             cp "$PROJECT_DIR/gradle.properties" "$GITHUB_WORKSPACE/gradle.properties"
