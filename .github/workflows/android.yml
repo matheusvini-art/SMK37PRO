@@ -384,17 +384,19 @@ jobs:
                   ) {"""
           if old in source:
               source = source.replace(old, new, 1)
-          elif "BoxWithConstraints(" in source and "val landscapeGrid = landscapeLayout" in source:
-              start = source.index("BoxWithConstraints(", source.index("val landscapeGrid = landscapeLayout") - 200)
-              source = source[:start] + source[start:].replace("BoxWithConstraints(", "Box(", 1)
-          elif "val landscapeGrid = landscapeLayout" not in source:
+          elif "val landscapeGrid = landscapeLayout" in source:
+              layout_anchor = source.index("val landscapeGrid = landscapeLayout")
+              nearby = source[max(0, layout_anchor - 300):layout_anchor]
+              if "Box(" not in nearby:
+                  raise SystemExit("DrumPadGrid already changed but the responsive grid container was not found")
+          else:
               raise SystemExit("DrumPadGrid layout anchor is missing; refusing unsafe edit")
           if source.count("BoxWithConstraints(") == 0:
               source = source.replace("import androidx.compose.foundation.layout.BoxWithConstraints\n", "")
           path.write_text(source, encoding="utf-8")
           PY
 
-      - name: Apply commercial design tokens and add real unit tests
+      - name: Apply commercial design tokens and source QA checks
         shell: bash
         run: |
           set -euo pipefail
@@ -576,7 +578,7 @@ jobs:
           grep -q 'fun DrumPadGrid' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/components/DrumPadGrid.kt"
           grep -q 'PAD_COUNT' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/midi/Smk37RgbProtocol.kt"
 
-      - name: Run source contract tests, lint and build the installable debug APK
+      - name: Run source contract checks, lint and build the installable debug APK
         shell: bash
         run: |
           set -euo pipefail
