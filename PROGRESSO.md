@@ -42,18 +42,19 @@ A especificação oficial é [DESIGN-SPEC-SMK37-STUDIO.md](DESIGN-SPEC-SMK37-STU
 
 A paridade de layout não deve ser confundida com paridade completa de recursos:
 
-- O Android dispõe de oito camadas de performance. A versão Windows atual dispõe de quatro camadas independentes.
+- O motor Windows foi ampliado para oito camadas independentes, com uma instância TinySoundFont por instrumento, renderização separada, pan, mute/solo e banco de faders 1–4/5–8.
 - Studio de gravação de vídeo + áudio interno e backup/importação completos ainda não estão disponíveis no Windows.
 - O importador de packs WAV por pasta ainda não está disponível no Windows.
-- Alguns sons e efeitos exclusivos do motor Android ainda não foram portados para o motor Windows.
+- O catálogo de packs/favoritos, geradores de pads, editor avançado de pads, importação WAV, gravação e backup ainda não têm paridade funcional completa no Windows.
+- A revisão desta branch adiciona insert FX isolado por instrumento e FX Master independente; o build e a validação física permanecem pendentes.
 
 Essas lacunas precisam ser resolvidas em etapas próprias; a interface não deve simular funções inexistentes.
 
 ## Recursos Android que devem ser preservados
 
 - Oito camadas independentes com volume, pan, mute, solo, programa e oitava.
-- Quatro faders físicos com bancos 1–4 e 5–8.
-- Insert FX por camada e processamento master.
+- Quatro faders físicos mapeáveis para qualquer camada, com bancos 1–4 e 5–8.
+- Insert FX independente por camada e processamento master separado.
 - Drum Pads 4×4 com kits, WAVs personalizados e controles individuais.
 - MIDI Learn, recuperação de rota USB de áudio, diagnóstico e backup.
 - RGB: catálogo de modos, cores por pad, resposta física e envio ao controlador.
@@ -64,9 +65,10 @@ Essas lacunas precisam ser resolvidas em etapas próprias; a interface não deve
 - QA de contratos das áreas e da preservação dos 16 pads.
 - Testes unitários, lint e compilação APK Android.
 - Build x64 e empacotamento ZIP do Windows.
+- Contratos de paridade Windows para oito camadas, bancos, mapeamento CC e insert FX por camada.
 - A validação de contratos de MIDI/áudio e dos arquivos/assets passou na execução Android anterior à compilação do APK.
 - Uma execução Android identificou imports ausentes nos componentes de Mixer e Timbres; esses imports foram corrigidos e uma nova compilação está em andamento.
-- A compilação Windows já passou para a estrutura de navegação e shell revisadas; as últimas mudanças no teclado virtual e layout compacto também estão em revalidação.
+- A compilação Windows anterior passou para a navegação e shell. A ampliação atual do motor para oito camadas e FX por instrumento está na branch `windows-full-parity-layerengine-20261223`, com build x64 e QA específico em execução.
 
 Consulte as execuções atuais:
 - [Android CI](https://github.com/matheusvini-art/SMK37PRO/actions/workflows/android.yml?query=branch%3Amobile-first-workspace-parity-20261223)

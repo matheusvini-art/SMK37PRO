@@ -111,3 +111,10 @@ Breakpoints Android de referência: largura inferior a 600 dp = telefone; 600–
 - Windows: 1280×720, 1366×768 e 1920×1080; escalas de 100%, 125%, 150% e 200%.
 
 Aprovação: sem texto cortado, sobreposição, rolagem horizontal não intencional, áreas de toque pequenas, estados ambíguos, nem controles fora do cartão. Build verde não substitui captura visual nem teste físico.
+
+
+## Estado de implementação multiplataforma — revisão 2026-12-23
+
+O Windows está recebendo uma implementação real de oito camadas: sintetizadores isolados por instrumento, volume/pan/mute/solo/oitava, quatro faders físicos atribuíveis a oito layers e insert FX independente com barramento Master separado. Esta revisão não deve ser considerada concluída até o build x64, os testes de MIDI/áudio e a verificação visual em resoluções desktop passarem.
+
+A paridade total ainda depende de levar ao Windows os fluxos completos de biblioteca/packs/favoritos, editor e importação WAV dos pads, gravação de áudio/vídeo e backup/importação de dados. Nenhuma função deve ser anunciada como equivalente antes de estar implementada e validada.
