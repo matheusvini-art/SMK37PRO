@@ -541,6 +541,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         persistCurrentState()
     }
 
+    fun copySequencerPatternToNext() {
+        updateActivePreset { preset ->
+            val patterns = preset.sequencerPatterns.toMutableList().also {
+                while (it.size < 8) it += com.smk37.companion.data.SequencerPattern(name = "Padrão ${it.size + 1}")
+            }
+            val source = preset.activeSequencerPattern.coerceIn(0, 7)
+            val destination = (source + 1) % 8
+            patterns[destination] = patterns[source].copy(
+                name = "Padrão ${destination + 1}",
+                steps = patterns[source].steps.map { row -> row.toList() }
+            )
+            preset.copy(sequencerPatterns = patterns, activeSequencerPattern = destination)
+        }
+        persistCurrentState()
+    }
+
     fun clearSequencerPattern() {
         updateActivePreset { preset ->
             val patterns = preset.sequencerPatterns.toMutableList().also {
