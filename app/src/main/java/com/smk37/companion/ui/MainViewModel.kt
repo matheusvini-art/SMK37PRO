@@ -2237,7 +2237,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun recordMidiEvent(event: MidiEvent) {
-        val source = "PORTA ${event.sourcePortIndex + 1}"
+        val sourcePortIndex = when (event) {
+            is MidiEvent.NoteOn -> event.sourcePortIndex
+            is MidiEvent.NoteOff -> event.sourcePortIndex
+            is MidiEvent.ControlChange -> event.sourcePortIndex
+            is MidiEvent.ProgramChange -> event.sourcePortIndex
+            is MidiEvent.ChannelAftertouch -> event.sourcePortIndex
+            is MidiEvent.PolyAftertouch -> event.sourcePortIndex
+            is MidiEvent.PitchBend -> event.sourcePortIndex
+        }
+        val source = "PORTA ${sourcePortIndex + 1}"
         val message = when (event) {
             is MidiEvent.NoteOn -> "NOTE ON · nota ${event.note} · vel ${event.velocity} · CH ${event.channel + 1} · $source"
             is MidiEvent.NoteOff -> "NOTE OFF · nota ${event.note} · CH ${event.channel + 1} · $source"
