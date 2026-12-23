@@ -476,7 +476,8 @@ private fun SMK37CompanionApp(audioFocus: InstrumentAudioFocus, viewModel: MainV
                                     onSelectAudioRoute = audioFocus::selectOutputRoute,
                                     onTestLedOutput = viewModel::testLedOutput,
                                     onExportDiagnostics = {
-                                        pendingDiagnosticsReport = viewModel.buildDiagnosticsReport()
+                                        pendingDiagnosticsReport = viewModel.buildDiagnosticsReport() +
+                                            "\nRota de áudio selecionada: " + audioRouteStatus + "\n"
                                         diagnosticsExportLauncher.launch("SMK37-Diagnostico-${System.currentTimeMillis()}.txt")
                                     },
                                     modifier = Modifier.fillMaxSize(),
