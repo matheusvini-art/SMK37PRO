@@ -577,6 +577,7 @@ jobs:
           grep -q 'setPreferredOutputDeviceId' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.h"
           grep -q 'fun DrumPadGrid' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/components/DrumPadGrid.kt"
           grep -q 'PAD_COUNT' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/midi/Smk37RgbProtocol.kt"
+          python3 "$PROJECT_DIR/tools/qa_mixer_contracts.py"
 
       - name: Run source contract checks, lint and build the installable debug APK
         shell: bash
