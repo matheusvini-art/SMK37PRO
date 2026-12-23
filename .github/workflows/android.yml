@@ -369,29 +369,28 @@ jobs:
           grep -q 'MediaCodec.BUFFER_FLAG_KEY_FRAME' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/recording/StudioMediaMuxer.kt"
           grep -q 'set(0, size, pts, bufferFlags)' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/recording/StudioMediaMuxer.kt"
 
-          # Lint fix: this layout does not read BoxWithConstraints scope values.
+          # Lint fix: use Box because this grid does not read BoxWithConstraints scope values.
           python3 - "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/components/DrumPadGrid.kt" <<'PY'
           from pathlib import Path
           import sys
 
           path = Path(sys.argv[1])
-          source = path.read_text(encoding="utf-8")
-          old = """        BoxWithConstraints(
-                      modifier = Modifier.weight(1f).fillMaxWidth()
-                  ) {"""
-          new = """        Box(
-                      modifier = Modifier.weight(1f).fillMaxWidth()
-                  ) {"""
-          if old in source:
-              source = source.replace(old, new, 1)
-          elif "val landscapeGrid = landscapeLayout" in source:
-              layout_anchor = source.index("val landscapeGrid = landscapeLayout")
-              nearby = source[max(0, layout_anchor - 300):layout_anchor]
-              if "Box(" not in nearby:
-                  raise SystemExit("DrumPadGrid already changed but the responsive grid container was not found")
-          else:
-              raise SystemExit("DrumPadGrid layout anchor is missing; refusing unsafe edit")
-          if source.count("BoxWithConstraints(") == 0:
+          lines = path.read_text(encoding="utf-8").splitlines()
+          starts = [i for i, line in enumerate(lines) if line.strip() == "BoxWithConstraints("]
+          candidates = []
+          for index in starts:
+              window = lines[index:min(index + 5, len(lines))]
+              if any("Modifier.weight(1f).fillMaxWidth()" in line for line in window):
+                  candidates.append(index)
+          if len(candidates) == 1:
+              index = candidates[0]
+              lines[index] = lines[index].replace("BoxWithConstraints(", "Box(", 1)
+          elif len(candidates) > 1:
+              raise SystemExit("More than one DrumPadGrid responsive container matched the lint fix")
+          elif not any(line.strip() == "Box(" and any("Modifier.weight(1f).fillMaxWidth()" in item for item in lines[i:min(i + 5, len(lines))]) for i, line in enumerate(lines)):
+              raise SystemExit("DrumPadGrid responsive grid container not found; refusing unsafe edit")
+          source = "\n".join(lines) + "\n"
+          if "BoxWithConstraints(" not in source:
               source = source.replace("import androidx.compose.foundation.layout.BoxWithConstraints\n", "")
           path.write_text(source, encoding="utf-8")
           PY
