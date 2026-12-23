@@ -584,9 +584,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         audioEngine.setPadPlaybackMode(padIndex, 0)
         audioEngine.noteOn(channel, note, velocity.coerceIn(1, 127))
         audioEngine.setPadPlaybackMode(padIndex, nativeMode)
-        flashPadVisual(padIndex, hold = false)
-        if (state.rgbModeIsTouchReactive() && state.isMidiConnected) {
-            flashPhysicalPad(padIndex, hold = false)
+        viewModelScope.launch(Dispatchers.Main.immediate) {
+            flashPadVisual(padIndex, hold = false)
+            if (state.rgbModeIsTouchReactive() && state.isMidiConnected) {
+                flashPhysicalPad(padIndex, hold = false)
+            }
         }
     }
 
