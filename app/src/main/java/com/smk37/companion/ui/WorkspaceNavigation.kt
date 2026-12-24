@@ -114,24 +114,26 @@ fun WorkspaceNavigationBar(
     onSelect: (WorkspaceSection) -> Unit
 ) {
     var moreExpanded by remember { mutableStateOf(false) }
+    // Keep the five-slot phone bar readable on compact devices.
+    // Secondary workspaces remain one tap away in the expanded menu.
     val primary = listOf(
         WorkspaceSection.TOCAR,
         WorkspaceSection.SONS,
         WorkspaceSection.PADS,
-        WorkspaceSection.MIXER_E_FX,
-        WorkspaceSection.EFEITOS
+        WorkspaceSection.MIXER_E_FX
     )
-    val moreSelected = selected == WorkspaceSection.RGB || selected == WorkspaceSection.AJUSTES
+    val secondary = listOf(WorkspaceSection.EFEITOS, WorkspaceSection.RGB, WorkspaceSection.AJUSTES)
+    val moreSelected = selected in secondary
 
     Surface(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
         color = GraphiteSurface,
         shape = RoundedCornerShape(22.dp),
         border = BorderStroke(1.dp, GraphiteBorder),
         shadowElevation = 8.dp
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(5.dp),
+            modifier = Modifier.fillMaxWidth().padding(6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(3.dp)
         ) {
@@ -145,22 +147,22 @@ fun WorkspaceNavigationBar(
                     border = if (active) BorderStroke(1.dp, LimeAccent.copy(alpha = 0.45f)) else null
                 ) {
                     Column(
-                        modifier = Modifier.padding(vertical = 7.dp),
+                        modifier = Modifier.heightIn(min = 52.dp).padding(vertical = 6.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Box(
-                            modifier = Modifier.size(28.dp).clip(RoundedCornerShape(9.dp))
+                            modifier = Modifier.size(26.dp).clip(RoundedCornerShape(9.dp))
                                 .background(if (active) LimeAccent else GraphiteCard),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(section.icon, contentDescription = section.label, tint = if (active) LimeDarkText else SoftGray, modifier = Modifier.size(17.dp))
+                            Icon(section.icon, contentDescription = section.label, tint = if (active) LimeDarkText else SoftGray, modifier = Modifier.size(18.dp))
                         }
                         Text(
                             section.shortLabel,
                             color = if (active) LimeAccent else SoftGray,
                             style = MaterialTheme.typography.labelSmall,
-                            fontSize = 9.sp,
+                            fontSize = 10.sp,
                             fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                             maxLines = 1
                         )
@@ -187,13 +189,13 @@ fun WorkspaceNavigationBar(
                         ) {
                             Icon(Icons.Default.MoreHoriz, contentDescription = "Mais áreas", tint = if (moreSelected) LimeDarkText else SoftGray, modifier = Modifier.size(18.dp))
                         }
-                        Text("Mais", color = if (moreSelected) LimeAccent else SoftGray, style = MaterialTheme.typography.labelSmall, fontSize = 9.sp, fontWeight = if (moreSelected) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
+                        Text("Mais", color = if (moreSelected) LimeAccent else SoftGray, style = MaterialTheme.typography.labelSmall, fontSize = 10.sp, fontWeight = if (moreSelected) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
                     }
                 }
                 DropdownMenu(expanded = moreExpanded, onDismissRequest = { moreExpanded = false }) {
-                    listOf(WorkspaceSection.RGB, WorkspaceSection.AJUSTES).forEach { section ->
+                    secondary.forEach { section ->
                         DropdownMenuItem(
-                            text = { Text(if (section == WorkspaceSection.RGB) "Iluminação RGB" else "Sistema") },
+                            text = { Text(when (section) { WorkspaceSection.EFEITOS -> "Efeitos"; WorkspaceSection.RGB -> "Iluminação RGB"; else -> "Sistema" }) },
                             leadingIcon = { Icon(section.icon, contentDescription = null) },
                             onClick = {
                                 moreExpanded = false
