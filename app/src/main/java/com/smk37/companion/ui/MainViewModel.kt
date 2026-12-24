@@ -10,6 +10,7 @@ import com.smk37.companion.audio.SharedAudioEngine
 import com.smk37.companion.data.CompanionPreset
 import com.smk37.companion.data.DrumKitCatalog
 import com.smk37.companion.data.PadConfig
+import com.smk37.companion.data.PadFxPreset
 import com.smk37.companion.data.PadPackSample
 import com.smk37.companion.data.PerformanceLayerCatalog
 import com.smk37.companion.data.PresetDataStore
@@ -356,6 +357,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             audioEngine.setPadPlaybackMode(pad.padIndex, pad.playbackMode.toNativePadMode())
             audioEngine.setPadTrim(pad.padIndex, pad.trimStart, pad.trimEnd)
             audioEngine.setPadNormalize(pad.padIndex, pad.normalize)
+            val fx = pad.effects
+            audioEngine.setPadEffects(
+                pad.padIndex, fx.delayMix, fx.delayFeedback, fx.delayTimeMs,
+                fx.reverbMix, fx.reverbSize, fx.reverbDamping,
+                fx.chorusMix, fx.chorusRate, fx.drive, fx.stereoWidth
+            )
         }
         schedulePadKitLoad(preset)
 
@@ -1543,6 +1550,29 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 _uiState.update { it.copy(statusMessage = summary) }
             }
         }
+    }
+
+    fun setPadEffects(padIndex: Int, effects: PadFxPreset) {
+        if (padIndex !in 0 until Smk37RgbProtocol.PAD_COUNT) return
+        val safe = effects.copy(
+            delayMix = effects.delayMix.coerceIn(0f, 0.75f),
+            delayFeedback = effects.delayFeedback.coerceIn(0f, 0.82f),
+            delayTimeMs = effects.delayTimeMs.coerceIn(80, 900),
+            reverbMix = effects.reverbMix.coerceIn(0f, 0.65f),
+            reverbSize = effects.reverbSize.coerceIn(0f, 1f),
+            reverbDamping = effects.reverbDamping.coerceIn(0f, 1f),
+            chorusMix = effects.chorusMix.coerceIn(0f, 0.5f),
+            chorusRate = effects.chorusRate.coerceIn(0.10f, 2.5f),
+            drive = effects.drive.coerceIn(0f, 0.75f),
+            stereoWidth = effects.stereoWidth.coerceIn(0.65f, 1.35f)
+        )
+        audioEngine.setPadEffects(
+            padIndex, safe.delayMix, safe.delayFeedback, safe.delayTimeMs,
+            safe.reverbMix, safe.reverbSize, safe.reverbDamping,
+            safe.chorusMix, safe.chorusRate, safe.drive, safe.stereoWidth
+        )
+        updatePad(padIndex) { it.copy(effects = safe) }
+        scheduleLayerMixPersistence()
     }
 
     fun setPadVolume(padIndex: Int, volume: Float) {

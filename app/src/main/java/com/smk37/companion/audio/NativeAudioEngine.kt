@@ -24,6 +24,9 @@ class NativeAudioEngine {
     fun setPreferredOutputDeviceId(deviceId: Int) =
         nativeSetPreferredOutputDeviceId(nativeHandle, deviceId)
 
+    /** Current Oboe output ID, or -1 when the stream is not open. */
+    fun getOutputDeviceId(): Int = nativeGetOutputDeviceId(nativeHandle)
+
     fun loadSoundFontFromUri(context: Context, uri: Uri): Boolean {
         return runCatching {
             context.contentResolver.openInputStream(uri)?.use { input ->
@@ -90,6 +93,15 @@ class NativeAudioEngine {
 
     fun setPadNormalize(padIndex: Int, enabled: Boolean) =
         nativeSetPadNormalize(nativeHandle, padIndex, enabled)
+
+    fun setPadEffects(
+        padIndex: Int, delayMix: Float, delayFeedback: Float, delayTimeMs: Int,
+        reverbMix: Float, reverbSize: Float, reverbDamping: Float,
+        chorusMix: Float, chorusRate: Float, drive: Float, stereoWidth: Float
+    ) = nativeSetPadEffects(
+        nativeHandle, padIndex, delayMix, delayFeedback, delayTimeMs,
+        reverbMix, reverbSize, reverbDamping, chorusMix, chorusRate, drive, stereoWidth
+    )
 
     /** channel is zero-based; factory SMK-37 default is channel 10 (index 9). */
     fun setPadMidiConfig(channel: Int, baseNote: Int) =
@@ -180,6 +192,7 @@ class NativeAudioEngine {
     private external fun nativeStart(handle: Long): Boolean
     private external fun nativeStop(handle: Long)
     private external fun nativeSetPreferredOutputDeviceId(handle: Long, deviceId: Int)
+    private external fun nativeGetOutputDeviceId(handle: Long): Int
     private external fun nativeLoadSoundFontPath(handle: Long, path: String): Boolean
     private external fun nativeLoadSoundFontBytes(handle: Long, bytes: ByteArray): Boolean
     private external fun nativeGetPresetCount(handle: Long): Int
@@ -191,6 +204,7 @@ class NativeAudioEngine {
     private external fun nativeSetPadPlaybackMode(handle: Long, padIndex: Int, mode: Int)
     private external fun nativeSetPadTrim(handle: Long, padIndex: Int, start: Float, end: Float)
     private external fun nativeSetPadNormalize(handle: Long, padIndex: Int, enabled: Boolean)
+    private external fun nativeSetPadEffects(handle: Long, padIndex: Int, delayMix: Float, delayFeedback: Float, delayTimeMs: Int, reverbMix: Float, reverbSize: Float, reverbDamping: Float, chorusMix: Float, chorusRate: Float, drive: Float, stereoWidth: Float)
     private external fun nativeLoadBuiltinPadKit(handle: Long, kitId: Int): Boolean
     private external fun nativeSetPadMidiConfig(handle: Long, channel: Int, baseNote: Int)
     private external fun nativeSetMasterVolume(handle: Long, volume: Float)

@@ -22,10 +22,10 @@ data class AudioOutputRoute(
 )
 
 /**
- * Keeps the low-latency instrument stream alive and follows USB audio hot-plug.
- * The SMK USB sink is selected explicitly when available. When it disappears,
- * the native engine is reopened with an unspecified device so Android routes
- * media to the phone/tablet's normal output instead of leaving a dead USB stream.
+ * Keeps the low-latency instrument stream alive while Android handles automatic
+ * USB hot-plug routing. The stream is only reopened when a user-selected output
+ * actually differs from the active device, or when that manually pinned device
+ * disappears. Ordinary device-list changes never interrupt the performance.
  */
 class InstrumentAudioFocus(context: Context) {
     private val appContext = context.applicationContext
@@ -41,7 +41,7 @@ class InstrumentAudioFocus(context: Context) {
     val availableRoutes: StateFlow<List<AudioOutputRoute>> = _availableRoutes.asStateFlow()
     private val _selectedRoute = MutableStateFlow<AudioOutputRoute?>(null)
     val selectedRoute: StateFlow<AudioOutputRoute?> = _selectedRoute.asStateFlow()
-    private val _routeStatus = MutableStateFlow("Automática · SMK USB quando reconhecido")
+    private val _routeStatus = MutableStateFlow("Automática · rota gerenciada pelo Android")
     val routeStatus: StateFlow<String> = _routeStatus.asStateFlow()
     private var request: AudioFocusRequest? = null
     private var retryTask: Runnable? = null
@@ -109,7 +109,7 @@ class InstrumentAudioFocus(context: Context) {
         when (result) {
             // Reacquiring focus must not tear down a healthy stream. start() is idempotent;
             // the route signature below triggers a restart only when the physical route changed.
-            AudioManager.AUDIOFOCUS_REQUEST_GRANTED -> scheduleRouteRefresh(forceStart = false)
+            AudioManager.AUDIOFOCUS_REQUEST_GRANTED -> scheduleRouteRefresh()
             AudioManager.AUDIOFOCUS_REQUEST_DELAYED -> Log.i(TAG, "Audio focus gain delayed by Android")
             else -> Log.w(TAG, "Audio focus request was not granted: $result")
         }
@@ -141,15 +141,16 @@ class InstrumentAudioFocus(context: Context) {
         routeThread.quitSafely()
     }
 
-    private fun scheduleRouteRefresh(forceStart: Boolean = false) {
+    private fun scheduleRouteRefresh(immediate: Boolean = false) {
         if (released) return
         routeTask?.let(routeHandler::removeCallbacks)
         val task = Runnable {
             routeTask = null
-            refreshRoute(forceStart)
+            refreshRoute()
         }
         routeTask = task
-        routeHandler.postDelayed(task, 140L)
+        if (immediate) routeHandler.post(task)
+        else routeHandler.postDelayed(task, ROUTE_DEBOUNCE_MS)
     }
 
     private fun listSelectableOutputs(): List<AudioDeviceInfo> =
@@ -163,34 +164,36 @@ class InstrumentAudioFocus(context: Context) {
 
     /**
      * Select a physical Android output by its device id. Passing null restores
-     * automatic SMK-USB-first routing. The preference is stored by device type/name
+     * automatic Android routing. The preference is stored by device type/name
      * because Android device ids are not stable across reconnection or reboot.
      */
     fun selectOutputRoute(deviceId: Int?) {
-        val outputs = runCatching {
-            listSelectableOutputs()
-        }.getOrDefault(emptyList())
+        if (released) return
         if (deviceId == null) {
             manualRouteType = -1
             manualRouteName = null
             routePreferences.edit().clear().apply()
-            _routeStatus.value = "Automática · SMK USB quando reconhecido; caso contrário, Android"
+            _routeStatus.value = "Automática · rota gerenciada pelo Android"
             _selectedRoute.value = null
-            scheduleRouteRefresh(forceStart = true)
+            scheduleRouteRefresh(immediate = true)
             return
         }
-        val selected = outputs.firstOrNull { it.id == deviceId } ?: run {
+
+        val selected = listSelectableOutputs().firstOrNull { it.id == deviceId } ?: run {
             _routeStatus.value = "Saída não encontrada. Atualize a lista e tente novamente."
             return
         }
+        val selectedName = selected.productName?.toString().orEmpty()
+        val samePreference = manualRouteType == selected.type && manualRouteName.orEmpty() == selectedName
         manualRouteType = selected.type
-        manualRouteName = selected.productName?.toString().orEmpty()
+        manualRouteName = selectedName
         routePreferences.edit()
             .putInt("device_type", selected.type)
             .putString("device_name", manualRouteName)
             .apply()
         _routeStatus.value = "Preferida · ${routeLabel(selected)}"
-        scheduleRouteRefresh(forceStart = true)
+        // Repeated selection of the same sink does not force a stream restart.
+        if (!samePreference) scheduleRouteRefresh(immediate = true)
     }
 
     private fun routeLabel(device: AudioDeviceInfo): String {
@@ -210,15 +213,17 @@ class InstrumentAudioFocus(context: Context) {
         return if (product == null) type else "$product · $type"
     }
 
-    private fun refreshRoute(forceStart: Boolean) {
+    private fun refreshRoute() {
         if (released) return
         val outputs = listSelectableOutputs()
         val signature = outputs.sortedBy { it.id }.joinToString("|") {
             "${it.id}:${it.type}:${it.productName}"
         }
+        val outputsChanged = signature != lastOutputSignature
         val routes = outputs.map { AudioOutputRoute(it.id, it.type, routeLabel(it)) }
             .sortedBy { it.label.lowercase() }
         _availableRoutes.value = routes
+
         val manualMatch = if (manualRouteType >= 0) outputs.firstOrNull {
             it.type == manualRouteType && it.productName?.toString().orEmpty() == manualRouteName.orEmpty()
         } else null
@@ -226,35 +231,38 @@ class InstrumentAudioFocus(context: Context) {
         _routeStatus.value = when {
             manualMatch != null -> "Preferida · ${routeLabel(manualMatch)}"
             manualRouteType >= 0 -> "Preferida indisponível · fallback automático ativo"
-            else -> "Automática · SMK USB quando reconhecido; caso contrário, Android"
+            else -> "Automática · rota gerenciada pelo Android"
         }
-        val preferredId = manualMatch?.id ?: resolveSmkUsbOutput(outputs)
-        val changed = signature != lastOutputSignature || preferredId != lastPreferredDeviceId
+
+        // Automatic mode leaves the Oboe device unspecified so Android can reroute
+        // the live stream on USB insert/remove. Pin only a user-selected output.
+        val previousPreferredId = lastPreferredDeviceId
+        val preferredId = manualMatch?.id ?: -1
         lastOutputSignature = signature
         lastPreferredDeviceId = preferredId
         engine.setPreferredOutputDeviceId(preferredId)
-        Log.i(TAG, "Audio outputs=${outputs.joinToString { "${it.productName}#${it.id}" }}; preferred USB sink=$preferredId; fallback=Android default")
 
-        if (forceStart || changed) {
-            restartStream()
-        } else {
-            attemptRestore()
-        }
-    }
+        val activeOutputId = runCatching { engine.getOutputDeviceId() }
+            .onFailure { Log.e(TAG, "Unable to inspect active audio output", it) }
+            .getOrDefault(-1)
+        val manualRouteNeedsOpen = manualMatch != null && activeOutputId != manualMatch.id
+        val removedManualRouteNeedsFallback =
+            manualMatch == null &&
+                previousPreferredId != null &&
+                previousPreferredId >= 0 &&
+                activeOutputId == previousPreferredId
 
-    private fun resolveSmkUsbOutput(outputs: List<AudioDeviceInfo>): Int {
-        val usbTypes = setOf(
-            AudioDeviceInfo.TYPE_USB_DEVICE,
-            AudioDeviceInfo.TYPE_USB_HEADSET,
-            AudioDeviceInfo.TYPE_USB_ACCESSORY,
+        Log.i(
+            TAG,
+            "Audio outputs=${outputs.joinToString { "${it.productName}#${it.id}" }}; " +
+                "manualPreferred=$preferredId; activeOboeOutput=$activeOutputId; " +
+                "outputsChanged=$outputsChanged"
         )
-        val usbSinks = outputs.filter { it.type in usbTypes }
-        val namedSmk = usbSinks.firstOrNull {
-            val name = it.productName?.toString().orEmpty()
-            name.contains("SMK", ignoreCase = true) || name.contains("M-VAVE", ignoreCase = true) ||
-                name.contains("MVAVE", ignoreCase = true)
+
+        when {
+            manualRouteNeedsOpen || removedManualRouteNeedsFallback -> restartStream()
+            else -> attemptRestore()
         }
-        return namedSmk?.id ?: -1
     }
 
     private fun restartStream() {
@@ -262,7 +270,8 @@ class InstrumentAudioFocus(context: Context) {
         cancelRetry()
         retryIndex = 0
         val ok = runCatching {
-            engine.allNotesOff()
+            // A route change is not a Panic command. Keep held synth voices and
+            // note state alive while the output stream is reopened.
             engine.stop()
             engine.start()
         }.onFailure { Log.e(TAG, "Audio route restart failed", it) }.getOrDefault(false)
@@ -274,7 +283,7 @@ class InstrumentAudioFocus(context: Context) {
     }
 
     private fun restoreAudioStream() {
-        scheduleRouteRefresh(forceStart = false)
+        scheduleRouteRefresh()
     }
 
     private fun attemptRestore() {
@@ -312,5 +321,6 @@ class InstrumentAudioFocus(context: Context) {
 
     companion object {
         private const val TAG = "SMK37AudioRoute"
+        private const val ROUTE_DEBOUNCE_MS = 60L
     }
 }

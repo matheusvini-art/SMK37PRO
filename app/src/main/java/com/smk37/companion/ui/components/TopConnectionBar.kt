@@ -86,22 +86,22 @@ fun TopConnectionBar(
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
         val phone = maxWidth < 600.dp
         Surface(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = if (phone) 12.dp else 18.dp, vertical = if (phone) 5.dp else 8.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = if (phone) 12.dp else 18.dp, vertical = if (phone) 4.dp else 7.dp),
             color = GraphiteSurface,
-            shape = RoundedCornerShape(22.dp),
+            shape = RoundedCornerShape(18.dp),
             border = BorderStroke(1.dp, GraphiteBorder)
         ) {
             Column(
-                modifier = Modifier.padding(horizontal = if (phone) 13.dp else 20.dp, vertical = if (phone) 11.dp else 14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                modifier = Modifier.padding(horizontal = if (phone) 13.dp else 20.dp, vertical = if (phone) 9.dp else 13.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Surface(color = LimeAccent, shape = RoundedCornerShape(10.dp)) {
-                        Icon(Icons.Default.Piano, contentDescription = null, tint = LimeDarkText, modifier = Modifier.padding(8.dp).size(21.dp))
+                    Surface(color = LimeAccent, shape = RoundedCornerShape(12.dp)) {
+                        Icon(Icons.Default.Piano, contentDescription = null, tint = LimeDarkText, modifier = Modifier.padding(9.dp).size(22.dp))
                     }
                     Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                         Text("SMK37 STUDIO", color = PureWhite, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Black, letterSpacing = 0.5.sp)
-                        Text("PERFORMANCE WORKSPACE", color = SoftGray, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
+                        Text("MIDI PERFORMANCE SYSTEM", color = SoftGray, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
                     }
                     Spacer(Modifier.weight(1f))
                     Box {
@@ -113,7 +113,7 @@ fun TopConnectionBar(
                             border = BorderStroke(1.dp, if (isMidiConnected) MidiOnline.copy(alpha = 0.42f) else GraphiteBorder)
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = if (phone) 10.dp else 13.dp, vertical = 9.dp),
+                                modifier = Modifier.padding(horizontal = if (phone) 10.dp else 13.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
@@ -160,7 +160,7 @@ fun TopConnectionBar(
                             onClick = { presetMenuExpanded = true },
                             modifier = Modifier.fillMaxWidth(),
                             color = GraphiteCard,
-                            shape = RoundedCornerShape(13.dp),
+                            shape = RoundedCornerShape(12.dp),
                             border = BorderStroke(1.dp, GraphiteBorder)
                         ) {
                             Column(modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {

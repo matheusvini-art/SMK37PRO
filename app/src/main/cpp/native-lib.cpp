@@ -72,6 +72,14 @@ Java_com_smk37_companion_audio_NativeAudioEngine_nativeSetPreferredOutputDeviceI
     if (engine) engine->setPreferredOutputDeviceId(static_cast<int32_t>(deviceId));
 }
 
+JNIEXPORT jint JNICALL
+Java_com_smk37_companion_audio_NativeAudioEngine_nativeGetOutputDeviceId(
+    JNIEnv* /*env*/, jobject /*thiz*/, jlong handle
+) {
+    AudioEngine* engine = getEngine(handle);
+    return engine ? static_cast<jint>(engine->getOutputDeviceId()) : static_cast<jint>(-1);
+}
+
 JNIEXPORT jboolean JNICALL
 Java_com_smk37_companion_audio_NativeAudioEngine_nativeLoadSoundFontPath(
     JNIEnv* env, jobject /*thiz*/, jlong handle, jstring path
@@ -239,6 +247,18 @@ Java_com_smk37_companion_audio_NativeAudioEngine_nativeSetLayerEffects(
     if (engine) engine->setLayerEffects(layerIndex, delayMix, delayFeedback, delayTimeMs,
         reverbMix, reverbSize, reverbDamping, chorusMix, chorusRate, drive,
         stereoWidth, eqLowDb, eqMidDb, eqHighDb);
+}
+
+JNIEXPORT void JNICALL
+Java_com_smk37_companion_audio_NativeAudioEngine_nativeSetPadEffects(
+    JNIEnv* /*env*/, jobject /*thiz*/, jlong handle, jint padIndex,
+    jfloat delayMix, jfloat delayFeedback, jint delayTimeMs,
+    jfloat reverbMix, jfloat reverbSize, jfloat reverbDamping,
+    jfloat chorusMix, jfloat chorusRate, jfloat drive, jfloat stereoWidth
+) {
+    AudioEngine* engine = getEngine(handle);
+    if (engine) engine->setPadEffects(padIndex, delayMix, delayFeedback, delayTimeMs,
+        reverbMix, reverbSize, reverbDamping, chorusMix, chorusRate, drive, stereoWidth);
 }
 
 JNIEXPORT jboolean JNICALL

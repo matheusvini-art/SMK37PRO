@@ -86,6 +86,7 @@ fun FaderLayerMixerSection(
     onPatchTargetLayerChange: (Int) -> Unit,
     settingsOnly: Boolean = false,
     showControllerSections: Boolean = true,
+    showFaderLearnControls: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -164,22 +165,45 @@ fun FaderLayerMixerSection(
                             Text("FADER ${faderIndex + 1}", color = PureWhite, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
                             Text(cc?.let { "ENTRADA MIDI · CC $it" } ?: "ENTRADA MIDI · NÃO VINCULADA", color = SoftGray, fontSize = 12.sp)
                         }
-                        if (showControllerSections) {
-                            TextButton(onClick = { onTest(faderIndex) }, enabled = isMidiConnected, modifier = Modifier.heightIn(min = 44.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp)) {
-                                Text(
-                                    when {
-                                        !isMidiConnected -> "CONECTE MIDI"
-                                        testingIndex == faderIndex -> "MOVA AGORA…"
-                                        cc == null -> "TESTAR / VINCULAR"
-                                        else -> "TESTAR"
-                                    },
-                                    color = LimeAccent,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                            TextButton(onClick = { onLearn(faderIndex) }, enabled = isMidiConnected, modifier = Modifier.heightIn(min = 44.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 5.dp, vertical = 4.dp)) {
-                                Text(if (learningIndex == faderIndex) "AGUARDANDO…" else "APRENDER CC", color = SoftGray, fontSize = 12.sp)
+                        if (showControllerSections || showFaderLearnControls) {
+                            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                if (showControllerSections) {
+                                    TextButton(
+                                        onClick = { onTest(faderIndex) },
+                                        enabled = isMidiConnected,
+                                        modifier = Modifier.heightIn(min = 40.dp),
+                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                                    ) {
+                                        Text(
+                                            when {
+                                                !isMidiConnected -> "CONECTE MIDI"
+                                                testingIndex == faderIndex -> "MOVA AGORA…"
+                                                cc == null -> "TESTAR / VINCULAR"
+                                                else -> "TESTAR"
+                                            },
+                                            color = LimeAccent,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+                                Surface(
+                                    onClick = { onLearn(faderIndex) },
+                                    enabled = isMidiConnected,
+                                    modifier = Modifier.heightIn(min = 40.dp),
+                                    color = if (learningIndex == faderIndex) LimeAccent else LimeAccent.copy(alpha = 0.14f),
+                                    contentColor = if (learningIndex == faderIndex) GraphiteCard else LimeAccent,
+                                    shape = RoundedCornerShape(10.dp),
+                                    border = BorderStroke(1.dp, LimeAccent.copy(alpha = 0.55f))
+                                ) {
+                                    Text(
+                                        if (learningIndex == faderIndex) "MOVA AGORA…" else "APRENDER",
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        maxLines = 1
+                                    )
+                                }
                             }
                         }
                     }

@@ -4,6 +4,20 @@ import com.smk37.companion.midi.RgbLightingMode
 import kotlinx.serialization.Serializable
 
 @Serializable
+data class PadFxPreset(
+    val delayMix: Float = 0.0f,
+    val delayFeedback: Float = 0.28f,
+    val delayTimeMs: Int = 360,
+    val reverbMix: Float = 0.0f,
+    val reverbSize: Float = 0.55f,
+    val reverbDamping: Float = 0.45f,
+    val chorusMix: Float = 0.0f,
+    val chorusRate: Float = 0.65f,
+    val drive: Float = 0.0f,
+    val stereoWidth: Float = 1.0f
+)
+
+@Serializable
 data class PadConfig(
     val padIndex: Int,
     val label: String,
@@ -14,7 +28,9 @@ data class PadConfig(
     val playbackMode: String = "ONE_SHOT",
     val trimStart: Float = 0f,
     val trimEnd: Float = 1f,
-    val normalize: Boolean = false
+    val normalize: Boolean = false,
+    /** Per-pad insert settings; older presets are restored with clean defaults. */
+    val effects: PadFxPreset = PadFxPreset()
 )
 
 @Serializable

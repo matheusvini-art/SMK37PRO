@@ -76,11 +76,26 @@ class Smk37SourceContracts(unittest.TestCase):
 
     def test_usb_audio_recovery_contract_exists(self):
         audio = read("audio/InstrumentAudioFocus.kt")
+        native = read("audio/NativeAudioEngine.kt")
         vm = read("ui/MainViewModel.kt")
+        header = (ROOT / "app/src/main/cpp/AudioEngine.h").read_text(encoding="utf-8")
+        cpp = (ROOT / "app/src/main/cpp/AudioEngine.cpp").read_text(encoding="utf-8")
+        jni = (ROOT / "app/src/main/cpp/native-lib.cpp").read_text(encoding="utf-8")
         self.assertIn("registerAudioDeviceCallback", audio)
-        self.assertIn("resolveSmkUsbOutput", audio)
+        self.assertIn("val preferredId = manualMatch?.id ?: -1", audio)
+        self.assertIn("engine.getOutputDeviceId()", audio)
+        self.assertIn("manualRouteNeedsOpen || removedManualRouteNeedsFallback", audio)
+        self.assertNotIn("resolveSmkUsbOutput", audio)
+        restart = audio[audio.index("private fun restartStream()"):audio.index("private fun restoreAudioStream()")]
+        self.assertNotIn("engine.allNotesOff()", restart)
+        self.assertIn("fun getOutputDeviceId(): Int", native)
+        self.assertIn("nativeGetOutputDeviceId", jni)
+        self.assertIn("int32_t getOutputDeviceId()", header)
+        self.assertIn("mShouldRun", header)
+        self.assertIn("bool AudioEngine::startLocked()", cpp)
+        self.assertIn("Ignoring stale Oboe recovery callback", cpp)
+        self.assertIn("onErrorBeforeClose", cpp)
         self.assertIn("fun restartAudioEngine()", vm)
-        self.assertIn("audioEngine.allNotesOff()", vm)
 
     def test_independent_effects_are_saved_and_rendered_per_instrument(self):
         model = read("data/PresetModels.kt")
@@ -123,7 +138,7 @@ class Smk37SourceContracts(unittest.TestCase):
         self.assertIn("WorkspaceSection.EFEITOS ->", stage)
         self.assertIn('EFEITOS("Efeitos", "FX", Icons.Default.Tune)', navigation)
         self.assertIn("effectsWorkspaceTab", stage)
-        self.assertIn('listOf("FX POR CAMADA", "FX MASTER")', stage)
+        self.assertIn('listOf("FX POR CAMADA", "FX POR PAD", "FX MASTER")', stage)
         self.assertIn("when (effectsWorkspaceTab)", stage)
         self.assertIn("FaderLayerMixerSection(", stage)
         for group in ("DELAY", "SPACE", "MOTION", "TONE"):
@@ -147,7 +162,7 @@ class Smk37SourceContracts(unittest.TestCase):
         self.assertIn("fun WorkspaceNavigationRail(", navigation)
         self.assertIn('shortLabel: String', navigation)
         self.assertIn("Modifier.weight(1f)", navigation)
-        self.assertIn("shadowElevation = 8.dp", navigation)
+        self.assertIn("shadowElevation = 10.dp", navigation)
         self.assertIn("Surface(", navigation)
         self.assertIn("when (soundWorkspaceTab)", synth)
         self.assertIn('listOf("Biblioteca", "Packs", "Teclado")', synth)
@@ -193,6 +208,26 @@ class Smk37SourceContracts(unittest.TestCase):
         self.assertIn("WorkspaceSection.RGB ->", stage)
         self.assertIn('val labels = listOf("Áudio", "MIDI", "Dados")', stage)
         self.assertIn("WorkspaceSection.AJUSTES ->", stage)
+
+    def test_mobile_professional_polish_preserves_functionality_and_improves_touch_ui(self):
+        navigation = read("ui/WorkspaceNavigation.kt")
+        stage = read("ui/StageScreen.kt")
+        top_bar = read("ui/components/TopConnectionBar.kt")
+        synth = read("ui/components/SynthSection.kt")
+        effects = read("ui/components/EffectsSection.kt")
+        pads = read("ui/components/DrumPadGrid.kt")
+        tokens = read("ui/theme/DesignTokens.kt")
+        self.assertIn("heightIn(min = 56.dp)", navigation)
+        self.assertIn("fontSize = 10.sp", navigation)
+        self.assertIn("SMK37 STUDIO  /  ", stage)
+        self.assertIn("RoundedCornerShape(18.dp)", top_bar)
+        self.assertIn("MIDI PERFORMANCE SYSTEM", top_bar)
+        self.assertIn("Icons.Default.Search", synth)
+        self.assertIn("Icons.Default.Close", synth)
+        self.assertIn("OutlinedTextFieldDefaults.colors", synth)
+        self.assertIn("6 MÓDULOS", effects)
+        self.assertIn("RoundedCornerShape(20.dp)", pads)
+        self.assertIn("NavigationTouchTarget = 56.dp", tokens)
 
     def test_phone_tablet_layout_breakpoints_are_present(self):
         stage = read("ui/StageScreen.kt")

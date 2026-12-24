@@ -54,11 +54,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.smk37.companion.data.CompanionPreset
 import com.smk37.companion.data.LayerFxPreset
+import com.smk37.companion.data.PadFxPreset
 import com.smk37.companion.ui.components.DrumPadGrid
 import com.smk37.companion.ui.components.DiagnosticsSection
 import com.smk37.companion.ui.components.EffectsSection
 import com.smk37.companion.ui.components.FaderLayerMixerSection
 import com.smk37.companion.ui.components.LayerEffectsSection
+import com.smk37.companion.ui.components.PadEffectsSection
 import com.smk37.companion.ui.components.GlobalKnobControlSection
 import com.smk37.companion.ui.components.PianoKeyboardPreview
 import com.smk37.companion.ui.components.PadKitLibrarySection
@@ -145,6 +147,7 @@ fun StageScreen(
     faderSolos: List<Boolean>,
     layerEffects: List<LayerFxPreset>,
     onLayerEffectsChange: (Int, LayerFxPreset) -> Unit,
+    onPadEffectsChange: (Int, PadFxPreset) -> Unit,
     onLayerVolumeChange: (Int, Float) -> Unit,
     onLayerPanChange: (Int, Float) -> Unit,
     onLayerMuteChange: (Int, Boolean) -> Unit,
@@ -470,7 +473,25 @@ fun StageScreen(
                                 lastPatchProgram = lastPatchProgram,
                                 onPatchModeEnabledChange = onPatchModeEnabledChange,
                                 onPatchTargetLayerChange = onPatchTargetLayerChange,
-                                showControllerSections = false
+                                showControllerSections = false,
+                                showFaderLearnControls = true
+                            )
+                            SectionIntro(
+                                "KNOBS FÍSICOS K1–K8",
+                                "Escolha o knob, toque em APRENDER e depois gire o controle correspondente no SMK-37."
+                            )
+                            GlobalKnobControlSection(
+                                midiBindings = globalMidiBindings,
+                                masterVolume = preset.masterVolume,
+                                reverbMix = reverbMix,
+                                delayMix = delayMix,
+                                faderVolumes = faderVolumes,
+                                ambienceEnabled = ambienceEnabled,
+                                lastMidiInputMessage = uiState.lastMidiInputMessage,
+                                learningIndex = learningGlobalControlIndex,
+                                onLearn = onLearnGlobalControl,
+                                onClear = onClearGlobalControl,
+                                onAmbienceChange = onAmbienceEnabledChange
                             )
                         }
                     }
@@ -485,7 +506,7 @@ fun StageScreen(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                listOf("FX POR CAMADA", "FX MASTER").forEachIndexed { index, label ->
+                                listOf("FX POR CAMADA", "FX POR PAD", "FX MASTER").forEachIndexed { index, label ->
                                     FilterChip(
                                         selected = effectsWorkspaceTab == index,
                                         onClick = { effectsWorkspaceTab = index },
@@ -503,6 +524,16 @@ fun StageScreen(
                                 LayerEffectsSection(
                                     effects = layerEffects,
                                     onChange = onLayerEffectsChange
+                                )
+                            }
+                            1 -> item {
+                                SectionIntro(
+                                    "FX INDEPENDENTES DOS 16 PADS",
+                                    "Ajuste delay, reverb e modulação por pad, sem compartilhar o insert com teclado ou outros pads."
+                                )
+                                PadEffectsSection(
+                                    pads = preset.pads,
+                                    onChange = onPadEffectsChange
                                 )
                             }
                             else -> item {
@@ -804,23 +835,27 @@ private fun ScreenHeading(section: WorkspaceSection, phone: Boolean) {
         WorkspaceSection.AJUSTES -> "Conexão, controladores, backup e licenças."
     }
     Surface(
-        modifier = Modifier.fillMaxWidth().padding(top = if (phone) 2.dp else 6.dp, bottom = 4.dp),
+        modifier = Modifier.fillMaxWidth().padding(top = if (phone) 2.dp else 6.dp, bottom = 3.dp),
         color = GraphiteCard,
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(18.dp),
         border = androidx.compose.foundation.BorderStroke(1.dp, GraphiteBorder)
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = if (phone) 15.dp else 20.dp, vertical = if (phone) 13.dp else 16.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = if (phone) 14.dp else 20.dp, vertical = if (phone) 11.dp else 15.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp)
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("STUDIO  /  " + section.label.uppercase(), color = LimeAccent, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
-                Text(title, color = PureWhite, style = if (phone) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(subtitle, color = SoftGray, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Box(
+                modifier = Modifier.width(3.dp).height(if (phone) 52.dp else 60.dp)
+                    .background(LimeAccent, RoundedCornerShape(99.dp))
+            )
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("SMK37 STUDIO  /  " + section.label.uppercase(), color = LimeAccent, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 1.0.sp)
+                Text(title, color = PureWhite, style = if (phone) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(subtitle, color = SoftGray, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
-            Surface(color = LimeAccent.copy(alpha = 0.13f), shape = RoundedCornerShape(15.dp)) {
-                Icon(section.icon, contentDescription = section.label, tint = LimeAccent, modifier = Modifier.padding(if (phone) 11.dp else 14.dp).size(if (phone) 23.dp else 27.dp))
+            Surface(color = LimeAccent.copy(alpha = 0.12f), shape = RoundedCornerShape(13.dp)) {
+                Icon(section.icon, contentDescription = section.label, tint = LimeAccent, modifier = Modifier.padding(if (phone) 10.dp else 13.dp).size(if (phone) 21.dp else 25.dp))
             }
         }
     }
@@ -839,14 +874,14 @@ private fun studioTitleCase(value: String): String = value.lowercase().split(" "
 @Composable
 private fun SectionIntro(title: String, description: String) {
     Column(
-        modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 2.dp),
-        verticalArrangement = Arrangement.spacedBy(5.dp)
+        modifier = Modifier.fillMaxWidth().padding(top = 5.dp, bottom = 1.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.width(22.dp).height(3.dp).background(LimeAccent, RoundedCornerShape(99.dp)))
             Text("MÓDULO", color = LimeAccent, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
         }
-        Text(studioTitleCase(title), color = PureWhite, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Text(studioTitleCase(title), color = PureWhite, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, letterSpacing = (-0.25).sp)
         Text(description, color = SoftGray, style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
     }
 }

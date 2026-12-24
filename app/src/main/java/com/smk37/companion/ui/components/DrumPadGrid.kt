@@ -103,11 +103,11 @@ fun DrumPadGrid(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(20.dp))
             .background(GraphiteCard)
-            .border(1.dp, GraphiteBorder, RoundedCornerShape(18.dp))
-            .padding(10.dp),
-        verticalArrangement = Arrangement.spacedBy(7.dp)
+            .border(1.dp, GraphiteBorder, RoundedCornerShape(20.dp))
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(9.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
