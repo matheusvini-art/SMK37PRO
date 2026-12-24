@@ -6,6 +6,7 @@ import com.smk37.companion.data.LayerMixerRules
 import com.smk37.companion.data.PresetLayerMigration
 import com.smk37.companion.performance.PerformanceNoteProcessor
 import com.smk37.companion.midi.MidiEventDeduplicator
+import com.smk37.companion.midi.MidiPerformanceRouting
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -167,5 +168,20 @@ class LayerMixerRulesTest {
         assertEquals(0f, LayerMixerRules.effectiveVolume(0.8f, true, false, false))
         assertEquals(0f, LayerMixerRules.effectiveVolume(0.8f, false, false, true))
         assertEquals(0.8f, LayerMixerRules.effectiveVolume(0.8f, false, true, true))
+    }
+}
+
+
+class MidiPerformanceRoutingTest {
+    @Test
+    fun sustainControllerIsAlwaysRoutedToTheInstrumentEngine() {
+        assertTrue(MidiPerformanceRouting.shouldForwardControlChange(64))
+    }
+
+    @Test
+    fun unrelatedControllersAreNotForcedIntoTheSustainPath() {
+        assertFalse(MidiPerformanceRouting.shouldForwardControlChange(1))
+        assertFalse(MidiPerformanceRouting.shouldForwardControlChange(7))
+        assertFalse(MidiPerformanceRouting.shouldForwardControlChange(123))
     }
 }
