@@ -222,8 +222,22 @@ class Smk37SourceContracts(unittest.TestCase):
         self.assertIn('RGB("RGB"', navigation)
         self.assertIn('AJUSTES("Sistema"', navigation)
         self.assertIn("WorkspaceSection.RGB ->", stage)
-        self.assertIn('val labels = listOf("Áudio", "MIDI", "Dados")', stage)
+        self.assertIn('val labels = listOf("Áudio", "MIDI", "Dados", "Estúdio")', stage)
         self.assertIn("WorkspaceSection.AJUSTES ->", stage)
+
+    def test_studio_preferences_are_wired_to_live_midi_paths(self):
+        vm = read("ui/MainViewModel.kt")
+        stage = read("ui/StageScreen.kt")
+        prefs = read("ui/components/StudioPreferencesSection.kt")
+        self.assertIn("dataStore.studioPreferencesFlow", vm)
+        self.assertIn("setPhysicalFaderVolume", vm)
+        self.assertIn("applyConfiguredPedal", vm)
+        self.assertIn("calibratedVelocity", vm)
+        self.assertIn("combinedPitchBend", vm)
+        self.assertIn("studioPreferences.energySaver", vm)
+        self.assertIn("StudioPreferencesSection", stage)
+        self.assertIn("CHECKLIST PRÉ-SHOW", prefs)
+        self.assertIn("AJUDA OFFLINE", prefs)
 
     def test_phone_tablet_layout_breakpoints_are_present(self):
         stage = read("ui/StageScreen.kt")

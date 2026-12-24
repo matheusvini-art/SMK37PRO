@@ -349,3 +349,7 @@ Validação:
 - A execução anterior à mudança (51505965571, commit 7c8fae3) passou nos contratos, testes unitários, lint, compilação Kotlin Release e compilação C++ Release, sem gerar APK.
 - A nova implementação ainda precisa executar a suíte completa de CI. Nenhum recurso desta frente será marcado como validado até o resultado verde.
 - Bloqueios externos que permanecem: teste no hardware físico, confirmação das licenças dos assets, assinatura Release permanente e conclusão das demais melhorias da matriz de 50 itens.
+
+
+## Correção da suíte de contratos — 24/12/2026
+A execução 51507302572 identificou apenas uma expectativa desatualizada na auditoria de fonte: o contrato ainda exigia exatamente três abas do Sistema. A interface agora inclui a quarta aba Estúdio; o contrato foi atualizado para exigir o novo conjunto e verificar as ligações reais de preferências, MIDI, faders, pedal, velocidade, pitch, economia de energia e checklist. A compilação Kotlin ainda não foi iniciada nessa execução porque a suíte de contratos interrompeu o job.
