@@ -499,6 +499,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 lastPresetHistoryAt = 0L
                 _uiState.update { it.copy(canUndoPreset = false, canRedoPreset = false) }
             }
+            sceneTransitionJob?.cancel()
+            sceneTransitionJob = null
+            lastAudibleScenePreset = null
             stopAppArpeggiator(clearHeld = true)
             sequencerJob?.cancel()
             sequencerJob = null
@@ -3052,6 +3055,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         studioPreferencesPersistJob?.cancel()
         songMetadataPersistJob?.cancel()
         effectPersistJob?.cancel()
+        sceneTransitionJob?.cancel()
         padKitLoadJob?.cancel()
         appArpeggiatorJob?.cancel()
         sequencerJob?.cancel()
