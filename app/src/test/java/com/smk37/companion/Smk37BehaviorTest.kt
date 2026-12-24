@@ -184,4 +184,13 @@ class MidiPerformanceRoutingTest {
         assertFalse(MidiPerformanceRouting.shouldForwardControlChange(7))
         assertFalse(MidiPerformanceRouting.shouldForwardControlChange(123))
     }
+
+    @Test
+    fun pitchBendKeepsTheFourteenBitMidiRangeAndCenter() {
+        assertEquals(0, MidiPerformanceRouting.normalizePitchBend(-1))
+        assertEquals(0, MidiPerformanceRouting.normalizePitchBend(0))
+        assertEquals(8192, MidiPerformanceRouting.normalizePitchBend(8192))
+        assertEquals(16383, MidiPerformanceRouting.normalizePitchBend(16383))
+        assertEquals(16383, MidiPerformanceRouting.normalizePitchBend(16384))
+    }
 }
