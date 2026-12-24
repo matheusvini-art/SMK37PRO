@@ -83,6 +83,9 @@ public:
     void noteOff(int channel, int note);
     void controlChange(int channel, int controller, int value);
     void setPitchBend(int value);
+    void setChannelAftertouch(int channel, int pressure);
+    void setPadAftertouch(int padIndex, int pressure);
+    void resetAftertouch();
     void allNotesOff();
 
     // Captures the exact rendered engine output as stereo 16-bit PCM WAV.
@@ -191,6 +194,8 @@ private:
     // a lightweight per-layer vibrato LFO in the real-time audio callback.
     std::atomic<int> mModulationValue{0};
     std::atomic<int> mPitchBendValue{8192}; // MIDI 14-bit center until the first wheel event.
+    std::atomic<int> mChannelAftertouchValue{0};
+    float mChannelAftertouchGainCurrent = 1.0f; // Audio-callback-owned smoothing state.
     double mModulationPhase = 0.0;
     std::atomic<float> mDelayMix{0.0f};
     std::atomic<float> mDelayFeedback{0.28f};
@@ -229,6 +234,7 @@ private:
     std::array<std::atomic<float>, NUM_PADS> mPadTrimEnds;
     std::array<std::atomic<bool>, NUM_PADS> mPadNormalize;
     std::array<std::atomic<float>, NUM_PADS> mPadNormalizeGains;
+    std::array<std::atomic<int>, NUM_PADS> mPadAftertouchValues;
     std::array<PadVoice, MAX_PAD_VOICES> mPadVoices;
 
     // Single-producer (Oboe callback) / single-consumer (writer thread) ring buffer.
