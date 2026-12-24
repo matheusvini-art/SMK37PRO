@@ -199,7 +199,8 @@ class MidiPerformanceRoutingTest {
         assertEquals(0, MidiPerformanceRouting.padIndexForNote(channel = 9, note = 40))
         assertEquals(1, MidiPerformanceRouting.padIndexForNote(channel = 9, note = 41))
         assertEquals(8, MidiPerformanceRouting.padIndexForNote(channel = 9, note = 36))
-        assertEquals(15, MidiPerformanceRouting.padIndexForNote(channel = 9, note = 51))
+        assertEquals(7, MidiPerformanceRouting.padIndexForNote(channel = 9, note = 51))
+        assertEquals(15, MidiPerformanceRouting.padIndexForNote(channel = 9, note = 47))
     }
 
     @Test
