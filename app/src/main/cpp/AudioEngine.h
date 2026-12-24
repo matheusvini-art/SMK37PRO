@@ -29,6 +29,7 @@ public:
     bool start();
     void stop();
     void setPreferredOutputDeviceId(int32_t deviceId);
+    int32_t getOutputDeviceId();
     bool isRunning() const { return mIsRunning.load(); }
 
     // SoundFont (.sf2) management
@@ -99,12 +100,19 @@ public:
         int32_t numFrames
     ) override;
 
+    void onErrorBeforeClose(
+        oboe::AudioStream* obsoletedStream,
+        oboe::Result error
+    ) override;
+
     void onErrorAfterClose(
         oboe::AudioStream* obsoletedStream,
         oboe::Result error
     ) override;
 
 private:
+    bool startLocked();
+
     struct LayerFxState {
         std::atomic<float> delayMix{0.0f};
         std::atomic<float> delayFeedback{0.28f};
@@ -165,6 +173,7 @@ private:
     std::mutex mStreamMutex;
     std::shared_ptr<oboe::AudioStream> mStream;
     std::atomic<bool> mIsRunning{false};
+    std::atomic<bool> mShouldRun{false};
     std::atomic<int32_t> mPreferredOutputDeviceId{-1};
 
     int32_t mSampleRate = 48000;

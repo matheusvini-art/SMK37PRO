@@ -76,11 +76,26 @@ class Smk37SourceContracts(unittest.TestCase):
 
     def test_usb_audio_recovery_contract_exists(self):
         audio = read("audio/InstrumentAudioFocus.kt")
+        native = read("audio/NativeAudioEngine.kt")
         vm = read("ui/MainViewModel.kt")
+        header = (ROOT / "app/src/main/cpp/AudioEngine.h").read_text(encoding="utf-8")
+        cpp = (ROOT / "app/src/main/cpp/AudioEngine.cpp").read_text(encoding="utf-8")
+        jni = (ROOT / "app/src/main/cpp/native-lib.cpp").read_text(encoding="utf-8")
         self.assertIn("registerAudioDeviceCallback", audio)
-        self.assertIn("resolveSmkUsbOutput", audio)
+        self.assertIn("val preferredId = manualMatch?.id ?: -1", audio)
+        self.assertIn("engine.getOutputDeviceId()", audio)
+        self.assertIn("manualRouteNeedsOpen || removedManualRouteNeedsFallback", audio)
+        self.assertNotIn("resolveSmkUsbOutput", audio)
+        restart = audio[audio.index("private fun restartStream()"):audio.index("private fun restoreAudioStream()")]
+        self.assertNotIn("engine.allNotesOff()", restart)
+        self.assertIn("fun getOutputDeviceId(): Int", native)
+        self.assertIn("nativeGetOutputDeviceId", jni)
+        self.assertIn("int32_t getOutputDeviceId()", header)
+        self.assertIn("mShouldRun", header)
+        self.assertIn("bool AudioEngine::startLocked()", cpp)
+        self.assertIn("Ignoring stale Oboe recovery callback", cpp)
+        self.assertIn("onErrorBeforeClose", cpp)
         self.assertIn("fun restartAudioEngine()", vm)
-        self.assertIn("audioEngine.allNotesOff()", vm)
 
     def test_independent_effects_are_saved_and_rendered_per_instrument(self):
         model = read("data/PresetModels.kt")

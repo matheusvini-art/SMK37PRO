@@ -510,8 +510,18 @@ void AudioEngine::setPreferredOutputDeviceId(int32_t deviceId) {
     mPreferredOutputDeviceId.store(deviceId, std::memory_order_release);
 }
 
+int32_t AudioEngine::getOutputDeviceId() {
+    std::lock_guard<std::mutex> lock(mStreamMutex);
+    return mStream ? mStream->getDeviceId() : -1;
+}
+
 bool AudioEngine::start() {
     std::lock_guard<std::mutex> lock(mStreamMutex);
+    mShouldRun.store(true, std::memory_order_release);
+    return startLocked();
+}
+
+bool AudioEngine::startLocked() {
     if (mIsRunning.load() && mStream) {
         return true;
     }
@@ -573,23 +583,31 @@ bool AudioEngine::start() {
     mSampleRate = mStream->getSampleRate();
     mChannelCount = mStream->getChannelCount();
 
-    // Pre-allocate each insert bus outside the real-time callback.
+    // Pre-allocate each insert bus outside the real-time callback. On a route-only
+    // reopen at the same sample rate, preserve histories and tails instead of
+    // clearing and reallocating every DSP vector.
+    const auto resizeIfNeeded = [](std::vector<float>& buffer, size_t samples) -> bool {
+        if (buffer.size() == samples) return false;
+        buffer.assign(samples, 0.0f);
+        return true;
+    };
     const size_t scratchFrames = static_cast<size_t>(std::max(1024, mStream->getBufferCapacityInFrames()));
     // Insert controls expose up to 900 ms; retain enough history for the full range.
     const size_t delayFrames = static_cast<size_t>(std::max(16, mSampleRate * 950 / 1000));
     const size_t reverbLineFrames = static_cast<size_t>(std::max(16, mSampleRate * 30 / 100));
     const size_t layerChorusBufferFrames = static_cast<size_t>(std::max(16, mSampleRate / 20));
     for (int layer = 0; layer < NUM_LAYERS; ++layer) {
-        mLayerRenderBuffers[layer].assign(scratchFrames * 2u, 0.0f);
+        resizeIfNeeded(mLayerRenderBuffers[layer], scratchFrames * 2u);
         auto& fx = mLayerFx[layer];
-        fx.delayBuffer.assign(delayFrames * 2u, 0.0f);
-        fx.reverbBuffer.assign(reverbLineFrames * 2u * 4u, 0.0f);
-        fx.chorusBuffer.assign(layerChorusBufferFrames * 2u, 0.0f);
-        fx.delayWriteFrame = 0;
-        fx.reverbWriteFrame = 0;
-        fx.chorusWriteFrame = 0;
-        fx.chorusPhase = 0.0;
-        fx.reverbFilterState = {};
+        if (resizeIfNeeded(fx.delayBuffer, delayFrames * 2u)) fx.delayWriteFrame = 0;
+        if (resizeIfNeeded(fx.reverbBuffer, reverbLineFrames * 2u * 4u)) {
+            fx.reverbWriteFrame = 0;
+            fx.reverbFilterState = {};
+        }
+        if (resizeIfNeeded(fx.chorusBuffer, layerChorusBufferFrames * 2u)) {
+            fx.chorusWriteFrame = 0;
+            fx.chorusPhase = 0.0;
+        }
         fx.eqLowState = {};
         fx.eqUpperState = {};
         fx.eqLowGainCurrent = 1.0f;
@@ -597,18 +615,18 @@ bool AudioEngine::start() {
         fx.eqHighGainCurrent = 1.0f;
     }
     // Allocate a separate insert and stereo scratch bus for every physical pad.
-    // All vectors are prepared before the real-time audio callback starts.
     for (int pad = 0; pad < NUM_PADS; ++pad) {
-        mPadRenderBuffers[pad].assign(scratchFrames * 2u, 0.0f);
+        resizeIfNeeded(mPadRenderBuffers[pad], scratchFrames * 2u);
         auto& fx = mPadFx[pad];
-        fx.delayBuffer.assign(delayFrames * 2u, 0.0f);
-        fx.reverbBuffer.assign(reverbLineFrames * 2u * 4u, 0.0f);
-        fx.chorusBuffer.assign(layerChorusBufferFrames * 2u, 0.0f);
-        fx.delayWriteFrame = 0;
-        fx.reverbWriteFrame = 0;
-        fx.chorusWriteFrame = 0;
-        fx.chorusPhase = 0.0;
-        fx.reverbFilterState = {};
+        if (resizeIfNeeded(fx.delayBuffer, delayFrames * 2u)) fx.delayWriteFrame = 0;
+        if (resizeIfNeeded(fx.reverbBuffer, reverbLineFrames * 2u * 4u)) {
+            fx.reverbWriteFrame = 0;
+            fx.reverbFilterState = {};
+        }
+        if (resizeIfNeeded(fx.chorusBuffer, layerChorusBufferFrames * 2u)) {
+            fx.chorusWriteFrame = 0;
+            fx.chorusPhase = 0.0;
+        }
         fx.eqLowState = {};
         fx.eqUpperState = {};
         fx.eqLowGainCurrent = 1.0f;
@@ -616,9 +634,7 @@ bool AudioEngine::start() {
         fx.eqHighGainCurrent = 1.0f;
     }
 
-    // Two bursts are Oboe's usual low-latency starting point. The previous
-    // default buffer could be several bursts larger and make live MIDI feel soft.
-    // Oboe clamps this request to the stream's supported capacity on each device.
+    // Two bursts are Oboe's usual low-latency starting point.
     const int32_t framesPerBurst = std::max(1, mStream->getFramesPerBurst());
     const int32_t requestedBufferFrames = framesPerBurst * 2;
     (void)mStream->setBufferSizeInFrames(requestedBufferFrames);
@@ -628,15 +644,16 @@ bool AudioEngine::start() {
          mStream->getBufferCapacityInFrames(),
          framesPerBurst);
     const size_t effectBufferFrames = static_cast<size_t>(std::max(1, mSampleRate * 2));
-    mDelayBuffer.assign(effectBufferFrames * 2, 0.0f);
-    mReverbBuffers.assign(effectBufferFrames * 2 * 4, 0.0f);
+    resizeIfNeeded(mDelayBuffer, effectBufferFrames * 2);
+    if (resizeIfNeeded(mReverbBuffers, effectBufferFrames * 2 * 4)) {
+        mReverbWriteFrame = 0;
+        mReverbFilterState = {};
+    }
     const size_t chorusFrames = static_cast<size_t>(std::max(8, mSampleRate / 12));
-    mChorusBuffer.assign(chorusFrames * 2, 0.0f);
-    mDelayWriteFrame = 0;
-    mReverbWriteFrame = 0;
-    mChorusWriteFrame = 0;
-    mChorusPhase = 0.0;
-    mReverbFilterState = {};
+    if (resizeIfNeeded(mChorusBuffer, chorusFrames * 2)) {
+        mChorusWriteFrame = 0;
+        mChorusPhase = 0.0;
+    }
 
     {
         std::lock_guard<std::mutex> synthLock(mSynthMutex);
@@ -662,6 +679,7 @@ bool AudioEngine::start() {
 
 void AudioEngine::stop() {
     std::lock_guard<std::mutex> lock(mStreamMutex);
+    mShouldRun.store(false, std::memory_order_release);
     mIsRunning.store(false);
     if (mStream) {
         mStream->stop();
@@ -1867,11 +1885,35 @@ oboe::DataCallbackResult AudioEngine::onAudioReady(
     return oboe::DataCallbackResult::Continue;
 }
 
-void AudioEngine::onErrorAfterClose(
-    oboe::AudioStream* /*obsoletedStream*/,
+void AudioEngine::onErrorBeforeClose(
+    oboe::AudioStream* obsoletedStream,
     oboe::Result error
 ) {
-    LOGE("Oboe stream error after close: %s. Restarting...", oboe::convertToText(error));
+    if (!obsoletedStream) return;
+    const auto xrunCount = obsoletedStream->getXRunCount();
+    LOGW(
+        "Oboe stream error before close: %s, device=%d, xruns=%d",
+        oboe::convertToText(error),
+        obsoletedStream->getDeviceId(),
+        xrunCount ? xrunCount.value() : -1
+    );
+}
+
+void AudioEngine::onErrorAfterClose(
+    oboe::AudioStream* obsoletedStream,
+    oboe::Result error
+) {
+    std::lock_guard<std::mutex> lock(mStreamMutex);
+    if (mStream && mStream.get() != obsoletedStream) {
+        LOGI("Ignoring stale Oboe recovery callback; a newer output stream is active");
+        return;
+    }
+    if (mStream && mStream.get() == obsoletedStream) mStream.reset();
     mIsRunning.store(false);
-    start();
+    if (!mShouldRun.load(std::memory_order_acquire)) {
+        LOGI("Ignoring Oboe recovery callback because playback was explicitly stopped");
+        return;
+    }
+    LOGE("Oboe stream closed after error: %s. Reopening current output...", oboe::convertToText(error));
+    startLocked();
 }

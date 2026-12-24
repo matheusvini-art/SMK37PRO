@@ -24,6 +24,9 @@ class NativeAudioEngine {
     fun setPreferredOutputDeviceId(deviceId: Int) =
         nativeSetPreferredOutputDeviceId(nativeHandle, deviceId)
 
+    /** Current Oboe output ID, or -1 when the stream is not open. */
+    fun getOutputDeviceId(): Int = nativeGetOutputDeviceId(nativeHandle)
+
     fun loadSoundFontFromUri(context: Context, uri: Uri): Boolean {
         return runCatching {
             context.contentResolver.openInputStream(uri)?.use { input ->
@@ -189,6 +192,7 @@ class NativeAudioEngine {
     private external fun nativeStart(handle: Long): Boolean
     private external fun nativeStop(handle: Long)
     private external fun nativeSetPreferredOutputDeviceId(handle: Long, deviceId: Int)
+    private external fun nativeGetOutputDeviceId(handle: Long): Int
     private external fun nativeLoadSoundFontPath(handle: Long, path: String): Boolean
     private external fun nativeLoadSoundFontBytes(handle: Long, bytes: ByteArray): Boolean
     private external fun nativeGetPresetCount(handle: Long): Int

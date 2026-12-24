@@ -72,6 +72,14 @@ Java_com_smk37_companion_audio_NativeAudioEngine_nativeSetPreferredOutputDeviceI
     if (engine) engine->setPreferredOutputDeviceId(static_cast<int32_t>(deviceId));
 }
 
+JNIEXPORT jint JNICALL
+Java_com_smk37_companion_audio_NativeAudioEngine_nativeGetOutputDeviceId(
+    JNIEnv* /*env*/, jobject /*thiz*/, jlong handle
+) {
+    AudioEngine* engine = getEngine(handle);
+    return engine ? static_cast<jint>(engine->getOutputDeviceId()) : static_cast<jint>(-1);
+}
+
 JNIEXPORT jboolean JNICALL
 Java_com_smk37_companion_audio_NativeAudioEngine_nativeLoadSoundFontPath(
     JNIEnv* env, jobject /*thiz*/, jlong handle, jstring path
