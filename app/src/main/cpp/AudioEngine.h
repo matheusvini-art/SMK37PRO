@@ -49,6 +49,10 @@ public:
     void setPadPlaybackMode(int padIndex, int mode);
     void setPadTrim(int padIndex, float start, float end);
     void setPadNormalize(int padIndex, bool enabled);
+    void setPadEffects(int padIndex, float delayMix, float delayFeedback, int delayTimeMs,
+                       float reverbMix, float reverbSize, float reverbDamping,
+                       float chorusMix, float chorusRate, float drive, float stereoWidth,
+                       float eqLowDb, float eqMidDb, float eqHighDb);
 
     // Master volume & octave offset (-3 to +3 octaves)
     void setMasterVolume(float volume);
@@ -188,9 +192,9 @@ private:
     void applyPerformanceLayerPresetsLocked();
     void closeLayerSynthsLocked();
     void rebuildLayerSynthsLocked();
-    void renderLayerEffects(int layerIndex, float* stereo, int32_t numFrames);
+    void renderInsertEffects(LayerFxState& fx, float* stereo, int32_t numFrames);
     float effectiveLayerVolume(int layerIndex) const;
-    void renderPadVoices(float* stereoOut, int32_t numFrames);
+    void renderPadVoices(std::array<std::vector<float>, NUM_PADS>& padBuffers, int32_t numFrames);
     void enqueueRecordingSamples(const float* samples, int32_t sampleCount);
     void recordingWriterLoop();
     void writeWavHeader(uint32_t dataBytes);
@@ -214,6 +218,9 @@ private:
     std::array<tsf*, NUM_LAYERS> mLayerTsfs{}; // Independent playback state per melodic layer.
     std::array<std::vector<float>, NUM_LAYERS> mLayerRenderBuffers;
     std::array<LayerFxState, NUM_LAYERS> mLayerFx;
+    // One isolated render bus and insert-effects state per WAV pad.
+    std::array<std::vector<float>, NUM_PADS> mPadRenderBuffers;
+    std::array<LayerFxState, NUM_PADS> mPadFx;
     int mCurrentPresetIndex = 0;
     std::atomic<int> mPadMidiChannel{9}; // zero-based MIDI channel 10 by default
     std::atomic<int> mPadBaseNote{36};
