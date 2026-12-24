@@ -76,6 +76,22 @@ class Smk37SourceContracts(unittest.TestCase):
         )
         self.assertIn("tsf_channel_midi_control", native)
 
+    def test_14_bit_pitch_bend_reaches_the_audio_callback(self):
+        vm = read("ui/MainViewModel.kt")
+        routing = read("midi/MidiPerformanceRouting.kt")
+        wrapper = read("audio/NativeAudioEngine.kt")
+        header = (ROOT / "app/src/main/cpp/AudioEngine.h").read_text(encoding="utf-8")
+        native = (ROOT / "app/src/main/cpp/AudioEngine.cpp").read_text(encoding="utf-8")
+        jni = (ROOT / "app/src/main/cpp/native-lib.cpp").read_text(encoding="utf-8")
+        self.assertIn("audioEngine.setPitchBend(pitchBend)", vm)
+        self.assertIn("value.coerceIn(0, 16_383)", routing)
+        self.assertIn("nativeSetPitchBend(nativeHandle, value.coerceIn(0, 16_383))", wrapper)
+        self.assertIn("void setPitchBend(int value)", header)
+        self.assertIn("mPitchBendValue{8192}", header)
+        self.assertIn("engine->setPitchBend(value)", jni)
+        self.assertIn("mPitchBendValue.load(std::memory_order_acquire)", native)
+        self.assertIn("tsf_channel_set_pitchwheel(synth, 0, pitchWheel)", native)
+
     def test_preset_storage_is_backward_tolerant_and_persistent(self):
         store = read("data/PresetDataStore.kt")
         self.assertIn("ignoreUnknownKeys = true", store)
