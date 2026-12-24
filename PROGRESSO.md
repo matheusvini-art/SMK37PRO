@@ -301,3 +301,14 @@ Este bloco substitui os estados de CI pendentes descritos nos checkpoints anteri
 - Plano: fila MPMC limitada e pré-alocada para eventos MIDI; o callback será o único consumidor e o único mutador de vozes/sintetizador em tempo real. Operações raras que substituem SoundFont/samples usarão uma barreira atômica de pausa do callback, esperando o callback sair fora da thread de áudio, antes de modificar ou liberar memória.
 - Não remover os mutexes até que eventos MIDI estejam enfileirados, mutações de recursos protegidas pela barreira, testes de contrato provem callback sem locks e o CI completo passe.
 - Não gerar APK durante essa frente.
+
+
+## Auditoria estática dos 32 recursos — 24/12/2026
+
+- Auditoria individual dos 32 itens antes classificados como “Pendente de auditoria” registrada em [AUDITORIA-32-RECURSOS.md](AUDITORIA-32-RECURSOS.md).
+- A leitura do código encontrou fluxos existentes que a primeira matriz ainda não tinha reconhecido: repertório anterior/próximo (#7), estruturas de música/preset (#1), estruturas de cifra/camadas (#4), BPM/sequenciador (#5), modo show superficial (#6), backup JSON (#29), diagnóstico pré-show parcial (#31) e captura MIDI em memória (#42), entre outros.
+- Isso não significa 32 recursos concluídos. A auditoria reclassifica recursos em parcial, ausente e parcial com fluxo presente; cada um ainda precisa de implementação, testes e validação apropriada.
+- Itens que dependem de permissões/dispositivos/serviços externos (microfone, DND, bateria, segunda tela remota) foram separados para não adicionar permissões ou serviços sem necessidade.
+- Próximo passo de engenharia: implementar por fatias pequenas, começando por funções de software que não dependem de novo hardware, mantendo testes automatizados por recurso.
+- A execução de QA após correção do contrato de callback está na fila do GitHub Actions (51501984088, commit 55aeea1c3ba9acb57c7b9d5f9c3c2d57e307be6f no momento da consulta). Não afirmar sucesso até concluir.
+- Nenhum APK foi gerado; a branch main permanece intocada.
