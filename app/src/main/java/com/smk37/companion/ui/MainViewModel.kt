@@ -19,6 +19,7 @@ import com.smk37.companion.data.LayerFxPreset
 import com.smk37.companion.midi.MidiController
 import com.smk37.companion.midi.MidiDeviceUi
 import com.smk37.companion.midi.MidiEvent
+import com.smk37.companion.midi.MidiPerformanceRouting
 import com.smk37.companion.midi.RgbLightingMode
 import com.smk37.companion.midi.Smk37RgbProtocol
 import com.smk37.companion.performance.PerformanceNoteProcessor
@@ -2456,6 +2457,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
             is MidiEvent.ControlChange -> {
+                // Sustain is a performance command, not just a learnable knob.
+                // Always forward CC64 to the synth before optional UI mappings.
+                if (MidiPerformanceRouting.shouldForwardControlChange(event.controller)) {
+                    audioEngine.controlChange(event.channel, event.controller, event.value)
+                }
                 val current = _uiState.value
                 val portLabel = "PORTA ${event.sourcePortIndex + 1}"
                 val ccBinding = "CC:${event.sourcePortIndex}:${event.channel}:${event.controller}"
