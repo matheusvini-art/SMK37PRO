@@ -210,3 +210,53 @@ class MidiPerformanceRoutingTest {
         assertEquals(null, MidiPerformanceRouting.padIndexForNote(channel = 9, note = -1))
     }
 }
+
+
+class MidiTakeRecorderTest {
+    @Test
+    fun captureUsesMonotonicRelativeTimestampsAndStops() {
+        val recorder = com.smk37.companion.recording.MidiTakeRecorder(maxEvents = 4)
+        recorder.start(1_000_000L)
+        assertTrue(recorder.record(com.smk37.companion.midi.MidiEvent.NoteOn(0, 60, 100), 1_250_000L))
+        recorder.stop()
+        assertFalse(recorder.record(com.smk37.companion.midi.MidiEvent.NoteOff(0, 60, 0), 1_500_000L))
+        assertEquals(1, recorder.eventCount())
+        assertEquals(250L, recorder.snapshot().single().offsetMicros)
+    }
+
+    @Test
+    fun recorderStopsAtItsMemoryBound() {
+        val recorder = com.smk37.companion.recording.MidiTakeRecorder(maxEvents = 1)
+        recorder.start(0L)
+        assertTrue(recorder.record(com.smk37.companion.midi.MidiEvent.NoteOn(0, 60, 100), 0L))
+        assertFalse(recorder.record(com.smk37.companion.midi.MidiEvent.NoteOff(0, 60, 0), 1_000L))
+        assertFalse(recorder.isRecording())
+        assertEquals(1, recorder.eventCount())
+    }
+
+    @Test
+    fun standardMidiFileHasCorrectHeaderTrackAndNoteMessages() {
+        val events = listOf(
+            com.smk37.companion.recording.TimedMidiEvent(0L, com.smk37.companion.midi.MidiEvent.NoteOn(0, 60, 100)),
+            com.smk37.companion.recording.TimedMidiEvent(500_000L, com.smk37.companion.midi.MidiEvent.NoteOff(0, 60, 0))
+        )
+        val bytes = com.smk37.companion.recording.StandardMidiFileEncoder.encode(events, 120)
+        val ascii = bytes.toString(Charsets.ISO_8859_1)
+        assertTrue(ascii.startsWith("MThd"))
+        assertTrue(ascii.contains("MTrk"))
+        assertTrue(bytes.any { (it.toInt() and 0xFF) == 0x90 })
+        assertTrue(bytes.any { (it.toInt() and 0xFF) == 0x80 })
+        assertTrue(ascii.contains("\u00FF\u002F\u0000"))
+    }
+
+    @Test
+    fun pitchBendExportsBothSevenBitBytes() {
+        val bytes = com.smk37.companion.recording.StandardMidiFileEncoder.encode(
+            listOf(com.smk37.companion.recording.TimedMidiEvent(0L,
+                com.smk37.companion.midi.MidiEvent.PitchBend(2, 16_383))),
+            100
+        )
+        val unsigned = bytes.map { it.toInt() and 0xFF }
+        assertTrue(unsigned.windowed(3).any { it == listOf(0xE2, 0x7F, 0x7F) })
+    }
+}

@@ -107,6 +107,7 @@ private fun SMK37CompanionApp(audioFocus: InstrumentAudioFocus, viewModel: MainV
     var onboardingStep by remember { mutableIntStateOf(0) }
     var exportBackupContents by remember { mutableStateOf<String?>(null) }
     var pendingDiagnosticsReport by remember { mutableStateOf("") }
+    var pendingMidiExportBytes by remember { mutableStateOf<ByteArray?>(null) }
     var pendingBackupImport by remember { mutableStateOf<String?>(null) }
 
     val openStudio = {
@@ -227,6 +228,26 @@ private fun SMK37CompanionApp(audioFocus: InstrumentAudioFocus, viewModel: MainV
             }
         }
     }
+    val midiExportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("audio/midi")
+    ) { uri: Uri? ->
+        val payload = pendingMidiExportBytes
+        pendingMidiExportBytes = null
+        if (uri != null && payload != null) {
+            coroutineScope.launch(Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openOutputStream(uri)?.use { it.write(payload) }
+                        ?: error("Não foi possível criar o arquivo MIDI")
+                }.onSuccess {
+                    withContext(Dispatchers.Main) { snackbarHostState.showSnackbar("Arquivo MIDI exportado.") }
+                }.onFailure {
+                    android.util.Log.e("SMK37Midi", "MIDI export failed", it)
+                    withContext(Dispatchers.Main) { snackbarHostState.showSnackbar("Não foi possível salvar o arquivo MIDI.") }
+                }
+            }
+        }
+    }
+
     val backupImportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri: Uri? ->
@@ -494,6 +515,13 @@ private fun SMK37CompanionApp(audioFocus: InstrumentAudioFocus, viewModel: MainV
                                         pendingDiagnosticsReport = viewModel.buildDiagnosticsReport() +
                                             "\nRota de áudio selecionada: " + audioRouteStatus + "\n"
                                         diagnosticsExportLauncher.launch("SMK37-Diagnostico-${System.currentTimeMillis()}.txt")
+                                    },
+                                    isMidiRecording = uiState.isMidiRecording,
+                                    midiRecordedEventCount = uiState.midiRecordedEventCount,
+                                    onToggleMidiRecording = viewModel::toggleMidiRecording,
+                                    onExportMidiRecording = {
+                                        pendingMidiExportBytes = viewModel.exportMidiTake()
+                                        if (pendingMidiExportBytes != null) midiExportLauncher.launch("SMK37-Captura-" + System.currentTimeMillis() + ".mid")
                                     },
                                     modifier = Modifier.fillMaxSize(),
                                     section = workspaceSection,

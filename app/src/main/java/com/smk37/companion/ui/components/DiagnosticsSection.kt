@@ -49,6 +49,10 @@ fun DiagnosticsSection(
     audioRouteStatus: String,
     onSelectAudioRoute: (Int?) -> Unit,
     onExportReport: () -> Unit,
+    isMidiRecording: Boolean,
+    midiRecordedEventCount: Int,
+    onToggleMidiRecording: () -> Unit,
+    onExportMidiRecording: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var routeMenuExpanded by remember { mutableStateOf(false) }
@@ -156,6 +160,31 @@ fun DiagnosticsSection(
                         }
                     }
                 }
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("CAPTURA MIDI", color = LimeAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    "Grava as mensagens recebidas do controlador com tempo relativo e exporta um arquivo MIDI Standard (SMF).",
+                    color = SoftGray,
+                    fontSize = 12.sp
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = onToggleMidiRecording,
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                    ) { Text(if (isMidiRecording) "PARAR CAPTURA" else "INICIAR CAPTURA", fontSize = 11.sp) }
+                    OutlinedButton(
+                        onClick = onExportMidiRecording,
+                        enabled = !isMidiRecording && midiRecordedEventCount > 0,
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                    ) { Text("EXPORTAR .MID", fontSize = 11.sp) }
+                }
+                Text(
+                    (if (isMidiRecording) "GRAVANDO · " else "CAPTURA PARADA · ") + midiRecordedEventCount + " eventos",
+                    color = if (isMidiRecording) LimeAccent else SoftGray,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold
+                )
             }
             Button(
                 onClick = onExportReport,

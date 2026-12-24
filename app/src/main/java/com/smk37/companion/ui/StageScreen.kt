@@ -209,6 +209,10 @@ fun StageScreen(
     onSelectAudioRoute: (Int?) -> Unit,
     onTestLedOutput: () -> Unit,
     onExportDiagnostics: () -> Unit,
+    isMidiRecording: Boolean,
+    midiRecordedEventCount: Int,
+    onToggleMidiRecording: () -> Unit,
+    onExportMidiRecording: () -> Unit,
     modifier: Modifier = Modifier,
     section: WorkspaceSection = WorkspaceSection.TOCAR,
     onNavigate: (WorkspaceSection) -> Unit = {}
@@ -568,7 +572,11 @@ fun StageScreen(
                                             selectedAudioRouteId = selectedAudioRouteId,
                                             audioRouteStatus = audioRouteStatus,
                                             onSelectAudioRoute = onSelectAudioRoute,
-                                            onExportReport = onExportDiagnostics
+                                            onExportReport = onExportDiagnostics,
+                                            isMidiRecording = isMidiRecording,
+                                            midiRecordedEventCount = midiRecordedEventCount,
+                                            onToggleMidiRecording = onToggleMidiRecording,
+                                            onExportMidiRecording = onExportMidiRecording
                                         )
                                     }
                                     1 -> {

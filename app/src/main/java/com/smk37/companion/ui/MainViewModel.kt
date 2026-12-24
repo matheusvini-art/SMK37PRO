@@ -2,6 +2,7 @@ package com.smk37.companion.ui
 
 import android.app.Application
 import android.net.Uri
+import android.os.SystemClock
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.lifecycle.AndroidViewModel
@@ -23,6 +24,8 @@ import com.smk37.companion.midi.MidiPerformanceRouting
 import com.smk37.companion.midi.RgbLightingMode
 import com.smk37.companion.midi.Smk37RgbProtocol
 import com.smk37.companion.performance.PerformanceNoteProcessor
+import com.smk37.companion.recording.MidiTakeRecorder
+import com.smk37.companion.recording.StandardMidiFileEncoder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.Job
@@ -103,7 +106,9 @@ data class MainUiState(
     val onboardingComplete: Boolean = false,
     val sequencerPlaying: Boolean = false,
     val sequencerStep: Int = -1,
-    val midiEventLog: List<String> = emptyList()
+    val midiEventLog: List<String> = emptyList(),
+    val isMidiRecording: Boolean = false,
+    val midiRecordedEventCount: Int = 0
 ) {
     val activePreset: CompanionPreset
         get() = presets.firstOrNull { it.id == activePresetId }
@@ -121,6 +126,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private var appArpeggiatorJob: Job? = null
     private var sequencerJob: Job? = null
 
+    private val midiTakeRecorder = MidiTakeRecorder()
+    private var midiTakeBpm: Int = 120
     private val dataStore = PresetDataStore(application)
     private val audioEngine = SharedAudioEngine.instance
     private val midiController: MidiController
@@ -2363,6 +2370,55 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { it.copy(statusMessage = null) }
     }
 
+    fun toggleMidiRecording() {
+        val state = _uiState.value
+        if (state.isMidiRecording) {
+            midiTakeRecorder.stop()
+            _uiState.update {
+                it.copy(
+                    isMidiRecording = false,
+                    midiRecordedEventCount = midiTakeRecorder.eventCount(),
+                    statusMessage = "Captura MIDI parada · " + midiTakeRecorder.eventCount() + " eventos."
+                )
+            }
+        } else {
+            midiTakeBpm = state.activePreset.bpm.coerceIn(20, 300)
+            midiTakeRecorder.start(SystemClock.elapsedRealtimeNanos())
+            _uiState.update {
+                it.copy(
+                    isMidiRecording = true,
+                    midiRecordedEventCount = 0,
+                    statusMessage = "Captura MIDI iniciada."
+                )
+            }
+        }
+    }
+
+    fun exportMidiTake(): ByteArray? {
+        midiTakeRecorder.stop()
+        val events = midiTakeRecorder.snapshot()
+        if (events.isEmpty()) {
+            _uiState.update { it.copy(isMidiRecording = false, statusMessage = "Não há eventos MIDI para exportar.") }
+            return null
+        }
+        return runCatching { StandardMidiFileEncoder.encode(events, midiTakeBpm) }
+            .onSuccess {
+                _uiState.update {
+                    it.copy(
+                        isMidiRecording = false,
+                        midiRecordedEventCount = events.size,
+                        statusMessage = "Arquivo MIDI pronto · " + events.size + " eventos."
+                    )
+                }
+            }
+            .onFailure { error ->
+                _uiState.update {
+                    it.copy(isMidiRecording = false, statusMessage = "Falha ao gerar MIDI: " + (error.message ?: "erro desconhecido"))
+                }
+            }
+            .getOrNull()
+    }
+
     private fun recordMidiEvent(event: MidiEvent) {
         val sourcePortIndex = when (event) {
             is MidiEvent.NoteOn -> event.sourcePortIndex
@@ -2384,10 +2440,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             is MidiEvent.PitchBend -> "PITCH BEND · valor ${event.value} · CH ${event.channel + 1} · $source"
         }
         val timestamp = java.text.SimpleDateFormat("HH:mm:ss.SSS", java.util.Locale.getDefault()).format(java.util.Date())
+        val accepted = midiTakeRecorder.record(event, SystemClock.elapsedRealtimeNanos())
         _uiState.update { state ->
             state.copy(
                 lastMidiInputMessage = message,
-                midiEventLog = (listOf("$timestamp  $message") + state.midiEventLog).take(80)
+                midiEventLog = (listOf("$timestamp  $message") + state.midiEventLog).take(80),
+                midiRecordedEventCount = if (accepted) midiTakeRecorder.eventCount() else state.midiRecordedEventCount,
+                isMidiRecording = midiTakeRecorder.isRecording()
             )
         }
     }
