@@ -136,7 +136,7 @@ Compilação verde não comprova o layout nos aparelhos nem o funcionamento elé
 ## Bloqueios identificados na primeira auditoria técnica
 
 1. **Sustain CC64:** corrigido na branch: `MidiPerformanceRouting` encaminha CC64 ao `AudioEngine.controlChange` antes das atribuições de knob/fader. TinySoundFont implementa CC64 como `tsf_channel_set_sustain(value >= 64)`. Os testes unitários, contratos, lint, compilação Kotlin e compilação nativa Release passaram no GitHub Actions (`51493670016`). **Teste físico no SMK-37 Pro ainda pendente.**
-2. **Pitch bend:** o parser recebe pitch bend e o ViewModel o registra/permite aprender como controle, mas `NativeAudioEngine.kt` e a API JNI não expõem um comando específico de pitch bend. O pitch do motor é atualmente ajustado pelo LFO de modulação no callback, não pelo valor real do pitch wheel.
+2. **Pitch bend:** corrigido na branch. O valor MIDI de 14 bits (0–16383, centro 8192) percorre ViewModel → Kotlin/JNI → estado atômico do motor → `tsf_channel_set_pitchwheel` nas oito camadas. CC1 continua separado como vibrato. A roda volta ao centro quando o controlador desconecta. Testes unitários, contratos, lint, compilação Kotlin e compilação nativa Release passaram no Actions run `51494326083`. **Teste físico no SMK-37 Pro ainda pendente.**
 3. **Aftertouch:** channel/poly aftertouch são recebidos e podem ser atribuídos a controles; não há API nativa explícita para expressão de aftertouch. Integração sonora ainda não implementada/comprovada.
 4. **Callback de áudio:** `AudioEngine::onAudioReady` adquire `mSynthMutex`; o render dos pads também adquire `mPadMutex`. Isso contradiz o objetivo de callback livre de mutex. Não alterar/remover esses locks sem introduzir uma arquitetura segura de comandos/estado, pois o código atual também altera e libera objetos TSF e samples fora do callback.
 5. **Allocations/IO no callback:** o callback não apresenta leitura direta de arquivos no trecho auditado; a gravação usa ring buffer e writer separado. A ausência completa de alocação no caminho de áudio ainda precisa ser verificada com instrumentação e revisão de todos os helpers.
@@ -241,3 +241,17 @@ Legenda: **Encontrado parcialmente** = há elementos de código relacionados, ma
 - Release job: skipped; artefatos: zero; nenhum APK/AAB foi gerado.
 - O resultado acima valida código e build automatizado, não comportamento no teclado real. O roteiro físico de pressionar, segurar e soltar sustain continua obrigatório.
 - Próximo item isolado: implementar pitch bend MIDI 14-bit real, mantendo o controle CC1 de modulação independente.
+
+
+## Execução de validação — pitch bend MIDI de 14 bits
+
+- Implementado em `MidiPerformanceRouting.kt`, `MainViewModel.kt`, `NativeAudioEngine.kt`, `native-lib.cpp` e `AudioEngine.h/.cpp`.
+- Os valores externos são limitados à faixa válida de 0–16383; 8192 é o centro neutro.
+- O pitch wheel real é independente de CC1. O valor de CC1 permanece como modulação/vibrato.
+- A desconexão MIDI redefine pitch bend para 8192, para evitar que o instrumento permaneça desafinado após remover o USB.
+- Testes unitários verificam limites inferiores/superiores e centro; contrato Python verifica a ligação ViewModel → Kotlin → JNI → C++ → TinySoundFont e o reset de desconexão.
+- GitHub Actions run: `51494326083`, commit `db9fe6727b4582d8bf6719e9ef7dc66c0f524376`: **success**.
+- Passaram: validação de assets/arquivos, contratos, `testDebugUnitTest`, `lintDebug`, `compileReleaseKotlin` e `externalNativeBuildRelease`.
+- Release job foi skipped; artefatos: zero; não foi gerado APK ou AAB.
+- Ainda falta verificar, com o teclado real, o centro sem desafinação, os dois extremos da roda, a modulação independente e a restauração após desconexão.
+- Próximo item isolado: aftertouch dos pads, por evento poly-aftertouch e resposta audível proporcional à pressão. Aftertouch de canal configurável por knobs será auditado separadamente.
