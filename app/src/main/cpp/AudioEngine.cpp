@@ -754,7 +754,7 @@ void AudioEngine::applyPerformanceLayerPresetsLocked() {
         const float pan = std::clamp(mLayerPans[layer].load(), 0.0f, 1.0f);
         tsf_channel_set_volume(synth, 0, volume);
         tsf_channel_set_pan(synth, 0, pan);
-        tsf_channel_set_pitchrange(synth, 0, 0.25f);
+        tsf_channel_set_pitchrange(synth, 0, 2.0f); // Standard ±2-semitone physical pitch-wheel range.
         mLayerAppliedVolumes[layer] = volume;
         mLayerAppliedPans[layer] = pan;
     }
@@ -1626,8 +1626,11 @@ oboe::DataCallbackResult AudioEngine::onAudioReady(
         // The physical 14-bit pitch wheel is independent from CC1 modulation.
         // CC1 remains a bipolar vibrato offset around the user's actual pitch bend.
         const int basePitchWheel = mPitchBendValue.load(std::memory_order_acquire);
+        // Keep CC1 vibrato expressive but subtle (±0.20 semitones),
+        // independent from the full ±2-semitone physical pitch wheel.
+        constexpr float kVibratoWheelDepth = 819.1f; // 10% of the full 14-bit wheel span.
         const int modulationOffset = modulation > 0
-            ? static_cast<int>(std::lrintf(vibrato * 8191.0f))
+            ? static_cast<int>(std::lrintf(vibrato * kVibratoWheelDepth))
             : 0;
         const int pitchWheel = std::clamp(basePitchWheel + modulationOffset, 0, 16383);
         const float smoothing = std::min(1.0f, static_cast<float>(numFrames) /
