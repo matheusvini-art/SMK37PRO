@@ -54,11 +54,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.smk37.companion.data.CompanionPreset
 import com.smk37.companion.data.LayerFxPreset
+import com.smk37.companion.data.PadFxPreset
 import com.smk37.companion.ui.components.DrumPadGrid
 import com.smk37.companion.ui.components.DiagnosticsSection
 import com.smk37.companion.ui.components.EffectsSection
 import com.smk37.companion.ui.components.FaderLayerMixerSection
 import com.smk37.companion.ui.components.LayerEffectsSection
+import com.smk37.companion.ui.components.PadEffectsSection
 import com.smk37.companion.ui.components.GlobalKnobControlSection
 import com.smk37.companion.ui.components.PianoKeyboardPreview
 import com.smk37.companion.ui.components.PadKitLibrarySection
@@ -145,6 +147,7 @@ fun StageScreen(
     faderSolos: List<Boolean>,
     layerEffects: List<LayerFxPreset>,
     onLayerEffectsChange: (Int, LayerFxPreset) -> Unit,
+    onPadEffectsChange: (Int, PadFxPreset) -> Unit,
     onLayerVolumeChange: (Int, Float) -> Unit,
     onLayerPanChange: (Int, Float) -> Unit,
     onLayerMuteChange: (Int, Boolean) -> Unit,
@@ -485,7 +488,7 @@ fun StageScreen(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                listOf("FX POR CAMADA", "FX MASTER").forEachIndexed { index, label ->
+                                listOf("FX POR CAMADA", "FX POR PAD", "FX MASTER").forEachIndexed { index, label ->
                                     FilterChip(
                                         selected = effectsWorkspaceTab == index,
                                         onClick = { effectsWorkspaceTab = index },
@@ -503,6 +506,16 @@ fun StageScreen(
                                 LayerEffectsSection(
                                     effects = layerEffects,
                                     onChange = onLayerEffectsChange
+                                )
+                            }
+                            1 -> item {
+                                SectionIntro(
+                                    "FX INDEPENDENTES DOS 16 PADS",
+                                    "Ajuste delay, reverb e modulação por pad, sem compartilhar o insert com teclado ou outros pads."
+                                )
+                                PadEffectsSection(
+                                    pads = preset.pads,
+                                    onChange = onPadEffectsChange
                                 )
                             }
                             else -> item {

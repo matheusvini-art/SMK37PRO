@@ -418,6 +418,7 @@ private fun SMK37CompanionApp(audioFocus: InstrumentAudioFocus, viewModel: MainV
                                     faderSolos = uiState.faderSolos,
                                     layerEffects = uiState.activePreset.layerEffects,
                                     onLayerEffectsChange = viewModel::setLayerEffects,
+                                    onPadEffectsChange = viewModel::setPadEffects,
                                     onLayerVolumeChange = viewModel::setLayerMixerVolume,
                                     onLayerPanChange = viewModel::setLayerPan,
                                     onLayerMuteChange = viewModel::setLayerMute,
