@@ -283,3 +283,21 @@ Legenda: **Encontrado parcialmente** = há elementos de código relacionados, ma
 - A fila de GitHub Actions estava com uma execução `verify` pendente (`51496595827`) no momento do checkpoint. O aftertouch e a alteração de pitch range **não estão aprovados no estado atual** até uma execução integral bem-sucedida (contratos, unit tests, lint, Kotlin e C++ Release).
 - A execução inicial que falhou (teste de índice) foi corrigida, mas a execução corrigida não terminou verde antes de ser substituída/cancelada por commits subsequentes. Não atribuir sucesso aos testes que não concluíram.
 - Não houve build Release APK, AAB, artefato de demonstração nem publicação. `main` continua intocada.
+
+
+## Atualização final de CI MIDI — 24/12/2026
+
+Este bloco substitui os estados de CI pendentes descritos nos checkpoints anteriores:
+- Run `51496595827`, commit `36a0d457bee7fa5114143dad9055f7dc0f49fe75`: **success**.
+- Passaram: validação de assets, contratos Python, `testDebugUnitTest`, `lintDebug`, `compileReleaseKotlin` e `externalNativeBuildRelease`.
+- O commit validado inclui aftertouch para pads/canal e pitch bend padrão ±2 semitons com CC1 limitado.
+- O job de publicação foi skipped; artefatos retornados: zero. Nenhum APK/AAB foi gerado.
+- O HEAD atual `b7fc7fb3cb122ee7f2950d03bdd82d79d9797743` só difere do commit testado por atualização documental em `PROGRESSO.md`.
+- CI aprovado não substitui teste físico do controlador. Sustain, pitch wheel e aftertouch continuam exigindo verificação no SMK-37 Pro.
+
+## Próxima frente de engenharia — callback de áudio sem bloqueio
+
+- Problema confirmado: `onAudioReady` adquire `mSynthMutex`; `renderPadVoices` adquire `mPadMutex`.
+- Plano: fila MPMC limitada e pré-alocada para eventos MIDI; o callback será o único consumidor e o único mutador de vozes/sintetizador em tempo real. Operações raras que substituem SoundFont/samples usarão uma barreira atômica de pausa do callback, esperando o callback sair fora da thread de áudio, antes de modificar ou liberar memória.
+- Não remover os mutexes até que eventos MIDI estejam enfileirados, mutações de recursos protegidas pela barreira, testes de contrato provem callback sem locks e o CI completo passe.
+- Não gerar APK durante essa frente.
