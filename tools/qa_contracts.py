@@ -147,6 +147,10 @@ class Smk37SourceContracts(unittest.TestCase):
         self.assertIn("fun WorkspaceNavigationRail(", navigation)
         self.assertIn('shortLabel: String', navigation)
         self.assertIn("Modifier.weight(1f)", navigation)
+        self.assertIn("val primary = listOf(", navigation)
+        self.assertIn("val secondary = listOf(WorkspaceSection.EFEITOS, WorkspaceSection.RGB, WorkspaceSection.AJUSTES)", navigation)
+        self.assertIn("val moreSelected = selected in secondary", navigation)
+        self.assertIn("Modifier.heightIn(min = 52.dp)", navigation)
         self.assertIn("shadowElevation = 8.dp", navigation)
         self.assertIn("Surface(", navigation)
         self.assertIn("when (soundWorkspaceTab)", synth)
@@ -212,6 +216,11 @@ class Smk37SourceContracts(unittest.TestCase):
         self.assertIn("SMK37 STUDIO", top_bar)
         self.assertIn("CATÁLOGO DE INSTRUMENTOS", synth)
         self.assertIn("Camadas 1–4", mixer)
+
+    def test_mobile_header_actions_keep_accessible_touch_targets(self):
+        top_bar = read("ui/components/TopConnectionBar.kt")
+        self.assertIn("Modifier.heightIn(min = 48.dp)", top_bar)
+        self.assertIn("import androidx.compose.foundation.layout.heightIn", top_bar)
 
     def test_compose_workspace_helpers_are_top_level_and_well_typed(self):
         rgb = read("ui/RgbControlScreen.kt")
