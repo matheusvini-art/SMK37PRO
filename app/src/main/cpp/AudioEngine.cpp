@@ -1105,6 +1105,7 @@ void AudioEngine::noteOn(int channel, int note, int velocity) {
         }
         bool hasSample = false;
         if (padIndex >= 0 && padIndex < NUM_PADS) {
+            mPadAftertouchValues[padIndex].store(0, std::memory_order_release);
             std::lock_guard<std::mutex> padLock(mPadMutex);
             hasSample = mPadSamples[padIndex].valid;
         }
@@ -1252,6 +1253,7 @@ void AudioEngine::controlChange(int channel, int controller, int value) {
 }
 
 void AudioEngine::allNotesOff() {
+    resetAftertouch();
     {
         std::lock_guard<std::mutex> lock(mSynthMutex);
         if (mTsf) tsf_note_off_all(mTsf);
@@ -1289,6 +1291,8 @@ void AudioEngine::renderPadVoices(float* stereoOut, int32_t numFrames) {
 
         const size_t totalFrames = sample.samples.size() / sample.numChannels;
         const size_t endFrame = std::clamp(voice.endFrame, voice.startFrame + 1, totalFrames);
+        const int pressure = mPadAftertouchValues[voice.padIndex].load(std::memory_order_relaxed);
+        const float aftertouchGain = 1.0f + (static_cast<float>(pressure) / 127.0f) * 0.50f;
         for (int32_t f = 0; f < numFrames; ++f) {
             if (voice.frameCursor >= endFrame) {
                 if (voice.held || voice.looping || voice.releaseFrames > 0) voice.frameCursor = voice.startFrame;
@@ -1310,12 +1314,12 @@ void AudioEngine::renderPadVoices(float* stereoOut, int32_t numFrames) {
             float left = 0.0f;
             float right = 0.0f;
             if (sample.numChannels == 1) {
-                float s = sample.samples[voice.frameCursor] * voice.gain * releaseGain;
+                float s = sample.samples[voice.frameCursor] * voice.gain * releaseGain * aftertouchGain;
                 left = s;
                 right = s;
             } else {
-                left = sample.samples[voice.frameCursor * sample.numChannels] * voice.gain * releaseGain;
-                right = sample.samples[voice.frameCursor * sample.numChannels + 1] * voice.gain * releaseGain;
+                left = sample.samples[voice.frameCursor * sample.numChannels] * voice.gain * releaseGain * aftertouchGain;
+                right = sample.samples[voice.frameCursor * sample.numChannels + 1] * voice.gain * releaseGain * aftertouchGain;
             }
             stereoOut[f * 2] += left;
             stereoOut[f * 2 + 1] += right;
@@ -1619,6 +1623,11 @@ oboe::DataCallbackResult AudioEngine::onAudioReady(
         const int pitchWheel = std::clamp(basePitchWheel + modulationOffset, 0, 16383);
         const float smoothing = std::min(1.0f, static_cast<float>(numFrames) /
             std::max(1.0f, static_cast<float>(mSampleRate) * 0.030f));
+        const float targetAftertouchGain = 1.0f +
+            (static_cast<float>(mChannelAftertouchValue.load(std::memory_order_acquire)) / 127.0f) * 0.35f;
+        mChannelAftertouchGainCurrent +=
+            (targetAftertouchGain - mChannelAftertouchGainCurrent) * smoothing;
+        const float channelAftertouchGain = mChannelAftertouchGainCurrent;
         const size_t requiredSamples = static_cast<size_t>(numFrames) * 2u;
 
         for (int layer = 0; layer < NUM_LAYERS; ++layer) {
@@ -1642,7 +1651,9 @@ oboe::DataCallbackResult AudioEngine::onAudioReady(
 
             tsf_render_float(synth, scratch.data(), numFrames, 0);
             renderLayerEffects(layer, scratch.data(), numFrames);
-            for (size_t sample = 0; sample < requiredSamples; ++sample) out[sample] += scratch[sample];
+            for (size_t sample = 0; sample < requiredSamples; ++sample) {
+                out[sample] += scratch[sample] * channelAftertouchGain;
+            }
         }
         if (modulation > 0) {
             mModulationPhase += phaseStep;
