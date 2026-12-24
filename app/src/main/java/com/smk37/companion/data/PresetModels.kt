@@ -14,7 +14,8 @@ data class PadConfig(
     val playbackMode: String = "ONE_SHOT",
     val trimStart: Float = 0f,
     val trimEnd: Float = 1f,
-    val normalize: Boolean = false
+    val normalize: Boolean = false,
+    val effects: LayerFxPreset = LayerFxPreset()
 )
 
 @Serializable
@@ -54,7 +55,23 @@ data class LayerFxPreset(
     val eqLowDb: Float = 0.0f,
     val eqMidDb: Float = 0.0f,
     val eqHighDb: Float = 0.0f
-)
+) {
+    fun normalized(): LayerFxPreset = copy(
+        delayMix = delayMix.takeIf { it.isFinite() }?.coerceIn(0f, 0.75f) ?: 0f,
+        delayFeedback = delayFeedback.takeIf { it.isFinite() }?.coerceIn(0f, 0.82f) ?: 0.28f,
+        delayTimeMs = delayTimeMs.coerceIn(80, 900),
+        reverbMix = reverbMix.takeIf { it.isFinite() }?.coerceIn(0f, 0.65f) ?: 0f,
+        reverbSize = reverbSize.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0.55f,
+        reverbDamping = reverbDamping.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0.45f,
+        chorusMix = chorusMix.takeIf { it.isFinite() }?.coerceIn(0f, 0.5f) ?: 0f,
+        chorusRate = chorusRate.takeIf { it.isFinite() }?.coerceIn(0.10f, 2.50f) ?: 0.65f,
+        drive = drive.takeIf { it.isFinite() }?.coerceIn(0f, 0.75f) ?: 0f,
+        stereoWidth = stereoWidth.takeIf { it.isFinite() }?.coerceIn(0.65f, 1.35f) ?: 1f,
+        eqLowDb = eqLowDb.takeIf { it.isFinite() }?.coerceIn(-9f, 9f) ?: 0f,
+        eqMidDb = eqMidDb.takeIf { it.isFinite() }?.coerceIn(-9f, 9f) ?: 0f,
+        eqHighDb = eqHighDb.takeIf { it.isFinite() }?.coerceIn(-9f, 9f) ?: 0f
+    )
+}
 
 @Serializable
 data class SongPart(
