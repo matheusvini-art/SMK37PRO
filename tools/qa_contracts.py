@@ -239,6 +239,13 @@ class Smk37SourceContracts(unittest.TestCase):
         self.assertIn("CHECKLIST PRÉ-SHOW", prefs)
         self.assertIn("AJUDA OFFLINE", prefs)
 
+    def test_low_battery_warning_uses_android_battery_broadcast(self):
+        activity = (ROOT / "app/src/main/java/com/smk37/companion/MainActivity.kt").read_text(encoding="utf-8")
+        self.assertIn("Intent.ACTION_BATTERY_CHANGED", activity)
+        self.assertIn("BatteryManager.EXTRA_LEVEL", activity)
+        self.assertIn("phoneBatteryPercent in 0..15", activity)
+        self.assertIn("!phoneBatteryCharging", activity)
+
     def test_song_editor_chord_detection_and_rhythm_training_are_connected(self):
         vm = read("ui/MainViewModel.kt")
         stage = read("ui/StageScreen.kt")

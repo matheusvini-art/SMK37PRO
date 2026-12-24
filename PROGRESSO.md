@@ -373,3 +373,10 @@ Validação:
 
 ## Ajuste de contrato de pitch — 24/12/2026
 A execução 51508469954 parou nos contratos porque a checagem antiga exigia que o pitch wheel voltasse literalmente a 8192 ao desconectar. Com afinação A4 configurável, o reset correto preserva a referência escolhida e só usa 8192 como centro de entrada do cálculo. O contrato foi atualizado para verificar esse comportamento mais novo. A compilação Android e a compilação C++ desta frente ainda não foram executadas, pois o contrato interrompeu o job.
+
+
+## Alerta de bateria baixa do aparelho — 24/12/2026
+
+Foi conectado um monitor da bateria do próprio telefone/tablet via broadcast do Android. A tela de palco avisa quando a carga está em 15% ou menos e o aparelho não está carregando, com orientação para conectar à energia ou ativar a economia do Android. O aviso não afirma medir a bateria do controlador SMK-37, pois o protocolo/firmware não fornece essa leitura validada.
+
+A alteração está aguardando a execução completa da CI. Ainda não é validação em hardware físico.

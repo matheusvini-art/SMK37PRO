@@ -2,6 +2,9 @@ package com.smk37.companion
 
 import android.Manifest
 import android.content.Intent
+import android.content.BroadcastReceiver
+import android.content.IntentFilter
+import android.os.BatteryManager
 import android.net.Uri
 import android.os.Build
 import android.content.pm.PackageManager
@@ -29,6 +32,10 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
+import androidx.compose.material3.Surface
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
@@ -122,6 +129,25 @@ private fun SMK37CompanionAppContent(
     var pendingDiagnosticsReport by remember { mutableStateOf("") }
     var pendingMidiExportBytes by remember { mutableStateOf<ByteArray?>(null) }
     var pendingBackupImport by remember { mutableStateOf<String?>(null) }
+    var phoneBatteryPercent by remember { mutableIntStateOf(-1) }
+    var phoneBatteryCharging by remember { mutableStateOf(false) }
+
+    DisposableEffect(context) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(receiverContext: android.content.Context?, intent: Intent?) {
+                if (intent?.action != Intent.ACTION_BATTERY_CHANGED) return
+                val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+                val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
+                if (level >= 0 && scale > 0) phoneBatteryPercent = (level * 100 / scale).coerceIn(0, 100)
+                val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, BatteryManager.BATTERY_STATUS_UNKNOWN)
+                phoneBatteryCharging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL
+            }
+        }
+        val filter = IntentFilter(Intent.ACTION_BATTERY_CHANGED)
+        if (Build.VERSION.SDK_INT >= 33) context.registerReceiver(receiver, filter, android.content.Context.RECEIVER_NOT_EXPORTED)
+        else @Suppress("DEPRECATION") context.registerReceiver(receiver, filter)
+        onDispose { runCatching { context.unregisterReceiver(receiver) } }
+    }
 
     val openStudio = {
         context.startActivity(Intent(context, StudioRecorderActivity::class.java))
@@ -351,6 +377,14 @@ private fun SMK37CompanionAppContent(
         ) {
             val wideWorkspace = maxWidth >= 900.dp
             Column(modifier = Modifier.fillMaxSize()) {
+                if (phoneBatteryPercent in 0..15 && !phoneBatteryCharging) {
+                    Surface(color = Color(0xFF4A251F), shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 5.dp)) {
+                        Text(
+                            "BATERIA DO APARELHO EM ${phoneBatteryPercent}% · conecte à energia ou ative a economia do Android. O áudio pode ser afetado se o sistema limitar o app.",
+                            color = Color(0xFFFFD6CC), fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(10.dp)
+                        )
+                    }
+                }
                 TopConnectionBar(
                     isMidiConnected = uiState.isMidiConnected,
                     isMidiConnecting = uiState.isMidiConnecting,
