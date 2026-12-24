@@ -468,6 +468,7 @@ AudioEngine::AudioEngine() {
         mPadTrimEnds[i].store(1.0f);
         mPadNormalize[i].store(false);
         mPadNormalizeGains[i].store(1.0f);
+        mPadAftertouchValues[i].store(0, std::memory_order_relaxed);
     }
 }
 
@@ -1038,6 +1039,7 @@ void AudioEngine::triggerPad(int padIndex, int velocity) {
     const float padVol = mPadVolumes[padIndex].load();
     const int mode = mPadPlaybackModes[padIndex].load();
 
+    mPadAftertouchValues[padIndex].store(0, std::memory_order_release);
     std::lock_guard<std::mutex> lock(mPadMutex);
     const WavSampleBuffer& sample = mPadSamples[padIndex];
     if (!sample.valid) return;
@@ -1208,6 +1210,23 @@ void AudioEngine::noteOff(int channel, int note) {
 
 void AudioEngine::setPitchBend(int value) {
     mPitchBendValue.store(std::clamp(value, 0, 16383), std::memory_order_release);
+}
+
+void AudioEngine::setChannelAftertouch(int channel, int pressure) {
+    if (channel < 0 || channel > 15 || channel == mPadMidiChannel.load(std::memory_order_acquire)) return;
+    mChannelAftertouchValue.store(std::clamp(pressure, 0, 127), std::memory_order_release);
+}
+
+void AudioEngine::setPadAftertouch(int padIndex, int pressure) {
+    if (padIndex < 0 || padIndex >= NUM_PADS) return;
+    mPadAftertouchValues[padIndex].store(std::clamp(pressure, 0, 127), std::memory_order_release);
+}
+
+void AudioEngine::resetAftertouch() {
+    mChannelAftertouchValue.store(0, std::memory_order_release);
+    for (auto& pressure : mPadAftertouchValues) {
+        pressure.store(0, std::memory_order_release);
+    }
 }
 
 void AudioEngine::controlChange(int channel, int controller, int value) {
