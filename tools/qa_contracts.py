@@ -64,6 +64,18 @@ class Smk37SourceContracts(unittest.TestCase):
         self.assertIn("duplicateMidiWindowNanos = 12_000_000L", midi)
         self.assertIn("MidiEventDeduplicator", midi)
 
+    def test_sustain_cc64_is_forwarded_to_the_instrument_engine(self):
+        vm = read("ui/MainViewModel.kt")
+        routing = read("midi/MidiPerformanceRouting.kt")
+        native = (ROOT / "app/src/main/cpp/AudioEngine.cpp").read_text(encoding="utf-8")
+        self.assertIn("SUSTAIN_CC = 64", routing)
+        self.assertIn("MidiPerformanceRouting.shouldForwardControlChange(event.controller)", vm)
+        self.assertIn(
+            "audioEngine.controlChange(event.channel, event.controller, event.value)",
+            vm,
+        )
+        self.assertIn("tsf_channel_midi_control", native)
+
     def test_preset_storage_is_backward_tolerant_and_persistent(self):
         store = read("data/PresetDataStore.kt")
         self.assertIn("ignoreUnknownKeys = true", store)
