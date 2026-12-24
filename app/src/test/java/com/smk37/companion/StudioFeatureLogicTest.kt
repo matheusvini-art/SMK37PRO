@@ -1,6 +1,8 @@
 package com.smk37.companion
 
 import com.smk37.companion.data.FaderCurve
+import com.smk37.companion.data.LayerFxPreset
+import com.smk37.companion.data.PadConfig
 import com.smk37.companion.data.PedalAction
 import com.smk37.companion.data.StudioFeatureLogic
 import com.smk37.companion.data.StudioPreferences
@@ -30,6 +32,39 @@ class StudioFeatureLogicTest {
         assertEquals("AT:1:4", MidiControlBinding.channelAftertouch(1, 4))
         assertEquals("PAT:1:4:67", MidiControlBinding.polyAftertouch(1, 4, 67))
         assertEquals("PB:1:4", MidiControlBinding.pitchBend(1, 4))
+    }
+
+    @Test
+    fun padFxPresetClampsEveryProcessorAndKeepsLegacyPresetDefaults() {
+        val fx = LayerFxPreset(
+            delayMix = 2f,
+            delayFeedback = -1f,
+            delayTimeMs = 10,
+            reverbMix = Float.NaN,
+            reverbSize = 3f,
+            reverbDamping = -2f,
+            chorusMix = 2f,
+            chorusRate = Float.POSITIVE_INFINITY,
+            drive = -4f,
+            stereoWidth = 4f,
+            eqLowDb = -99f,
+            eqMidDb = Float.NaN,
+            eqHighDb = 99f
+        ).normalized()
+        assertEquals(0.75f, fx.delayMix)
+        assertEquals(0f, fx.delayFeedback)
+        assertEquals(80, fx.delayTimeMs)
+        assertEquals(0f, fx.reverbMix)
+        assertEquals(1f, fx.reverbSize)
+        assertEquals(0f, fx.reverbDamping)
+        assertEquals(0.5f, fx.chorusMix)
+        assertEquals(0.65f, fx.chorusRate)
+        assertEquals(0f, fx.drive)
+        assertEquals(1.35f, fx.stereoWidth)
+        assertEquals(-9f, fx.eqLowDb)
+        assertEquals(0f, fx.eqMidDb)
+        assertEquals(9f, fx.eqHighDb)
+        assertEquals(LayerFxPreset(), PadConfig(0, "PAD 1").effects)
     }
 
     @Test
