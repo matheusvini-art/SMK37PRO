@@ -575,12 +575,32 @@ bool AudioEngine::start() {
 
     // Pre-allocate each insert bus outside the real-time callback.
     const size_t scratchFrames = static_cast<size_t>(std::max(1024, mStream->getBufferCapacityInFrames()));
-    const size_t delayFrames = static_cast<size_t>(std::max(16, mSampleRate * 95 / 100));
+    // Insert controls expose up to 900 ms; retain enough history for the full range.
+    const size_t delayFrames = static_cast<size_t>(std::max(16, mSampleRate * 950 / 1000));
     const size_t reverbLineFrames = static_cast<size_t>(std::max(16, mSampleRate * 30 / 100));
     const size_t layerChorusBufferFrames = static_cast<size_t>(std::max(16, mSampleRate / 20));
     for (int layer = 0; layer < NUM_LAYERS; ++layer) {
         mLayerRenderBuffers[layer].assign(scratchFrames * 2u, 0.0f);
         auto& fx = mLayerFx[layer];
+        fx.delayBuffer.assign(delayFrames * 2u, 0.0f);
+        fx.reverbBuffer.assign(reverbLineFrames * 2u * 4u, 0.0f);
+        fx.chorusBuffer.assign(layerChorusBufferFrames * 2u, 0.0f);
+        fx.delayWriteFrame = 0;
+        fx.reverbWriteFrame = 0;
+        fx.chorusWriteFrame = 0;
+        fx.chorusPhase = 0.0;
+        fx.reverbFilterState = {};
+        fx.eqLowState = {};
+        fx.eqUpperState = {};
+        fx.eqLowGainCurrent = 1.0f;
+        fx.eqMidGainCurrent = 1.0f;
+        fx.eqHighGainCurrent = 1.0f;
+    }
+    // Allocate a separate insert and stereo scratch bus for every physical pad.
+    // All vectors are prepared before the real-time audio callback starts.
+    for (int pad = 0; pad < NUM_PADS; ++pad) {
+        mPadRenderBuffers[pad].assign(scratchFrames * 2u, 0.0f);
+        auto& fx = mPadFx[pad];
         fx.delayBuffer.assign(delayFrames * 2u, 0.0f);
         fx.reverbBuffer.assign(reverbLineFrames * 2u * 4u, 0.0f);
         fx.chorusBuffer.assign(layerChorusBufferFrames * 2u, 0.0f);
@@ -889,6 +909,23 @@ void AudioEngine::setPadTrim(int padIndex, float start, float end) {
 void AudioEngine::setPadNormalize(int padIndex, bool enabled) {
     if (padIndex < 0 || padIndex >= NUM_PADS) return;
     mPadNormalize[padIndex].store(enabled);
+}
+
+void AudioEngine::setPadEffects(int padIndex, float delayMix, float delayFeedback, int delayTimeMs,
+                                float reverbMix, float reverbSize, float reverbDamping,
+                                float chorusMix, float chorusRate, float drive, float stereoWidth) {
+    if (padIndex < 0 || padIndex >= NUM_PADS) return;
+    auto& fx = mPadFx[padIndex];
+    fx.delayMix.store(std::clamp(delayMix, 0.0f, 0.75f), std::memory_order_relaxed);
+    fx.delayFeedback.store(std::clamp(delayFeedback, 0.0f, 0.82f), std::memory_order_relaxed);
+    fx.delayTimeMs.store(std::clamp(delayTimeMs, 80, 900), std::memory_order_relaxed);
+    fx.reverbMix.store(std::clamp(reverbMix, 0.0f, 0.65f), std::memory_order_relaxed);
+    fx.reverbSize.store(std::clamp(reverbSize, 0.0f, 1.0f), std::memory_order_relaxed);
+    fx.reverbDamping.store(std::clamp(reverbDamping, 0.0f, 1.0f), std::memory_order_relaxed);
+    fx.chorusMix.store(std::clamp(chorusMix, 0.0f, 0.5f), std::memory_order_relaxed);
+    fx.chorusRate.store(std::clamp(chorusRate, 0.10f, 2.50f), std::memory_order_relaxed);
+    fx.drive.store(std::clamp(drive, 0.0f, 0.75f), std::memory_order_relaxed);
+    fx.stereoWidth.store(std::clamp(stereoWidth, 0.65f, 1.35f), std::memory_order_relaxed);
 }
 
 void AudioEngine::setMasterVolume(float volume) {
@@ -1255,52 +1292,83 @@ void AudioEngine::allNotesOff() {
 }
 
 void AudioEngine::renderPadVoices(float* stereoOut, int32_t numFrames) {
+    if (!stereoOut || numFrames <= 0) return;
+    const size_t requiredSamples = static_cast<size_t>(numFrames) * 2u;
     std::lock_guard<std::mutex> lock(mPadMutex);
-    for (auto& voice : mPadVoices) {
-        if (!voice.active) continue;
-        const WavSampleBuffer& sample = mPadSamples[voice.padIndex];
-        if (!sample.valid || sample.samples.empty()) {
-            voice.active = false;
-            continue;
+
+    for (int padIndex = 0; padIndex < NUM_PADS; ++padIndex) {
+        auto& scratch = mPadRenderBuffers[padIndex];
+        if (requiredSamples > scratch.size()) continue;
+        std::fill_n(scratch.data(), requiredSamples, 0.0f);
+
+        for (auto& voice : mPadVoices) {
+            if (!voice.active || voice.padIndex != padIndex) continue;
+            const WavSampleBuffer& sample = mPadSamples[padIndex];
+            if (!sample.valid || sample.samples.empty()) {
+                voice.active = false;
+                continue;
+            }
+
+            const size_t totalFrames = sample.samples.size() / sample.numChannels;
+            const size_t endFrame = std::clamp(voice.endFrame, voice.startFrame + 1, totalFrames);
+            for (int32_t frame = 0; frame < numFrames; ++frame) {
+                if (voice.frameCursor >= endFrame) {
+                    if (voice.held || voice.looping || voice.releaseFrames > 0) {
+                        voice.frameCursor = voice.startFrame;
+                    } else {
+                        voice.active = false;
+                        break;
+                    }
+                }
+
+                float releaseGain = 1.0f;
+                if (voice.attackFrames > 0) {
+                    const int totalAttack = std::max(1, static_cast<int>(mSampleRate * 0.025));
+                    const float attackPosition = 1.0f -
+                        static_cast<float>(voice.attackFrames) / static_cast<float>(totalAttack);
+                    releaseGain *= std::clamp(attackPosition, 0.0f, 1.0f);
+                    --voice.attackFrames;
+                }
+                if (!voice.held && voice.releaseFrames > 0) {
+                    const float releasePosition = std::clamp(
+                        static_cast<float>(voice.releaseFrames) /
+                            static_cast<float>(std::max(1, voice.releaseTotalFrames)),
+                        0.0f, 1.0f);
+                    releaseGain *= releasePosition * releasePosition * (3.0f - 2.0f * releasePosition);
+                    --voice.releaseFrames;
+                    if (voice.releaseFrames <= 0) {
+                        voice.active = false;
+                        voice.releaseTotalFrames = 0;
+                        break;
+                    }
+                }
+
+                float left = 0.0f;
+                float right = 0.0f;
+                if (sample.numChannels == 1) {
+                    const float mono = sample.samples[voice.frameCursor] * voice.gain * releaseGain;
+                    left = mono;
+                    right = mono;
+                } else {
+                    left = sample.samples[voice.frameCursor * sample.numChannels] *
+                        voice.gain * releaseGain;
+                    right = sample.samples[voice.frameCursor * sample.numChannels + 1] *
+                        voice.gain * releaseGain;
+                }
+                scratch[static_cast<size_t>(frame) * 2u] += left;
+                scratch[static_cast<size_t>(frame) * 2u + 1u] += right;
+                ++voice.frameCursor;
+            }
         }
 
-        const size_t totalFrames = sample.samples.size() / sample.numChannels;
-        const size_t endFrame = std::clamp(voice.endFrame, voice.startFrame + 1, totalFrames);
-        for (int32_t f = 0; f < numFrames; ++f) {
-            if (voice.frameCursor >= endFrame) {
-                if (voice.held || voice.looping || voice.releaseFrames > 0) voice.frameCursor = voice.startFrame;
-                else { voice.active = false; break; }
-            }
-            float releaseGain = 1.0f;
-            if (voice.attackFrames > 0) {
-                const int totalAttack = std::max(1, static_cast<int>(mSampleRate * 0.025));
-                const float attackPosition = 1.0f - static_cast<float>(voice.attackFrames) / totalAttack;
-                releaseGain *= std::clamp(attackPosition, 0.0f, 1.0f);
-                --voice.attackFrames;
-            }
-            if (!voice.held && voice.releaseFrames > 0) {
-                const float releasePosition = std::clamp(static_cast<float>(voice.releaseFrames) / static_cast<float>(std::max(1, voice.releaseTotalFrames)), 0.0f, 1.0f);
-                releaseGain *= releasePosition * releasePosition * (3.0f - 2.0f * releasePosition);
-                --voice.releaseFrames;
-                if (voice.releaseFrames <= 0) { voice.active = false; voice.releaseTotalFrames = 0; break; }
-            }
-            float left = 0.0f;
-            float right = 0.0f;
-            if (sample.numChannels == 1) {
-                float s = sample.samples[voice.frameCursor] * voice.gain * releaseGain;
-                left = s;
-                right = s;
-            } else {
-                left = sample.samples[voice.frameCursor * sample.numChannels] * voice.gain * releaseGain;
-                right = sample.samples[voice.frameCursor * sample.numChannels + 1] * voice.gain * releaseGain;
-            }
-            stereoOut[f * 2] += left;
-            stereoOut[f * 2 + 1] += right;
-            voice.frameCursor++;
+        // Each pad has a dedicated insert history: FX tails cannot leak into
+        // another pad or into any of the eight melodic instrument layers.
+        renderPadEffects(padIndex, scratch.data(), numFrames);
+        for (size_t sample = 0; sample < requiredSamples; ++sample) {
+            stereoOut[sample] += scratch[sample];
         }
     }
 }
-
 
 namespace {
 void writeLe16(std::ostream& out, uint16_t value) {
@@ -1434,8 +1502,17 @@ void AudioEngine::recordingWriterLoop() {
 }
 
 void AudioEngine::renderLayerEffects(int layerIndex, float* stereo, int32_t numFrames) {
-    if (layerIndex < 0 || layerIndex >= NUM_LAYERS || !stereo || numFrames <= 0) return;
-    auto& fx = mLayerFx[layerIndex];
+    if (layerIndex < 0 || layerIndex >= NUM_LAYERS) return;
+    renderFxState(mLayerFx[layerIndex], stereo, numFrames);
+}
+
+void AudioEngine::renderPadEffects(int padIndex, float* stereo, int32_t numFrames) {
+    if (padIndex < 0 || padIndex >= NUM_PADS) return;
+    renderFxState(mPadFx[padIndex], stereo, numFrames);
+}
+
+void AudioEngine::renderFxState(LayerFxState& fx, float* stereo, int32_t numFrames) {
+    if (!stereo || numFrames <= 0) return;
     const size_t delayCapacity = fx.delayBuffer.size() / 2u;
     const size_t reverbLineCapacity = fx.reverbBuffer.size() / 8u;
     const size_t chorusCapacity = fx.chorusBuffer.size() / 2u;
@@ -1451,6 +1528,13 @@ void AudioEngine::renderLayerEffects(int layerIndex, float* stereo, int32_t numF
     const float chorusRate = fx.chorusRate.load(std::memory_order_relaxed);
     const float drive = fx.drive.load(std::memory_order_relaxed);
     const float width = fx.stereoWidth.load(std::memory_order_relaxed);
+    const bool bypassed =
+        delayMix <= 0.0001f && reverbMix <= 0.0001f && chorusMix <= 0.0001f &&
+        drive <= 0.0001f && std::abs(width - 1.0f) <= 0.0001f &&
+        std::abs(fx.eqLowDb.load(std::memory_order_relaxed)) <= 0.0001f &&
+        std::abs(fx.eqMidDb.load(std::memory_order_relaxed)) <= 0.0001f &&
+        std::abs(fx.eqHighDb.load(std::memory_order_relaxed)) <= 0.0001f;
+    if (bypassed) return;
 
     const float lowGain = std::pow(10.0f, fx.eqLowDb.load(std::memory_order_relaxed) / 20.0f);
     const float midGain = std::pow(10.0f, fx.eqMidDb.load(std::memory_order_relaxed) / 20.0f);

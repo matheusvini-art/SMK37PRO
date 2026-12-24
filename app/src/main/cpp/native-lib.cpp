@@ -241,6 +241,18 @@ Java_com_smk37_companion_audio_NativeAudioEngine_nativeSetLayerEffects(
         stereoWidth, eqLowDb, eqMidDb, eqHighDb);
 }
 
+JNIEXPORT void JNICALL
+Java_com_smk37_companion_audio_NativeAudioEngine_nativeSetPadEffects(
+    JNIEnv* /*env*/, jobject /*thiz*/, jlong handle, jint padIndex,
+    jfloat delayMix, jfloat delayFeedback, jint delayTimeMs,
+    jfloat reverbMix, jfloat reverbSize, jfloat reverbDamping,
+    jfloat chorusMix, jfloat chorusRate, jfloat drive, jfloat stereoWidth
+) {
+    AudioEngine* engine = getEngine(handle);
+    if (engine) engine->setPadEffects(padIndex, delayMix, delayFeedback, delayTimeMs,
+        reverbMix, reverbSize, reverbDamping, chorusMix, chorusRate, drive, stereoWidth);
+}
+
 JNIEXPORT jboolean JNICALL
 Java_com_smk37_companion_audio_NativeAudioEngine_nativeSetLayerProgram(
     JNIEnv* /*env*/, jobject /*thiz*/, jlong handle, jint layerIndex, jint programNumber

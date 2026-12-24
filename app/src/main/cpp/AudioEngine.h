@@ -48,6 +48,9 @@ public:
     void setPadPlaybackMode(int padIndex, int mode);
     void setPadTrim(int padIndex, float start, float end);
     void setPadNormalize(int padIndex, bool enabled);
+    void setPadEffects(int padIndex, float delayMix, float delayFeedback, int delayTimeMs,
+                       float reverbMix, float reverbSize, float reverbDamping,
+                       float chorusMix, float chorusRate, float drive, float stereoWidth);
 
     // Master volume & octave offset (-3 to +3 octaves)
     void setMasterVolume(float volume);
@@ -151,6 +154,8 @@ private:
     void closeLayerSynthsLocked();
     void rebuildLayerSynthsLocked();
     void renderLayerEffects(int layerIndex, float* stereo, int32_t numFrames);
+    void renderPadEffects(int padIndex, float* stereo, int32_t numFrames);
+    void renderFxState(LayerFxState& fx, float* stereo, int32_t numFrames);
     float effectiveLayerVolume(int layerIndex) const;
     void renderPadVoices(float* stereoOut, int32_t numFrames);
     void enqueueRecordingSamples(const float* samples, int32_t sampleCount);
@@ -227,6 +232,8 @@ private:
     std::array<std::atomic<float>, NUM_PADS> mPadTrimEnds;
     std::array<std::atomic<bool>, NUM_PADS> mPadNormalize;
     std::array<std::atomic<float>, NUM_PADS> mPadNormalizeGains;
+    std::array<std::vector<float>, NUM_PADS> mPadRenderBuffers;
+    std::array<LayerFxState, NUM_PADS> mPadFx;
     std::array<PadVoice, MAX_PAD_VOICES> mPadVoices;
 
     // Single-producer (Oboe callback) / single-consumer (writer thread) ring buffer.
