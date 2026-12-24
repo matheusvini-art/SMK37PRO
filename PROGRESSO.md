@@ -135,7 +135,7 @@ Compilação verde não comprova o layout nos aparelhos nem o funcionamento elé
 
 ## Bloqueios identificados na primeira auditoria técnica
 
-1. **Sustain CC64:** o parser recebe CC, e o C++ encaminha CC ao TinySoundFont; porém o fluxo atual do `MainViewModel` consome controles não mapeados apenas para status visual. O evento CC64 não é encaminhado ao motor no fluxo padrão. Portanto, sustain ainda não está demonstrado como funcional.
+1. **Sustain CC64:** corrigido na branch: `MidiPerformanceRouting` encaminha CC64 ao `AudioEngine.controlChange` antes das atribuições de knob/fader. TinySoundFont implementa CC64 como `tsf_channel_set_sustain(value >= 64)`. Os testes unitários, contratos, lint, compilação Kotlin e compilação nativa Release passaram no GitHub Actions (`51493670016`). **Teste físico no SMK-37 Pro ainda pendente.**
 2. **Pitch bend:** o parser recebe pitch bend e o ViewModel o registra/permite aprender como controle, mas `NativeAudioEngine.kt` e a API JNI não expõem um comando específico de pitch bend. O pitch do motor é atualmente ajustado pelo LFO de modulação no callback, não pelo valor real do pitch wheel.
 3. **Aftertouch:** channel/poly aftertouch são recebidos e podem ser atribuídos a controles; não há API nativa explícita para expressão de aftertouch. Integração sonora ainda não implementada/comprovada.
 4. **Callback de áudio:** `AudioEngine::onAudioReady` adquire `mSynthMutex`; o render dos pads também adquire `mPadMutex`. Isso contradiz o objetivo de callback livre de mutex. Não alterar/remover esses locks sem introduzir uma arquitetura segura de comandos/estado, pois o código atual também altera e libera objetos TSF e samples fora do callback.
@@ -229,3 +229,15 @@ Legenda: **Encontrado parcialmente** = há elementos de código relacionados, ma
 8. Gerar APK Release somente após todas as etapas anteriores passarem e assinatura permanente estar configurada.
 
 **Regra de continuidade:** preservar presets/dados existentes e não publicar APK, AAB, artefato de demonstração ou pacote parcial durante esta execução.
+
+
+## Execução de validação — sustain CC64
+
+- Código: `MidiPerformanceRouting.kt` e integração em `MainViewModel.handleMidiEvent(ControlChange)`.
+- Testes adicionados: CC64 deve ser sempre encaminhado ao motor; CC1, CC7 e CC123 não devem entrar nesse caminho dedicado.
+- Contrato de integração adicionado em `tools/qa_contracts.py`.
+- GitHub Actions run: `51493670016` — job `QA automatizado sem gerar APK`: **success**.
+- Passaram: validação de assets/arquivos, contratos Python, `testDebugUnitTest`, `lintDebug`, `compileReleaseKotlin` e `externalNativeBuildRelease`.
+- Release job: skipped; artefatos: zero; nenhum APK/AAB foi gerado.
+- O resultado acima valida código e build automatizado, não comportamento no teclado real. O roteiro físico de pressionar, segurar e soltar sustain continua obrigatório.
+- Próximo item isolado: implementar pitch bend MIDI 14-bit real, mantendo o controle CC1 de modulação independente.
