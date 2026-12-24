@@ -509,6 +509,8 @@ bool AudioEngine::enqueueAudioCommand(const AudioCommand& command, bool emergenc
 AudioEngine::~AudioEngine() {
     stop();
     stopRecording();
+    AudioMutationGuard mutation(*this);
+    AudioMutationGuard mutation(*this);
     std::lock_guard<std::mutex> lock(mSynthMutex);
     closeLayerSynthsLocked();
     if (mTsf) {
@@ -755,6 +757,7 @@ std::string AudioEngine::getPresetName(int index) const {
 }
 
 void AudioEngine::selectPreset(int index) {
+    AudioMutationGuard mutation(*this);
     std::lock_guard<std::mutex> lock(mSynthMutex);
     if (!mTsf) return;
     int count = tsf_get_presetcount(mTsf);
@@ -821,6 +824,7 @@ void AudioEngine::setPadMidiConfig(int channel, int baseNote) {
     const int safeChannel = std::clamp(channel, 0, 15);
     const int safeBase = std::clamp(baseNote, 0, 112);
     const int previousChannel = mPadMidiChannel.exchange(safeChannel);
+    AudioMutationGuard mutation(*this);
     mPadBaseNote.store(safeBase);
     std::lock_guard<std::mutex> lock(mSynthMutex);
     if (mTsf && previousChannel != safeChannel) {
@@ -838,6 +842,8 @@ bool AudioEngine::loadPadWavFromPath(int padIndex, const std::string& path) {
     float peak = 0.0f;
     for (float value : wav.samples) peak = std::max(peak, std::abs(value));
     const float normalizationGain = peak > 0.0001f ? std::min(4.0f, 0.92f / peak) : 1.0f;
+    AudioMutationGuard mutation(*this);
+    AudioMutationGuard mutation(*this);
     std::lock_guard<std::mutex> lock(mPadMutex);
     mPadSamples[padIndex] = std::move(wav);
     mPadNormalizeGains[padIndex].store(normalizationGain);
@@ -872,6 +878,7 @@ bool AudioEngine::loadBuiltinPadKit(int kitId) {
         }
     }
     {
+        AudioMutationGuard mutation(*this);
         std::lock_guard<std::mutex> lock(mPadMutex);
         mPadSamples = std::move(samples);
         for (int pad = 0; pad < NUM_PADS; ++pad) {
@@ -984,6 +991,7 @@ void AudioEngine::setLayerEffects(int layerIndex, float delayMix, float delayFee
 bool AudioEngine::setLayerProgram(int layerIndex, int programNumber) {
     if (layerIndex < 0 || layerIndex >= NUM_LAYERS || programNumber < -1 || programNumber > 127) return false;
     if (programNumber == -1 && layerIndex != 0) return false;
+    AudioMutationGuard mutation(*this);
     std::lock_guard<std::mutex> lock(mSynthMutex);
     tsf* synth = mLayerTsfs[layerIndex];
     if (synth) {
