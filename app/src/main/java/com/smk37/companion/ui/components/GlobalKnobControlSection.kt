@@ -100,12 +100,25 @@ fun GlobalKnobControlSection(
                                 else -> "CC ${parts.getOrNull(1) ?: "?"}"
                             }
                         }
-                        it.startsWith("AT:") -> "AFTERTOUCH CH ${it.substringAfter(':').toIntOrNull()?.plus(1) ?: "?"}"
-                        it.startsWith("PAT:") -> "POLY AT CH ${it.substringAfter(':').toIntOrNull()?.plus(1) ?: "?"}"
-                        it.startsWith("PB:") -> "PITCH BEND CH ${it.substringAfter(':').toIntOrNull()?.plus(1) ?: "?"}"
+                        it.startsWith("AT:") -> {
+                            val parts = it.split(':')
+                            if (parts.size >= 3) "AFTERTOUCH · PORTA ${parts[1].toIntOrNull()?.plus(1) ?: "?"} · CH ${parts[2].toIntOrNull()?.plus(1) ?: "?"}"
+                            else "AFTERTOUCH CH ${parts.getOrNull(1)?.toIntOrNull()?.plus(1) ?: "?"}"
+                        }
+                        it.startsWith("PAT:") -> {
+                            val parts = it.split(':')
+                            if (parts.size >= 4) "POLY AT · PORTA ${parts[1].toIntOrNull()?.plus(1) ?: "?"} · CH ${parts[2].toIntOrNull()?.plus(1) ?: "?"} · NOTA ${parts[3]}"
+                            else "POLY AT CH ${parts.getOrNull(1)?.toIntOrNull()?.plus(1) ?: "?"}"
+                        }
+                        it.startsWith("PB:") -> {
+                            val parts = it.split(':')
+                            if (parts.size >= 3) "PITCH BEND · PORTA ${parts[1].toIntOrNull()?.plus(1) ?: "?"} · CH ${parts[2].toIntOrNull()?.plus(1) ?: "?"}"
+                            else "PITCH BEND CH ${parts.getOrNull(1)?.toIntOrNull()?.plus(1) ?: "?"}"
+                        }
                         it.startsWith("NOTE:") -> {
                             val parts = it.split(':')
-                            "NOTA ${parts.getOrNull(2) ?: "?"} · CH ${(parts.getOrNull(1)?.toIntOrNull()?.plus(1)) ?: "?"}"
+                            if (parts.size >= 4) "NOTA ${parts[3]} · PORTA ${parts[1].toIntOrNull()?.plus(1) ?: "?"} · CH ${parts[2].toIntOrNull()?.plus(1) ?: "?"}"
+                            else "NOTA ${parts.getOrNull(2) ?: "?"} · CH ${(parts.getOrNull(1)?.toIntOrNull()?.plus(1)) ?: "?"}"
                         }
                         else -> "SINAL NÃO RECONHECIDO"
                     }
