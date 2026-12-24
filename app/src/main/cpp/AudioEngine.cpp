@@ -762,6 +762,7 @@ bool AudioEngine::loadSoundFontFromBytes(const uint8_t* data, size_t size) {
     AudioMutationGuard mutation(*this);
     std::lock_guard<std::mutex> lock(mSynthMutex);
     closeLayerSynthsLocked();
+    closePadSynthsLocked();
     if (mTsf) tsf_close(mTsf);
     mTsf = loaded;
     rebuildLayerSynthsLocked();
