@@ -239,6 +239,14 @@ class Smk37SourceContracts(unittest.TestCase):
         self.assertIn("CHECKLIST PRÉ-SHOW", prefs)
         self.assertIn("AJUDA OFFLINE", prefs)
 
+    def test_effect_scene_transitions_are_interpolated_and_cancellable(self):
+        vm = read("ui/MainViewModel.kt")
+        self.assertIn("private var sceneTransitionJob: Job? = null", vm)
+        self.assertIn("sceneTransitionJob?.cancel()", vm)
+        self.assertIn("val steps = 16", vm)
+        self.assertIn("StudioFeatureLogic.interpolate(from.delayMix, scenePreset.delayMix, t)", vm)
+        self.assertIn("lastAudibleScenePreset = frame", vm)
+
     def test_low_battery_warning_uses_android_battery_broadcast(self):
         activity = (ROOT / "app/src/main/java/com/smk37/companion/MainActivity.kt").read_text(encoding="utf-8")
         self.assertIn("Intent.ACTION_BATTERY_CHANGED", activity)

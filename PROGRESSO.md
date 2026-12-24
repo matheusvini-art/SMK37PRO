@@ -380,3 +380,10 @@ A execução 51508469954 parou nos contratos porque a checagem antiga exigia que
 Foi conectado um monitor da bateria do próprio telefone/tablet via broadcast do Android. A tela de palco avisa quando a carga está em 15% ou menos e o aparelho não está carregando, com orientação para conectar à energia ou ativar a economia do Android. O aviso não afirma medir a bateria do controlador SMK-37, pois o protocolo/firmware não fornece essa leitura validada.
 
 A alteração está aguardando a execução completa da CI. Ainda não é validação em hardware físico.
+
+
+## Transição gradual de cenas de efeitos — 24/12/2026
+
+A troca de cena FX agora interpola delay, feedback, tempo, reverb, chorus, drive, largura estéreo e EQ em 16 passos ao longo de aproximadamente 400 ms. Uma nova seleção cancela a transição anterior e começa do último estado de áudio aplicado, evitando saltos abruptos entre cenas. A gravação do preset é feita ao concluir a rampa, não em cada quadro.
+
+A implementação está aguardando CI; não foi validada em SMK-37 físico.

@@ -156,6 +156,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val rhythmTapTimes = mutableListOf<Long>()
     private var layerMixPersistJob: Job? = null
     private var effectPersistJob: Job? = null
+    private var sceneTransitionJob: Job? = null
+    private var lastAudibleScenePreset: CompanionPreset? = null
     private var padKitLoadJob: Job? = null
     private var padKitLoadKey: String? = null
     private var padKitLoadedKey: String? = null
@@ -1446,7 +1448,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setEqHigh(value: Float) = updateEffects { it.copy(eqHighDb = value.coerceIn(-9f, 9f)) }
 
     fun applyEffectScene(sceneId: String) {
-        val current = _uiState.value.activePreset
+        val current = lastAudibleScenePreset ?: _uiState.value.activePreset
         val next = when (sceneId) {
             "studio" -> current.copy(delayMix = 0.12f, delayFeedback = 0.22f, delayTimeMs = 300,
                 reverbMix = 0.20f, reverbSize = 0.35f, reverbDamping = 0.62f,
@@ -1496,18 +1498,44 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             else -> next.copy(eqLowDb = 0f, eqMidDb = 0f, eqHighDb = 0f)
         }
         val scenePreset = if (current.delaySyncEnabled) eqPreset.copy(delayTimeMs = delayTimeForBpm(current.bpm, current.delayDivision)) else eqPreset
+        sceneTransitionJob?.cancel()
         updateActivePreset { scenePreset }
-        applyEffectsToEngine(scenePreset)
-        _uiState.update { state -> state.copy(
-            delayMix = scenePreset.delayMix, delayFeedback = scenePreset.delayFeedback, delayTimeMs = scenePreset.delayTimeMs,
-            reverbMix = scenePreset.reverbMix, reverbSize = scenePreset.reverbSize, reverbDamping = scenePreset.reverbDamping,
-            chorusMix = scenePreset.chorusMix, chorusRate = scenePreset.chorusRate,
-            drive = scenePreset.drive, stereoWidth = scenePreset.stereoWidth,
-            effectSceneId = scenePreset.effectSceneId,
-            statusMessage = "Cena FX ${sceneId.uppercase()} aplicada"
-        ) }
-        effectPersistJob?.cancel()
-        effectPersistJob = viewModelScope.launch { delay(150L); persistCurrentState() }
+        val from = current
+        sceneTransitionJob = viewModelScope.launch {
+            val steps = 16
+            for (step in 1..steps) {
+                val t = step.toFloat() / steps
+                val frame = scenePreset.copy(
+                    delayMix = StudioFeatureLogic.interpolate(from.delayMix, scenePreset.delayMix, t),
+                    delayFeedback = StudioFeatureLogic.interpolate(from.delayFeedback, scenePreset.delayFeedback, t),
+                    delayTimeMs = StudioFeatureLogic.interpolate(from.delayTimeMs.toFloat(), scenePreset.delayTimeMs.toFloat(), t).toInt(),
+                    reverbMix = StudioFeatureLogic.interpolate(from.reverbMix, scenePreset.reverbMix, t),
+                    reverbSize = StudioFeatureLogic.interpolate(from.reverbSize, scenePreset.reverbSize, t),
+                    reverbDamping = StudioFeatureLogic.interpolate(from.reverbDamping, scenePreset.reverbDamping, t),
+                    chorusMix = StudioFeatureLogic.interpolate(from.chorusMix, scenePreset.chorusMix, t),
+                    chorusRate = StudioFeatureLogic.interpolate(from.chorusRate, scenePreset.chorusRate, t),
+                    drive = StudioFeatureLogic.interpolate(from.drive, scenePreset.drive, t),
+                    stereoWidth = StudioFeatureLogic.interpolate(from.stereoWidth, scenePreset.stereoWidth, t),
+                    eqLowDb = StudioFeatureLogic.interpolate(from.eqLowDb, scenePreset.eqLowDb, t),
+                    eqMidDb = StudioFeatureLogic.interpolate(from.eqMidDb, scenePreset.eqMidDb, t),
+                    eqHighDb = StudioFeatureLogic.interpolate(from.eqHighDb, scenePreset.eqHighDb, t)
+                )
+                lastAudibleScenePreset = frame
+                applyEffectsToEngine(frame)
+                _uiState.update { state -> state.copy(
+                    delayMix = frame.delayMix, delayFeedback = frame.delayFeedback, delayTimeMs = frame.delayTimeMs,
+                    reverbMix = frame.reverbMix, reverbSize = frame.reverbSize, reverbDamping = frame.reverbDamping,
+                    chorusMix = frame.chorusMix, chorusRate = frame.chorusRate,
+                    drive = frame.drive, stereoWidth = frame.stereoWidth,
+                    effectSceneId = scenePreset.effectSceneId,
+                    statusMessage = if (step == steps) "Cena FX ${sceneId.uppercase()} aplicada" else "Transição FX · ${sceneId.uppercase()}"
+                ) }
+                if (step != steps) delay(25L)
+            }
+            lastAudibleScenePreset = scenePreset
+            effectPersistJob?.cancel()
+            effectPersistJob = launch { delay(150L); persistCurrentState() }
+        }
     }
 
     fun setOctaveShift(octaves: Int) {
