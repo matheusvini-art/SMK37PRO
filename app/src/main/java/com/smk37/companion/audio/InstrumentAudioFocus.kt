@@ -1,6 +1,7 @@
 package com.smk37.companion.audio
 
 import android.content.Context
+import android.content.Intent
 import android.media.AudioAttributes
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
@@ -109,7 +110,10 @@ class InstrumentAudioFocus(context: Context) {
         when (result) {
             // Reacquiring focus must not tear down a healthy stream. start() is idempotent;
             // the route signature below triggers a restart only when the physical route changed.
-            AudioManager.AUDIOFOCUS_REQUEST_GRANTED -> scheduleRouteRefresh()
+            AudioManager.AUDIOFOCUS_REQUEST_GRANTED -> {
+                startPlaybackService()
+                scheduleRouteRefresh()
+            }
             AudioManager.AUDIOFOCUS_REQUEST_DELAYED -> Log.i(TAG, "Audio focus gain delayed by Android")
             else -> Log.w(TAG, "Audio focus request was not granted: $result")
         }
@@ -126,7 +130,15 @@ class InstrumentAudioFocus(context: Context) {
         }
     }
 
-    /** Unregisters Android callbacks when the activity is destroyed. */
+    private fun startPlaybackService() {
+        val intent = Intent(appContext, AudioPlaybackService::class.java)
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) appContext.startForegroundService(intent)
+            else appContext.startService(intent)
+        }.onFailure { Log.e(TAG, "Unable to start audio foreground service", it) }
+    }
+
+    /** Unregisters callbacks when the shared audio session is closed. */
     fun release() {
         if (released) return
         released = true
@@ -138,6 +150,7 @@ class InstrumentAudioFocus(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             runCatching { audioManager.unregisterAudioDeviceCallback(deviceCallback) }
         }
+        runCatching { appContext.stopService(Intent(appContext, AudioPlaybackService::class.java)) }
         routeThread.quitSafely()
     }
 
@@ -155,11 +168,7 @@ class InstrumentAudioFocus(context: Context) {
 
     private fun listSelectableOutputs(): List<AudioDeviceInfo> =
         runCatching {
-            audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).filter {
-                it.isSink &&
-                    it.type != AudioDeviceInfo.TYPE_BLUETOOTH_A2DP &&
-                    it.type != AudioDeviceInfo.TYPE_BLUETOOTH_SCO
-            }
+            audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).filter { it.isSink }
         }.getOrDefault(emptyList())
 
     /**
@@ -206,7 +215,8 @@ class InstrumentAudioFocus(context: Context) {
             AudioDeviceInfo.TYPE_USB_DEVICE -> "USB"
             AudioDeviceInfo.TYPE_USB_HEADSET -> "Headset USB"
             AudioDeviceInfo.TYPE_USB_ACCESSORY -> "Acessório USB"
-            AudioDeviceInfo.TYPE_BLUETOOTH_A2DP -> "Bluetooth A2DP"
+            AudioDeviceInfo.TYPE_BLUETOOTH_A2DP -> "Bluetooth A2DP · pode ter atraso"
+            AudioDeviceInfo.TYPE_BLUETOOTH_SCO -> "Bluetooth mãos-livres · pode ter atraso"
             AudioDeviceInfo.TYPE_HDMI -> "HDMI"
             else -> "Saída de áudio"
         }
@@ -228,12 +238,6 @@ class InstrumentAudioFocus(context: Context) {
             it.type == manualRouteType && it.productName?.toString().orEmpty() == manualRouteName.orEmpty()
         } else null
         _selectedRoute.value = manualMatch?.let { AudioOutputRoute(it.id, it.type, routeLabel(it)) }
-        _routeStatus.value = when {
-            manualMatch != null -> "Preferida · ${routeLabel(manualMatch)}"
-            manualRouteType >= 0 -> "Preferida indisponível · fallback automático ativo"
-            else -> "Automática · rota gerenciada pelo Android"
-        }
-
         // Automatic mode leaves the Oboe device unspecified so Android can reroute
         // the live stream on USB insert/remove. Pin only a user-selected output.
         val previousPreferredId = lastPreferredDeviceId
@@ -245,6 +249,8 @@ class InstrumentAudioFocus(context: Context) {
         val activeOutputId = runCatching { engine.getOutputDeviceId() }
             .onFailure { Log.e(TAG, "Unable to inspect active audio output", it) }
             .getOrDefault(-1)
+        updateActualRouteStatus(outputs, activeOutputId, manualMatch)
+
         val manualRouteNeedsOpen = manualMatch != null && activeOutputId != manualMatch.id
         val removedManualRouteNeedsFallback =
             manualMatch == null &&
@@ -265,6 +271,24 @@ class InstrumentAudioFocus(context: Context) {
         }
     }
 
+    private fun updateActualRouteStatus(
+        outputs: List<AudioDeviceInfo>,
+        activeOutputId: Int,
+        manualMatch: AudioDeviceInfo?
+    ) {
+        val actual = outputs.firstOrNull { it.id == activeOutputId }?.let(::routeLabel)
+            ?: if (activeOutputId >= 0) "Saída de áudio #$activeOutputId" else "rota Android aguardando inicialização"
+        _routeStatus.value = when {
+            manualMatch != null && activeOutputId == manualMatch.id ->
+                "Selecionada e em uso · ${routeLabel(manualMatch)}"
+            manualMatch != null ->
+                "Preferida · ${routeLabel(manualMatch)} · aguardando abertura"
+            manualRouteType >= 0 ->
+                "Preferida indisponível · fallback automático · em uso: $actual"
+            else -> "Automática · saída em uso: $actual"
+        }
+    }
+
     private fun restartStream() {
         if (released) return
         cancelRetry()
@@ -276,6 +300,10 @@ class InstrumentAudioFocus(context: Context) {
             engine.start()
         }.onFailure { Log.e(TAG, "Audio route restart failed", it) }.getOrDefault(false)
         if (ok) {
+            val outputs = listSelectableOutputs()
+            val activeId = engine.getOutputDeviceId()
+            val manual = _selectedRoute.value?.let { selected -> outputs.firstOrNull { it.id == selected.id } }
+            updateActualRouteStatus(outputs, activeId, manual)
             Log.i(TAG, "Audio route ready; USB removal returns to Android default output")
         } else {
             scheduleRetry(restartBeforeStart = false)
@@ -292,6 +320,10 @@ class InstrumentAudioFocus(context: Context) {
             .onFailure { Log.e(TAG, "Unable to restore instrument audio", it) }
             .getOrDefault(false)
         if (started) {
+            val outputs = listSelectableOutputs()
+            val activeId = runCatching { engine.getOutputDeviceId() }.getOrDefault(-1)
+            val manual = _selectedRoute.value?.let { selected -> outputs.firstOrNull { it.id == selected.id } }
+            updateActualRouteStatus(outputs, activeId, manual)
             Log.i(TAG, "Instrument audio stream ready")
             cancelRetry()
         } else {
