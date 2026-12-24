@@ -58,8 +58,9 @@ int main() {
             TestCommand command;
             while (consumed.load(std::memory_order_acquire) < kTotal) {
                 if (!queue.tryPop(command)) {
-                    if (producersDone.load(std::memory_order_acquire) == kProducerCount &&
-                        consumed.load(std::memory_order_acquire) >= kTotal) break;
+                    // Once all producers have exited, an empty queue is final:
+                    // a lost command must fail the final consumed-count assertion.
+                    if (producersDone.load(std::memory_order_acquire) == kProducerCount) break;
                     std::this_thread::yield();
                     continue;
                 }
