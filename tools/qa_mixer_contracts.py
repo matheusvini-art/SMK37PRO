@@ -125,7 +125,7 @@ class LayerMixerContracts(unittest.TestCase):
         self.assertIn("PadEffectsSection(", stage)
         self.assertIn("onPadEffectsChange = viewModel::setPadEffects", activity)
         self.assertIn("Cada pad WAV", component)
-        self.assertIn("sem compartilhar", component)
+        self.assertIn("barramento exclusivo deste pad", component)
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
