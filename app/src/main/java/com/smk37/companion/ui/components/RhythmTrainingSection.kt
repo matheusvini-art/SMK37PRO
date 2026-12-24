@@ -36,8 +36,8 @@ fun RhythmTrainingSection(
         Row(Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("TREINO DE RITMO", color = LimeAccent, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                Text("\${bpm} BPM · \${tapCount} batidas", color = PureWhite, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                Text(if (accuracyPercent == null) "Toque quatro vezes no pulso para medir sua regularidade." else "Precisão \${accuracyPercent}% · desvio médio \${averageErrorMs ?: 0} ms", color = SoftGray, fontSize = 11.sp)
+                Text("${bpm} BPM · ${tapCount} batidas", color = PureWhite, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                Text(if (accuracyPercent == null) "Toque quatro vezes no pulso para medir sua regularidade." else "Precisão ${accuracyPercent}% · desvio médio ${averageErrorMs ?: 0} ms", color = SoftGray, fontSize = 11.sp)
             }
             Button(onClick = onTap, modifier = Modifier.heightIn(min = 56.dp)) { Text("TAP", fontWeight = FontWeight.ExtraBold, fontSize = 18.sp) }
         }

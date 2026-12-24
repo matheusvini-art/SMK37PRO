@@ -52,7 +52,7 @@ fun SongEditorSection(
             OutlinedTextField(value = preset.songKey, onValueChange = { onChange(preset.copy(songKey = it.take(8))) }, modifier = Modifier.fillMaxWidth(), label = { Text("Tom da música") }, singleLine = true)
             OutlinedTextField(value = preset.chordSheet, onValueChange = { onChange(preset.copy(chordSheet = it.take(8000))) }, modifier = Modifier.fillMaxWidth(), label = { Text("Cifra / sequência de acordes") }, minLines = 3, maxLines = 8)
             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text("Transposição: \${preset.transposeSemitones} semitons", color = PureWhite, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                Text("Transposição: ${preset.transposeSemitones} semitons", color = PureWhite, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
                 Slider(value = preset.transposeSemitones.toFloat(), onValueChange = { onChange(preset.copy(transposeSemitones = it.toInt())) }, valueRange = -12f..12f, steps = 23)
                 Text("A transposição é aplicada às notas do teclado; os pads mantêm suas notas originais.", color = SoftGray, fontSize = 11.sp)
             }
@@ -62,14 +62,14 @@ fun SongEditorSection(
                     Text("Associe cada parte a uma das oito camadas.", color = SoftGray, fontSize = 11.sp)
                 }
                 OutlinedButton(onClick = {
-                    val next = SongPart(id = UUID.randomUUID().toString(), name = "Parte \${preset.songParts.size + 1}", layerIndex = 0)
+                    val next = SongPart(id = UUID.randomUUID().toString(), name = "Parte ${preset.songParts.size + 1}", layerIndex = 0)
                     onChange(preset.copy(songParts = preset.songParts + next))
                 }, modifier = Modifier.heightIn(min = 44.dp)) { Text("ADICIONAR") }
             }
             preset.songParts.forEachIndexed { index, part ->
                 Surface(color = GraphiteSurface, shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, GraphiteBorder)) {
                     Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                        Text("PARTE \${index + 1}", color = LimeAccent, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                        Text("PARTE ${index + 1}", color = LimeAccent, fontWeight = FontWeight.Bold, fontSize = 11.sp)
                         OutlinedTextField(value = part.name, onValueChange = { value ->
                             val updated = preset.songParts.toMutableList().also { it[index] = part.copy(name = value.take(48)) }
                             onChange(preset.copy(songParts = updated))
@@ -82,7 +82,7 @@ fun SongEditorSection(
                             OutlinedButton(onClick = {
                                 val updated = preset.songParts.toMutableList().also { it[index] = part.copy(layerIndex = (part.layerIndex + 1) % 8) }
                                 onChange(preset.copy(songParts = updated))
-                            }, modifier = Modifier.weight(1f).heightIn(min = 44.dp)) { Text("CAMADA \${part.layerIndex + 1}") }
+                            }, modifier = Modifier.weight(1f).heightIn(min = 44.dp)) { Text("CAMADA ${part.layerIndex + 1}") }
                             OutlinedButton(onClick = { onChange(preset.copy(songParts = preset.songParts.filterIndexed { i, _ -> i != index })) }, modifier = Modifier.heightIn(min = 44.dp)) { Text("REMOVER") }
                         }
                     }

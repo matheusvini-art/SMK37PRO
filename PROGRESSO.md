@@ -394,3 +394,8 @@ A implementação está aguardando CI; não foi validada em SMK-37 físico.
 Adicionado histórico limitado a 30 estados do preset ativo, com coalescência de alterações próximas (400 ms) para reduzir a fragmentação durante ajustes contínuos. Os botões Desfazer/Refazer ficam no editor da música e restauram o preset completo, persistindo o estado recuperado. Histórico é mantido em memória durante a sessão; não é um histórico permanente entre reinicializações.
 
 Aguardar CI completa antes de considerar validado.
+
+
+## Correção pós-CI — interpolação do editor de música (24/12/2026)
+
+A primeira execução de contratos identificou uma expectativa incorreta no teste de Undo/Redo. Durante a correção também foi removido o escape indevido de interpolação Kotlin nos textos dinâmicos do editor de música e do treino rítmico, para que tom, BPM, contagem e nomes de parte sejam exibidos com os valores reais. A nova execução completa deve validar a correção.

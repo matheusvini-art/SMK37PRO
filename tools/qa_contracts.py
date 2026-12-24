@@ -249,8 +249,8 @@ class Smk37SourceContracts(unittest.TestCase):
         self.assertIn("fun undoPresetChange()", vm)
         self.assertIn("fun redoPresetChange()", vm)
         self.assertIn("onUndoPreset = viewModel::undoPresetChange", (ROOT / "app/src/main/java/com/smk37/companion/MainActivity.kt").read_text(encoding="utf-8"))
-        self.assertIn("onUndo = onUndo", editor)
-        self.assertIn("onRedo = onRedo", editor)
+        self.assertIn("onClick = onUndo", editor)
+        self.assertIn("onClick = onRedo", editor)
 
     def test_effect_scene_transitions_are_interpolated_and_cancellable(self):
         vm = read("ui/MainViewModel.kt")
