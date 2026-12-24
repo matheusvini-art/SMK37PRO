@@ -614,9 +614,7 @@ bool AudioEngine::start() {
     const size_t delayFrames = static_cast<size_t>(std::max(16, mSampleRate * 95 / 100));
     const size_t reverbLineFrames = static_cast<size_t>(std::max(16, mSampleRate * 30 / 100));
     const size_t layerChorusBufferFrames = static_cast<size_t>(std::max(16, mSampleRate / 20));
-    for (int layer = 0; layer < NUM_LAYERS; ++layer) {
-        mLayerRenderBuffers[layer].assign(scratchFrames * 2u, 0.0f);
-        auto& fx = mLayerFx[layer];
+    const auto initializeInsertFx = [&](LayerFxState& fx) {
         fx.delayBuffer.assign(delayFrames * 2u, 0.0f);
         fx.reverbBuffer.assign(reverbLineFrames * 2u * 4u, 0.0f);
         fx.chorusBuffer.assign(layerChorusBufferFrames * 2u, 0.0f);
@@ -630,6 +628,14 @@ bool AudioEngine::start() {
         fx.eqLowGainCurrent = 1.0f;
         fx.eqMidGainCurrent = 1.0f;
         fx.eqHighGainCurrent = 1.0f;
+    };
+    for (int layer = 0; layer < NUM_LAYERS; ++layer) {
+        mLayerRenderBuffers[layer].assign(scratchFrames * 2u, 0.0f);
+        initializeInsertFx(mLayerFx[layer]);
+    }
+    for (int pad = 0; pad < NUM_PADS; ++pad) {
+        mPadRenderBuffers[pad].assign(scratchFrames * 2u, 0.0f);
+        initializeInsertFx(mPadFx[pad]);
     }
 
     // Two bursts are Oboe's usual low-latency starting point. The previous
@@ -977,6 +983,27 @@ void AudioEngine::setLayerEffects(int layerIndex, float delayMix, float delayFee
                                   float eqLowDb, float eqMidDb, float eqHighDb) {
     if (layerIndex < 0 || layerIndex >= NUM_LAYERS) return;
     auto& fx = mLayerFx[layerIndex];
+    fx.delayMix.store(std::clamp(delayMix, 0.0f, 0.75f), std::memory_order_relaxed);
+    fx.delayFeedback.store(std::clamp(delayFeedback, 0.0f, 0.82f), std::memory_order_relaxed);
+    fx.delayTimeMs.store(std::clamp(delayTimeMs, 80, 900), std::memory_order_relaxed);
+    fx.reverbMix.store(std::clamp(reverbMix, 0.0f, 0.65f), std::memory_order_relaxed);
+    fx.reverbSize.store(std::clamp(reverbSize, 0.0f, 1.0f), std::memory_order_relaxed);
+    fx.reverbDamping.store(std::clamp(reverbDamping, 0.0f, 1.0f), std::memory_order_relaxed);
+    fx.chorusMix.store(std::clamp(chorusMix, 0.0f, 0.5f), std::memory_order_relaxed);
+    fx.chorusRate.store(std::clamp(chorusRate, 0.10f, 2.50f), std::memory_order_relaxed);
+    fx.drive.store(std::clamp(drive, 0.0f, 0.75f), std::memory_order_relaxed);
+    fx.stereoWidth.store(std::clamp(stereoWidth, 0.65f, 1.35f), std::memory_order_relaxed);
+    fx.eqLowDb.store(std::clamp(eqLowDb, -9.0f, 9.0f), std::memory_order_relaxed);
+    fx.eqMidDb.store(std::clamp(eqMidDb, -9.0f, 9.0f), std::memory_order_relaxed);
+    fx.eqHighDb.store(std::clamp(eqHighDb, -9.0f, 9.0f), std::memory_order_relaxed);
+}
+
+void AudioEngine::setPadEffects(int padIndex, float delayMix, float delayFeedback, int delayTimeMs,
+                                float reverbMix, float reverbSize, float reverbDamping,
+                                float chorusMix, float chorusRate, float drive, float stereoWidth,
+                                float eqLowDb, float eqMidDb, float eqHighDb) {
+    if (padIndex < 0 || padIndex >= NUM_PADS) return;
+    auto& fx = mPadFx[padIndex];
     fx.delayMix.store(std::clamp(delayMix, 0.0f, 0.75f), std::memory_order_relaxed);
     fx.delayFeedback.store(std::clamp(delayFeedback, 0.0f, 0.82f), std::memory_order_relaxed);
     fx.delayTimeMs.store(std::clamp(delayTimeMs, 80, 900), std::memory_order_relaxed);
@@ -1362,9 +1389,17 @@ void AudioEngine::resetAftertouch() {
     }
 }
 
-void AudioEngine::renderPadVoices(float* stereoOut, int32_t numFrames) {
+void AudioEngine::renderPadVoices(std::array<std::vector<float>, NUM_PADS>& padBuffers, int32_t numFrames) {
     for (auto& voice : mPadVoices) {
         if (!voice.active) continue;
+        if (voice.padIndex < 0 || voice.padIndex >= NUM_PADS) {
+            voice.active = false;
+            continue;
+        }
+        auto& padBuffer = padBuffers[voice.padIndex];
+        const size_t requiredSamples = static_cast<size_t>(numFrames) * 2u;
+        if (requiredSamples > padBuffer.size()) continue;
+        float* padOut = padBuffer.data();
         const WavSampleBuffer& sample = mPadSamples[voice.padIndex];
         if (!sample.valid || sample.samples.empty()) {
             voice.active = false;
@@ -1405,8 +1440,8 @@ void AudioEngine::renderPadVoices(float* stereoOut, int32_t numFrames) {
                 left = sample.samples[voice.frameCursor * sample.numChannels] * voice.gain * releaseGain * aftertouchGain;
                 right = sample.samples[voice.frameCursor * sample.numChannels + 1] * voice.gain * releaseGain * aftertouchGain;
             }
-            stereoOut[f * 2] += left;
-            stereoOut[f * 2 + 1] += right;
+            padOut[f * 2] += left;
+            padOut[f * 2 + 1] += right;
             voice.frameCursor++;
         }
     }
@@ -1544,9 +1579,8 @@ void AudioEngine::recordingWriterLoop() {
     }
 }
 
-void AudioEngine::renderLayerEffects(int layerIndex, float* stereo, int32_t numFrames) {
-    if (layerIndex < 0 || layerIndex >= NUM_LAYERS || !stereo || numFrames <= 0) return;
-    auto& fx = mLayerFx[layerIndex];
+void AudioEngine::renderInsertEffects(LayerFxState& fx, float* stereo, int32_t numFrames) {
+    if (!stereo || numFrames <= 0) return;
     const size_t delayCapacity = fx.delayBuffer.size() / 2u;
     const size_t reverbLineCapacity = fx.reverbBuffer.size() / 8u;
     const size_t chorusCapacity = fx.chorusBuffer.size() / 2u;
@@ -1749,7 +1783,7 @@ oboe::DataCallbackResult AudioEngine::onAudioReady(
             }
 
             tsf_render_float(synth, scratch.data(), numFrames, 0);
-            renderLayerEffects(layer, scratch.data(), numFrames);
+            renderInsertEffects(mLayerFx[layer], scratch.data(), numFrames);
             for (size_t sample = 0; sample < requiredSamples; ++sample) {
                 out[sample] += scratch[sample] * channelAftertouchGain;
             }
@@ -1763,10 +1797,9 @@ oboe::DataCallbackResult AudioEngine::onAudioReady(
         if (mTsf) tsf_render_float(mTsf, out, numFrames, 1);
     }
 
-    // 2. Mix active WAV drum pad voices
-    renderPadVoices(out, numFrames);
-
-    // 3. Apply master volume and soft saturation limiter
+    // 2. The legacy master bus below processes only the melodic mix.
+    // WAV pads are added later from isolated per-pad buses, preventing
+    // keyboard delay/reverb from bleeding into dry pads.
     const float master = mMasterVolume.load();
     for (int32_t i = 0; i < totalSamples; ++i) {
         float s = out[i] * master;
@@ -1914,7 +1947,38 @@ oboe::DataCallbackResult AudioEngine::onAudioReady(
         mEqHighGainCurrent = eqHighGainCurrent;
     }
 
-    // Tap the final digital mix (SoundFont + WAV pads + master level + effects), before it leaves Oboe.
+    // Render each WAV pad through its own insert FX state after the melodic
+    // master bus. No insert buffer or scratch memory is allocated in this callback.
+    const float padMaster = mMasterVolume.load(std::memory_order_relaxed);
+    for (auto& padBuffer : mPadRenderBuffers) {
+        if (static_cast<size_t>(totalSamples) <= padBuffer.size()) {
+            std::fill_n(padBuffer.data(), totalSamples, 0.0f);
+        }
+    }
+    renderPadVoices(mPadRenderBuffers, numFrames);
+    for (int pad = 0; pad < NUM_PADS; ++pad) {
+        auto& padBuffer = mPadRenderBuffers[pad];
+        if (static_cast<size_t>(totalSamples) > padBuffer.size()) continue;
+        auto& fx = mPadFx[pad];
+        const bool fxEnabled =
+            fx.delayMix.load(std::memory_order_relaxed) > 0.0001f ||
+            fx.reverbMix.load(std::memory_order_relaxed) > 0.0001f ||
+            fx.chorusMix.load(std::memory_order_relaxed) > 0.0001f ||
+            fx.drive.load(std::memory_order_relaxed) > 0.0001f ||
+            std::abs(fx.stereoWidth.load(std::memory_order_relaxed) - 1.0f) > 0.0001f ||
+            std::abs(fx.eqLowDb.load(std::memory_order_relaxed)) > 0.0001f ||
+            std::abs(fx.eqMidDb.load(std::memory_order_relaxed)) > 0.0001f ||
+            std::abs(fx.eqHighDb.load(std::memory_order_relaxed)) > 0.0001f;
+        if (fxEnabled) renderInsertEffects(fx, padBuffer.data(), numFrames);
+        for (int sample = 0; sample < totalSamples; ++sample) {
+            out[sample] += padBuffer[static_cast<size_t>(sample)] * padMaster;
+        }
+    }
+    for (int sample = 0; sample < totalSamples; ++sample) {
+        out[sample] = std::tanh(out[sample]);
+    }
+
+    // Tap the final digital mix (SoundFont + isolated WAV pad buses + master level + effects).
     enqueueRecordingSamples(out, totalSamples);
 
     mAudioCallbackActive.store(false, std::memory_order_release);
