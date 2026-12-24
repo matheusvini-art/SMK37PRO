@@ -1122,49 +1122,52 @@ void AudioEngine::triggerPad(int padIndex, int velocity) {
 }
 
 void AudioEngine::noteOn(int channel, int note, int velocity) {
+    if (channel < 0 || channel > 15 || note < 0 || note > 127) return;
     if (velocity <= 0) {
         noteOff(channel, note);
         return;
     }
-    if (channel < 0 || channel > 15 || note < 0 || note > 127) return;
+    enqueueAudioCommand({AudioCommandType::NoteOn, channel, note, velocity});
+}
 
-    const int padChannel = mPadMidiChannel.load();
+void AudioEngine::noteOff(int channel, int note) {
+    if (channel < 0 || channel > 15 || note < 0 || note > 127) return;
+    enqueueAudioCommand({AudioCommandType::NoteOff, channel, note, 0}, true);
+}
+
+void AudioEngine::processNoteOn(int channel, int note, int velocity) noexcept {
+    if (channel < 0 || channel > 15 || note < 0 || note > 127 || velocity <= 0) return;
+
+    const int padChannel = mPadMidiChannel.load(std::memory_order_relaxed);
     if (channel == padChannel) {
         static constexpr int kPadMidiOffsets[NUM_PADS] = {
             4, 5, 6, 7, 12, 13, 14, 15,
             0, 1, 2, 3, 8, 9, 10, 11
         };
-        const int midiOffset = note - mPadBaseNote.load();
+        const int midiOffset = note - mPadBaseNote.load(std::memory_order_relaxed);
         int padIndex = -1;
         for (int i = 0; i < NUM_PADS; ++i) {
             if (kPadMidiOffsets[i] == midiOffset) { padIndex = i; break; }
         }
-        bool hasSample = false;
+
         if (padIndex >= 0 && padIndex < NUM_PADS) {
             mPadAftertouchValues[padIndex].store(0, std::memory_order_release);
-            std::lock_guard<std::mutex> padLock(mPadMutex);
-            hasSample = mPadSamples[padIndex].valid;
-        }
-        if (hasSample) {
-            triggerPad(padIndex, velocity);
-            return;
+            if (mPadSamples[padIndex].valid) {
+                triggerPad(padIndex, velocity);
+                return;
+            }
         }
 
         // No WAV loaded? Play the matching note from the SF2 percussion bank.
-        // Do not silence the SMK-37 pads merely because a custom WAV is absent.
+        // The callback is the sole owner of all TinySoundFont runtime calls.
         const float velFloat = std::clamp(static_cast<float>(velocity) / 127.0f, 0.0f, 1.0f);
         int drumNote = note;
-        const int selectedKit = mCurrentBuiltinKit.load();
+        const int selectedKit = mCurrentBuiltinKit.load(std::memory_order_relaxed);
         if (padIndex >= 0 && selectedKit == 16) {
-            // General MIDI Latin percussion notes 60–75: bongos, congas,
-            // timbales, agogos, cabasa, maracas, whistles, guiro and claves.
             drumNote = 60 + padIndex;
         } else if (padIndex >= 0 && selectedKit >= 7 && selectedKit <= 17) {
-            // Keep the physical 4x4 pad order aligned with GM drum labels,
-            // regardless of the MIDI note numbers sent by the controller.
             drumNote = 36 + padIndex;
         }
-        std::lock_guard<std::mutex> synthLock(mSynthMutex);
         if (mTsf) {
             applyPadDrumProgramLocked(channel);
             tsf_channel_note_on(mTsf, channel, drumNote, velFloat);
@@ -1172,40 +1175,34 @@ void AudioEngine::noteOn(int channel, int note, int velocity) {
         return;
     }
 
-    const int transposed = std::clamp(note + (mOctaveShift.load() * 12), 0, 127);
+    const int transposed = std::clamp(note + (mOctaveShift.load(std::memory_order_relaxed) * 12), 0, 127);
     const float velFloat = std::clamp(static_cast<float>(velocity) / 127.0f, 0.0f, 1.0f);
-    std::lock_guard<std::mutex> synthLock(mSynthMutex);
-    if (mTsf) {
-        // Every keyboard note feeds the eight independent performance layers.
-        // Their channel volumes are driven individually by the SMK-37 faders.
-        for (int layer = 0; layer < NUM_LAYERS; ++layer) {
-            const int layerNote = std::clamp(
-                transposed + (mLayerOctaveShifts[layer].load() * 12), 0, 127
-            );
-            mLayerLastNotes[layer][note] = layerNote;
-            if (mLayerTsfs[layer]) tsf_channel_note_on(mLayerTsfs[layer], 0, layerNote, velFloat);
-        }
+    for (int layer = 0; layer < NUM_LAYERS; ++layer) {
+        const int layerNote = std::clamp(
+            transposed + (mLayerOctaveShifts[layer].load(std::memory_order_relaxed) * 12), 0, 127
+        );
+        mLayerLastNotes[layer][note] = layerNote;
+        if (mLayerTsfs[layer]) tsf_channel_note_on(mLayerTsfs[layer], 0, layerNote, velFloat);
     }
 }
 
-void AudioEngine::noteOff(int channel, int note) {
+void AudioEngine::processNoteOff(int channel, int note) noexcept {
     if (channel < 0 || channel > 15 || note < 0 || note > 127) return;
-    if (channel == mPadMidiChannel.load()) {
+    if (channel == mPadMidiChannel.load(std::memory_order_relaxed)) {
         static constexpr int kPadMidiOffsets[NUM_PADS] = {
             4, 5, 6, 7, 12, 13, 14, 15,
             0, 1, 2, 3, 8, 9, 10, 11
         };
-        const int midiOffset = note - mPadBaseNote.load();
+        const int midiOffset = note - mPadBaseNote.load(std::memory_order_relaxed);
         int padIndex = -1;
         for (int i = 0; i < NUM_PADS; ++i) {
             if (kPadMidiOffsets[i] == midiOffset) { padIndex = i; break; }
         }
         if (padIndex >= 0 && padIndex < NUM_PADS) {
             mPadAftertouchValues[padIndex].store(0, std::memory_order_release);
-            std::lock_guard<std::mutex> padLock(mPadMutex);
             if (mPadSamples[padIndex].valid) {
-                const int mode = mPadPlaybackModes[padIndex].load();
-                if ((mode == 1) || (mCurrentBuiltinKit.load() == 5)) {
+                const int mode = mPadPlaybackModes[padIndex].load(std::memory_order_relaxed);
+                if ((mode == 1) || (mCurrentBuiltinKit.load(std::memory_order_relaxed) == 5)) {
                     for (auto& voice : mPadVoices) {
                         if (voice.active && voice.padIndex == padIndex && voice.held) {
                             voice.held = false;
@@ -1218,13 +1215,12 @@ void AudioEngine::noteOff(int channel, int note) {
             }
         }
         int drumNote = note;
-        const int selectedKit = mCurrentBuiltinKit.load();
+        const int selectedKit = mCurrentBuiltinKit.load(std::memory_order_relaxed);
         if (padIndex >= 0 && selectedKit == 16) {
             drumNote = 60 + padIndex;
         } else if (padIndex >= 0 && selectedKit >= 7 && selectedKit <= 17) {
             drumNote = 36 + padIndex;
         }
-        std::lock_guard<std::mutex> synthLock(mSynthMutex);
         if (mTsf) {
             applyPadDrumProgramLocked(channel);
             tsf_channel_note_off(mTsf, channel, drumNote);
@@ -1232,18 +1228,107 @@ void AudioEngine::noteOff(int channel, int note) {
         return;
     }
 
-    const int transposed = std::clamp(note + (mOctaveShift.load() * 12), 0, 127);
-    std::lock_guard<std::mutex> synthLock(mSynthMutex);
-    if (mTsf) {
+    const int transposed = std::clamp(note + (mOctaveShift.load(std::memory_order_relaxed) * 12), 0, 127);
+    for (int layer = 0; layer < NUM_LAYERS; ++layer) {
+        const int lastNote = mLayerLastNotes[layer][note];
+        const int layerNote = lastNote >= 0 ? lastNote : std::clamp(
+            transposed + (mLayerOctaveShifts[layer].load(std::memory_order_relaxed) * 12), 0, 127
+        );
+        if (mLayerTsfs[layer]) tsf_channel_note_off(mLayerTsfs[layer], 0, layerNote);
+        mLayerLastNotes[layer][note] = -1;
+    }
+}
+
+void AudioEngine::processControlChange(int channel, int controller, int value) noexcept {
+    if (!mTsf || channel < 0 || channel > 15) return;
+    if (channel == mPadMidiChannel.load(std::memory_order_relaxed)) {
+        tsf_channel_midi_control(mTsf, channel, controller, value);
+    } else {
         for (int layer = 0; layer < NUM_LAYERS; ++layer) {
-            const int lastNote = mLayerLastNotes[layer][note];
-            const int layerNote = lastNote >= 0 ? lastNote : std::clamp(
-                transposed + (mLayerOctaveShifts[layer].load() * 12), 0, 127
-            );
-            if (mLayerTsfs[layer]) tsf_channel_note_off(mLayerTsfs[layer], 0, layerNote);
-            mLayerLastNotes[layer][note] = -1;
+            if (mLayerTsfs[layer]) tsf_channel_midi_control(mLayerTsfs[layer], 0, controller, value);
         }
     }
+}
+
+void AudioEngine::processAllNotesOff() noexcept {
+    resetAftertouch();
+    if (mTsf) tsf_note_off_all(mTsf);
+    for (auto* synth : mLayerTsfs) if (synth) tsf_note_off_all(synth);
+    for (auto& layerNotes : mLayerLastNotes) layerNotes.fill(-1);
+
+    const bool ambientKit = (mCurrentBuiltinKit.load(std::memory_order_relaxed) == 5);
+    for (auto& voice : mPadVoices) {
+        if (ambientKit && voice.active && (voice.held || voice.releaseFrames > 0)) {
+            voice.held = false;
+            voice.releaseFrames = static_cast<int>(mSampleRate * 4.5);
+            voice.releaseTotalFrames = voice.releaseFrames;
+        } else {
+            voice.active = false;
+            voice.frameCursor = 0;
+            voice.releaseFrames = 0;
+            voice.releaseTotalFrames = 0;
+            voice.attackFrames = 0;
+        }
+    }
+}
+
+void AudioEngine::processAmbientRelease() noexcept {
+    for (auto& voice : mPadVoices) {
+        if (voice.active && voice.held) {
+            voice.held = false;
+            voice.releaseFrames = std::max(1, static_cast<int>(mSampleRate * 0.85f));
+            voice.releaseTotalFrames = voice.releaseFrames;
+        }
+    }
+}
+
+void AudioEngine::processAudioCommands() noexcept {
+    if (mEmergencyAllNotesOff.exchange(false, std::memory_order_acq_rel)) {
+        processAllNotesOff();
+    }
+    if (mAmbientReleaseRequested.exchange(false, std::memory_order_acq_rel)) {
+        processAmbientRelease();
+    }
+
+    // Bound work per callback so a busy MIDI producer cannot starve audio render.
+    constexpr int kMaxCommandsPerCallback = 256;
+    AudioCommand command;
+    for (int processed = 0; processed < kMaxCommandsPerCallback &&
+         mAudioCommandQueue.tryPop(command); ++processed) {
+        switch (command.type) {
+            case AudioCommandType::NoteOn:
+                processNoteOn(command.channel, command.data1, command.data2);
+                break;
+            case AudioCommandType::NoteOff:
+                processNoteOff(command.channel, command.data1);
+                break;
+            case AudioCommandType::ControlChange:
+                processControlChange(command.channel, command.data1, command.data2);
+                break;
+            case AudioCommandType::AllNotesOff:
+                processAllNotesOff();
+                break;
+        }
+    }
+}
+
+void AudioEngine::controlChange(int channel, int controller, int value) {
+    if (channel < 0 || channel > 15 || controller < 0 || controller > 127) return;
+    const int safeValue = std::clamp(value, 0, 127);
+
+    // TinySoundFont does not implement SF2 modulators; CC1 drives a dedicated
+    // vibrato LFO. All other channel controls, including sustain CC64, are
+    // serialized through the lock-free audio command queue.
+    if (controller == 1) {
+        mModulationValue.store(safeValue, std::memory_order_release);
+        return;
+    }
+    enqueueAudioCommand({AudioCommandType::ControlChange, channel, controller, safeValue});
+}
+
+void AudioEngine::allNotesOff() {
+    resetAftertouch();
+    enqueueAudioCommand({AudioCommandType::AllNotesOff, 0, 0, 0}, true);
 }
 
 void AudioEngine::setPitchBend(int value) {
