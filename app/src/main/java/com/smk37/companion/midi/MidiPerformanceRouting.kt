@@ -9,4 +9,8 @@ object MidiPerformanceRouting {
 
     fun shouldForwardControlChange(controller: Int): Boolean =
         controller == SUSTAIN_CC
+
+    /** Preserve the complete unsigned 14-bit MIDI pitch-wheel range. */
+    fun normalizePitchBend(value: Int): Int =
+        value.coerceIn(0, 16_383)
 }
