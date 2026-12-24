@@ -92,7 +92,7 @@ fun StageScreen(
     onKeyUp: (Int) -> Unit,
     onTriggerPad: (Int) -> Unit,
     onReleasePad: (Int) -> Unit,
-    onUpdatePadSettings: (Int, String, Float, Float, Boolean) -> Unit,
+    onUpdatePadSettings: (Int, String, Float, Float, Boolean, LayerFxPreset) -> Unit,
     onPickWavForPad: (Int) -> Unit,
     onImportWavPack: () -> Unit,
     onPadVolumeChange: (Int, Float) -> Unit,
@@ -419,6 +419,7 @@ fun StageScreen(
                                         DrumPadGrid(
                                             landscapeLayout = landscapeLayout,
                                             showKitManagement = false,
+                                            showPadEditor = true,
                                             pads = preset.pads,
                                             lastTriggeredPad = uiState.lastTriggeredPad,
                                             activePadFlashes = uiState.activePadFlashes,
