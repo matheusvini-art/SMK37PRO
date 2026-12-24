@@ -394,6 +394,30 @@ Java_com_smk37_companion_audio_NativeAudioEngine_nativeSetPitchBend(
 }
 
 JNIEXPORT void JNICALL
+Java_com_smk37_companion_audio_NativeAudioEngine_nativeSetChannelAftertouch(
+    JNIEnv* /*env*/, jobject /*thiz*/, jlong handle, jint channel, jint pressure
+) {
+    AudioEngine* engine = getEngine(handle);
+    if (engine) engine->setChannelAftertouch(channel, pressure);
+}
+
+JNIEXPORT void JNICALL
+Java_com_smk37_companion_audio_NativeAudioEngine_nativeSetPadAftertouch(
+    JNIEnv* /*env*/, jobject /*thiz*/, jlong handle, jint padIndex, jint pressure
+) {
+    AudioEngine* engine = getEngine(handle);
+    if (engine) engine->setPadAftertouch(padIndex, pressure);
+}
+
+JNIEXPORT void JNICALL
+Java_com_smk37_companion_audio_NativeAudioEngine_nativeResetAftertouch(
+    JNIEnv* /*env*/, jobject /*thiz*/, jlong handle
+) {
+    AudioEngine* engine = getEngine(handle);
+    if (engine) engine->resetAftertouch();
+}
+
+JNIEXPORT void JNICALL
 Java_com_smk37_companion_audio_NativeAudioEngine_nativeControlChange(
     JNIEnv* /*env*/, jobject /*thiz*/, jlong handle, jint channel, jint controller, jint value
 ) {
