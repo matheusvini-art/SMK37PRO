@@ -173,6 +173,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 if (connected) {
                     maybeStartStartupRgbAnimation()
                 } else {
+                    // Do not leave notes detuned if the controller is unplugged
+                    // while its pitch wheel is away from the neutral position.
+                    audioEngine.setPitchBend(8192)
                     startupAnimationDoneForConnection = false
                     stopRgbAnimations(clearQueue = true)
                 }
