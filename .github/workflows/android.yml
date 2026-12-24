@@ -32,6 +32,11 @@ on:
       - "tools/**"
   workflow_dispatch:
     inputs:
+      build_test_apk:
+        description: "Gerar o APK candidato somente depois da implementação integrada e QA automatizado"
+        required: true
+        default: false
+        type: boolean
       publish_release:
         description: "Gerar e publicar o APK final assinado (somente após todos os testes)"
         required: true
@@ -137,7 +142,10 @@ jobs:
   build-final-test-apk:
     name: Gerar APK de teste instalável (assinatura automática)
     needs: verify
-    if: github.ref == 'refs/heads/smk37-professional-qa-20261223'
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      inputs.build_test_apk == true &&
+      github.ref == 'refs/heads/smk37-professional-qa-20261223'
     runs-on: ubuntu-latest
     permissions:
       contents: read
