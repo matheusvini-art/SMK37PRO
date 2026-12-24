@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -113,7 +114,7 @@ fun TopConnectionBar(
                             border = BorderStroke(1.dp, if (isMidiConnected) MidiOnline.copy(alpha = 0.42f) else GraphiteBorder)
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = if (phone) 10.dp else 13.dp, vertical = 9.dp),
+                                modifier = Modifier.heightIn(min = 48.dp).padding(horizontal = if (phone) 10.dp else 13.dp, vertical = 9.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
@@ -186,7 +187,7 @@ fun TopConnectionBar(
                         shape = RoundedCornerShape(12.dp),
                         border = BorderStroke(1.dp, GraphiteBorder)
                     ) {
-                        Text(if (activePreset.isFavorite) "★" else "☆", color = if (activePreset.isFavorite) LimeAccent else SoftGray, modifier = Modifier.padding(horizontal = 11.dp, vertical = 12.dp), style = MaterialTheme.typography.titleMedium)
+                        Text(if (activePreset.isFavorite) "★" else "☆", color = if (activePreset.isFavorite) LimeAccent else SoftGray, modifier = Modifier.heightIn(min = 48.dp).padding(horizontal = 11.dp, vertical = 12.dp), style = MaterialTheme.typography.titleMedium)
                     }
                     Box {
                         Surface(
@@ -195,7 +196,7 @@ fun TopConnectionBar(
                             shape = RoundedCornerShape(12.dp),
                             border = BorderStroke(1.dp, GraphiteBorder)
                         ) {
-                            Icon(Icons.Default.ContentCopy, contentDescription = "Ações da cena", tint = SoftGray, modifier = Modifier.padding(12.dp).size(17.dp))
+                            Icon(Icons.Default.ContentCopy, contentDescription = "Ações da cena", tint = SoftGray, modifier = Modifier.heightIn(min = 48.dp).padding(12.dp).size(17.dp))
                         }
                         DropdownMenu(expanded = actionsExpanded, onDismissRequest = { actionsExpanded = false }) {
                             DropdownMenuItem(text = { Text("Duplicar cena") }, onClick = { actionsExpanded = false; onDuplicatePreset() })

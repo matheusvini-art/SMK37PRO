@@ -217,6 +217,11 @@ class Smk37SourceContracts(unittest.TestCase):
         self.assertIn("CATÁLOGO DE INSTRUMENTOS", synth)
         self.assertIn("Camadas 1–4", mixer)
 
+    def test_mobile_header_actions_keep_accessible_touch_targets(self):
+        top_bar = read("ui/components/TopConnectionBar.kt")
+        self.assertIn("Modifier.heightIn(min = 48.dp)", top_bar)
+        self.assertIn("import androidx.compose.foundation.layout.heightIn", top_bar)
+
     def test_compose_workspace_helpers_are_top_level_and_well_typed(self):
         rgb = read("ui/RgbControlScreen.kt")
         navigation = read("ui/WorkspaceNavigation.kt")
