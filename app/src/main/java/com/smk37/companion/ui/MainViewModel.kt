@@ -17,6 +17,10 @@ import com.smk37.companion.data.PresetDataStore
 import com.smk37.companion.data.FaderLayerAssignments
 import com.smk37.companion.data.LayerMixerRules
 import com.smk37.companion.data.LayerFxPreset
+import com.smk37.companion.data.StudioPreferences
+import com.smk37.companion.data.FaderCurve
+import com.smk37.companion.data.PedalAction
+import com.smk37.companion.data.StudioFeatureLogic
 import com.smk37.companion.midi.MidiController
 import com.smk37.companion.midi.MidiDeviceUi
 import com.smk37.companion.midi.MidiEvent
@@ -108,7 +112,8 @@ data class MainUiState(
     val sequencerStep: Int = -1,
     val midiEventLog: List<String> = emptyList(),
     val isMidiRecording: Boolean = false,
-    val midiRecordedEventCount: Int = 0
+    val midiRecordedEventCount: Int = 0,
+    val studioPreferences: StudioPreferences = StudioPreferences()
 ) {
     val activePreset: CompanionPreset
         get() = presets.firstOrNull { it.id == activePresetId }
@@ -222,6 +227,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             dataStore.onboardingCompleteFlow.collectLatest { complete ->
                 _uiState.update { it.copy(onboardingComplete = complete) }
+            }
+        }
+
+        viewModelScope.launch {
+            dataStore.studioPreferencesFlow.collectLatest { preferences ->
+                _uiState.update { it.copy(studioPreferences = preferences.normalized()) }
             }
         }
 
@@ -1801,6 +1812,47 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun setStudioPreferences(preferences: StudioPreferences) {
+        val normalized = preferences.normalized()
+        val previous = _uiState.value.studioPreferences
+        if (previous == normalized) return
+        _uiState.update { it.copy(studioPreferences = normalized) }
+        viewModelScope.launch { dataStore.saveStudioPreferences(normalized) }
+        if (!previous.energySaver && normalized.energySaver) {
+            stopRgbAnimations(clearQueue = true)
+            if (_uiState.value.isMidiConnected) pushCurrentRgbStateToDevice()
+        } else if (previous.energySaver && !normalized.energySaver) {
+            if (_uiState.value.isMidiConnected && isAnimatedRgbMode(_uiState.value.activePreset.rgbMode)) startRgbModeAnimation()
+        }
+    }
+
+    private fun setPhysicalFaderVolume(faderIndex: Int, rawValue: Int) {
+        if (faderIndex !in 0..3) return
+        val state = _uiState.value
+        val targetLayer = state.faderLayerTargets.getOrNull(faderIndex) ?: faderIndex
+        val curve = state.studioPreferences.faderCurves.getOrNull(faderIndex) ?: FaderCurve.LINEAR
+        val shaped = FaderCurve.apply(rawValue, curve)
+        setPerformanceLayerVolume(targetLayer, (shaped * 127f).toInt().coerceIn(0, 127))
+    }
+
+    private fun applyConfiguredPedal(channel: Int, rawValue: Int) {
+        val preferences = _uiState.value.studioPreferences
+        val value = rawValue.coerceIn(0, 127)
+        when (preferences.pedalAction) {
+            PedalAction.SUSTAIN -> audioEngine.controlChange(channel, 64, value)
+            PedalAction.MASTER_VOLUME -> setMasterVolume(value / 127f)
+            PedalAction.MODULATION -> {
+                audioEngine.controlChange(channel, 1, value)
+                _uiState.update { it.copy(modulationValue = value, lastMidiInputMessage = "Pedal · modulação $value/127") }
+            }
+            PedalAction.AMBIENCE -> setAmbienceEnabled(value >= 64)
+            PedalAction.LAYER_VOLUME -> setPerformanceLayerVolume(_uiState.value.patchTargetLayer, value)
+        }
+        if (preferences.pedalAction != PedalAction.MODULATION) {
+            _uiState.update { it.copy(lastMidiInputMessage = "Pedal · CC ${preferences.pedalCcNumber} · ${preferences.pedalAction} · $value/127") }
+        }
+    }
+
     fun setBpm(bpm: Int) {
         val clamped = bpm.coerceIn(40, 240)
         val current = _uiState.value.activePreset
@@ -1885,6 +1937,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private fun isAnimatedRgbMode(mode: RgbLightingMode): Boolean = mode.isAnimated
 
     private fun maybeStartStartupRgbAnimation() {
+        if (_uiState.value.studioPreferences.energySaver) return
         if (!_uiState.value.isMidiConnected || _uiState.value.presets.isEmpty()) return
         if (startupAnimationDoneForConnection || startupRgbJob?.isActive == true) return
         startupAnimationDoneForConnection = true
@@ -2245,6 +2298,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun startRgbModeAnimation() {
+        if (_uiState.value.studioPreferences.energySaver) return
         if (!_uiState.value.isMidiConnected) return
         val mode = _uiState.value.activePreset.rgbMode
         if (!isAnimatedRgbMode(mode)) return
@@ -2456,6 +2510,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         when (event) {
             is MidiEvent.NoteOn -> {
                 val state = _uiState.value
+                val calibratedVelocity = StudioFeatureLogic.calibrateVelocity(event.velocity, state.studioPreferences.velocitySensitivity, state.studioPreferences.velocityOffset)
+                val performanceNote = StudioFeatureLogic.transposeMidiNote(event.note, state.activePreset.transposeSemitones)
                 val binding = "NOTE:${event.channel}:${event.note}"
                 _uiState.update { it.copy(lastMidiInputMessage = "Nota ON ${event.note} · CH ${event.channel + 1} · vel ${event.velocity}") }
                 when {
@@ -2471,7 +2527,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         val padIdx = if (event.channel == state.padMidiChannel - 1)
                             Smk37RgbProtocol.padIndexForMidiNote(event.note, state.padBaseNote) else -1
                         if (padIdx in 0 until Smk37RgbProtocol.PAD_COUNT) {
-                            audioEngine.noteOn(event.channel, event.note, event.velocity)
+                            audioEngine.noteOn(event.channel, event.note, calibratedVelocity)
                             val pad = state.activePreset.pads.firstOrNull { it.padIndex == padIdx }
                             val mode = pad?.playbackMode ?: "ONE_SHOT"
                             if (mode == "LOOP") {
@@ -2487,7 +2543,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                                 if (state.rgbModeIsTouchReactive() && state.isMidiConnected) flashPhysicalPad(padIdx, hold = hold)
                             }
                         } else {
-                            performanceNoteOn(event.channel, event.note, event.velocity)
+                            performanceNoteOn(event.channel, performanceNote, calibratedVelocity)
                         }
                     }
                 }
@@ -2514,18 +2570,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                             val mode = state.activePreset.pads.firstOrNull { it.padIndex == padIdx }?.playbackMode ?: "ONE_SHOT"
                             if (mode == "HOLD" || state.activePreset.padKitId == "chromatic_pad") releasePadFeedback(padIdx)
                         } else {
-                            performanceNoteOff(event.channel, event.note)
+                            val performanceNote = StudioFeatureLogic.transposeMidiNote(event.note, state.activePreset.transposeSemitones)
+                            performanceNoteOff(event.channel, performanceNote)
                         }
                     }
                 }
             }
             is MidiEvent.ControlChange -> {
-                // Sustain is a performance command, not just a learnable knob.
-                // Always forward CC64 to the synth before optional UI mappings.
+                val current = _uiState.value
+                if (event.controller == current.studioPreferences.pedalCcNumber) {
+                    applyConfiguredPedal(event.channel, event.value)
+                    return
+                }
+                // Preserve standard MIDI sustain when the configurable pedal uses a different CC.
                 if (MidiPerformanceRouting.shouldForwardControlChange(event.controller)) {
                     audioEngine.controlChange(event.channel, event.controller, event.value)
                 }
-                val current = _uiState.value
                 val portLabel = "PORTA ${event.sourcePortIndex + 1}"
                 val ccBinding = "CC:${event.sourcePortIndex}:${event.channel}:${event.controller}"
                 val legacyCcBinding = "CC:${event.controller}"
@@ -2596,7 +2656,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         )
                     }
                     viewModelScope.launch { dataStore.saveControlMidiMappings(faders, globals) }
-                    setPerformanceLayerVolume(current.faderLayerTargets.getOrNull(learningFader) ?: learningFader, event.value)
+                    setPhysicalFaderVolume(learningFader, event.value)
                     return
                 }
 
@@ -2613,7 +2673,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 val faderIndex = current.faderCcNumbers.indexOf(event.controller)
                 if (faderIndex >= 0) {
                     _uiState.update { it.copy(lastMidiInputMessage = "Fader ${faderIndex + 1} · CC ${event.controller} · CH ${event.channel + 1} · $portLabel") }
-                    setPerformanceLayerVolume(current.faderLayerTargets.getOrNull(faderIndex) ?: faderIndex, event.value)
+                    setPhysicalFaderVolume(faderIndex, event.value)
                     return
                 }
 
@@ -2660,7 +2720,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 )
             }
             is MidiEvent.PitchBend -> {
-                val pitchBend = MidiPerformanceRouting.normalizePitchBend(event.value)
+                val pitchBend = StudioFeatureLogic.combinedPitchBend(
+                    MidiPerformanceRouting.normalizePitchBend(event.value),
+                    _uiState.value.studioPreferences.tuningReferenceHz
+                )
                 audioEngine.setPitchBend(pitchBend)
                 _uiState.update {
                     it.copy(lastMidiInputMessage = "Pitch Bend · CH ${event.channel + 1} · valor $pitchBend/16383")
@@ -2768,7 +2831,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         )
                     }
                 }
-                setPerformanceLayerVolume(targetLayer, rawValue)
+                setPhysicalFaderVolume(faderIndex, rawValue)
                 return
             }
         }

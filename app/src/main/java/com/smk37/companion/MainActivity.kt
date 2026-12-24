@@ -13,6 +13,7 @@ import androidx.core.content.ContextCompat
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.AlertDialog
@@ -51,6 +53,7 @@ import com.smk37.companion.audio.InstrumentAudioFocus
 import com.smk37.companion.audio.SharedInstrumentAudioFocus
 import com.smk37.companion.ui.CompanionRoute
 import com.smk37.companion.ui.MainViewModel
+import com.smk37.companion.ui.MainUiState
 import com.smk37.companion.ui.StageScreen
 import com.smk37.companion.ui.WorkspaceNavigationBar
 import com.smk37.companion.ui.WorkspaceNavigationRail
@@ -68,9 +71,7 @@ class MainActivity : ComponentActivity() {
         instrumentAudioFocus = SharedInstrumentAudioFocus.get(this)
 
         setContent {
-            SMK37CompanionTheme {
-                SMK37CompanionApp(instrumentAudioFocus)
-            }
+            SMK37CompanionApp(instrumentAudioFocus)
         }
     }
 
@@ -91,8 +92,20 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun SMK37CompanionApp(audioFocus: InstrumentAudioFocus, viewModel: MainViewModel = viewModel()) {
+private fun SMK37CompanionApp(audioFocus: InstrumentAudioFocus) {
+    val viewModel: MainViewModel = viewModel()
     val uiState by viewModel.uiState.collectAsState()
+    SMK37CompanionTheme {
+        SMK37CompanionAppContent(audioFocus, viewModel, uiState)
+    }
+}
+
+@Composable
+private fun SMK37CompanionAppContent(
+    audioFocus: InstrumentAudioFocus,
+    viewModel: MainViewModel,
+    uiState: MainUiState
+) {
     val audioOutputRoutes by audioFocus.availableRoutes.collectAsState()
     val selectedAudioRoute by audioFocus.selectedRoute.collectAsState()
     val audioRouteStatus by audioFocus.routeStatus.collectAsState()
@@ -523,6 +536,8 @@ private fun SMK37CompanionApp(audioFocus: InstrumentAudioFocus, viewModel: MainV
                                         pendingMidiExportBytes = viewModel.exportMidiTake()
                                         if (pendingMidiExportBytes != null) midiExportLauncher.launch("SMK37-Captura-" + System.currentTimeMillis() + ".mid")
                                     },
+                                    studioPreferences = uiState.studioPreferences,
+                                    onStudioPreferencesChange = viewModel::setStudioPreferences,
                                     modifier = Modifier.fillMaxSize(),
                                     section = workspaceSection,
                                     onNavigate = selectWorkspaceSection
@@ -535,6 +550,25 @@ private fun SMK37CompanionApp(audioFocus: InstrumentAudioFocus, viewModel: MainV
                         selected = workspaceSection,
                         onSelect = selectWorkspaceSection
                     )
+                }
+            }
+
+            if (uiState.studioPreferences.showModeLocked) {
+                Box(
+                    modifier = Modifier.fillMaxSize().background(DeepBlack.copy(alpha = 0.97f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        modifier = Modifier.padding(28.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)
+                    ) {
+                        Text("MODO PALCO BLOQUEADO", style = androidx.compose.material3.MaterialTheme.typography.headlineSmall)
+                        Text("Os controles estão protegidos contra toques acidentais.", style = androidx.compose.material3.MaterialTheme.typography.bodyMedium)
+                        Button(onClick = {
+                            viewModel.setStudioPreferences(uiState.studioPreferences.copy(showModeLocked = false))
+                        }) { Text("DESBLOQUEAR") }
+                    }
                 }
             }
         }

@@ -329,3 +329,23 @@ O responsável pelo projeto solicitou evitar entregas fragmentadas e ciclos redu
 8. **Commits:** mudanças coerentes e consolidadas na branch de trabalho; evitar commits de implementação a cada micro-etapa que acionem execuções redundantes. A branch `main` continua protegida até a autorização de publicação.
 
 **Estado neste checkpoint:** esta regra altera o método de trabalho, não o estado funcional dos recursos. Nenhuma das 50 melhorias deve ser contada como concluída por causa desta nota. O trabalho de implementação integrada ainda precisa ser executado e validado.
+
+
+## Implementação integrada — preferências de palco e controladores (24/12/2026)
+
+Código adicionado na branch de trabalho:
+- Preferências persistidas no DataStore e carregadas na interface.
+- Modo simples/avançado: o modo simples oculta o acesso às ferramentas musicais na área Palco.
+- Bloqueio global de toques: cobre navegação e controles e só sai pelo comando explícito DESBLOQUEAR.
+- Economia de energia: impede o início das animações RGB automáticas e encerra animações quando habilitada.
+- Curvas por fader físico F1–F4: curva escolhida é aplicada aos valores MIDI recebidos; os sliders de mixer em tela continuam lineares.
+- Pedal configurável: CC mapeável para sustain (encaminha CC64), volume master, modulação, ambiência ou volume da camada selecionada. O CC64 padrão permanece como sustain.
+- Calibração de velocidade aplicada às notas MIDI que acionam teclado e pads.
+- Afinação de referência aplicada ao pitch bend recebido, com A4 em 440 Hz como padrão.
+- Checklist pré-show persistido e ajuda local de diagnóstico incorporada à tela Estúdio.
+- Testes unitários adicionados para normalização de preferências, curvas de fader, calibração de velocity, reconhecimento básico de tríades, referência de pitch e avaliação rítmica.
+
+Validação:
+- A execução anterior à mudança (51505965571, commit 7c8fae3) passou nos contratos, testes unitários, lint, compilação Kotlin Release e compilação C++ Release, sem gerar APK.
+- A nova implementação ainda precisa executar a suíte completa de CI. Nenhum recurso desta frente será marcado como validado até o resultado verde.
+- Bloqueios externos que permanecem: teste no hardware físico, confirmação das licenças dos assets, assinatura Release permanente e conclusão das demais melhorias da matriz de 50 itens.

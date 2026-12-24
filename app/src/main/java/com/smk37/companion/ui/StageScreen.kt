@@ -64,6 +64,8 @@ import com.smk37.companion.ui.components.PianoKeyboardPreview
 import com.smk37.companion.ui.components.PadKitLibrarySection
 import com.smk37.companion.ui.components.PerformanceToolsSection
 import com.smk37.companion.ui.components.ShowModeSection
+import com.smk37.companion.ui.components.StudioPreferencesSection
+import com.smk37.companion.data.StudioPreferences
 import com.smk37.companion.ui.components.SynthSection
 import com.smk37.companion.ui.theme.CyanAccent
 import com.smk37.companion.ui.theme.GraphiteBorder
@@ -213,6 +215,8 @@ fun StageScreen(
     midiRecordedEventCount: Int,
     onToggleMidiRecording: () -> Unit,
     onExportMidiRecording: () -> Unit,
+    studioPreferences: StudioPreferences,
+    onStudioPreferencesChange: (StudioPreferences) -> Unit,
     modifier: Modifier = Modifier,
     section: WorkspaceSection = WorkspaceSection.TOCAR,
     onNavigate: (WorkspaceSection) -> Unit = {}
@@ -263,7 +267,7 @@ fun StageScreen(
                                     modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    listOf("APRESENTAÇÃO", "FERRAMENTAS").forEachIndexed { index, label ->
+                                    (if (studioPreferences.interfaceMode == "ADVANCED") listOf("APRESENTAÇÃO", "FERRAMENTAS") else listOf("APRESENTAÇÃO")).forEachIndexed { index, label ->
                                         val active = stageWorkspaceTab == index
                                         Surface(
                                             onClick = { stageWorkspaceTab = index },
@@ -287,7 +291,7 @@ fun StageScreen(
                                 }
                             }
                         }
-                        if (stageWorkspaceTab == 0) {
+                        if (stageWorkspaceTab == 0 || studioPreferences.interfaceMode == "SIMPLE") {
                             item {
                                 ShowModeSection(
                                     presets = uiState.presets,
@@ -639,10 +643,14 @@ fun StageScreen(
                                             onBaseNoteChange = onPadBaseNoteChange
                                         )
                                     }
-                                    else -> {
+                                    2 -> {
                                         SectionIntro("DADOS E LICENÇAS", "Proteja suas cenas, restaure configurações e consulte os créditos dos recursos incluídos.")
                                         PresetBackupSection(onExport = onExportBackup, onImport = onImportBackup)
                                         LicenseInfoSection()
+                                    }
+                                    else -> {
+                                        SectionIntro("PREFERÊNCIAS DO ESTÚDIO", "Ajuste controles de performance, prepare o palco e confira a ajuda disponível sem internet.")
+                                        StudioPreferencesSection(preferences = studioPreferences, onChange = onStudioPreferencesChange)
                                     }
                                 }
                             }
@@ -660,8 +668,8 @@ private fun SystemSettingsTabs(
     onSelect: (Int) -> Unit,
     compact: Boolean
 ) {
-    val labels = listOf("Áudio", "MIDI", "Dados")
-    val details = listOf("Conexão e diagnóstico", "Faders, knobs e pads", "Backup e licenças")
+    val labels = listOf("Áudio", "MIDI", "Dados", "Estúdio")
+    val details = listOf("Conexão e diagnóstico", "Faders, knobs e pads", "Backup e licenças", "Preferências e checklist")
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         labels.indices.forEach { index ->
             SystemSettingsTab(
