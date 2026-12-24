@@ -1206,6 +1206,10 @@ void AudioEngine::noteOff(int channel, int note) {
     }
 }
 
+void AudioEngine::setPitchBend(int value) {
+    mPitchBendValue.store(std::clamp(value, 0, 16383), std::memory_order_release);
+}
+
 void AudioEngine::controlChange(int channel, int controller, int value) {
     // TinySoundFont currently does not implement SF2 modulators (including the
     // usual CC1 modulation-wheel route). Normalize CC1 into the dedicated LFO
@@ -1587,9 +1591,13 @@ oboe::DataCallbackResult AudioEngine::onAudioReady(
                                  static_cast<double>(std::max(1, mSampleRate));
         const float vibratoDepth = static_cast<float>(modulation) / 127.0f;
         const float vibrato = static_cast<float>(std::sin(mModulationPhase)) * vibratoDepth;
-        const int pitchWheel = modulation > 0
-            ? std::clamp(8192 + static_cast<int>(std::lrintf(vibrato * 8191.0f)), 0, 16383)
-            : 8192;
+        // The physical 14-bit pitch wheel is independent from CC1 modulation.
+        // CC1 remains a bipolar vibrato offset around the user's actual pitch bend.
+        const int basePitchWheel = mPitchBendValue.load(std::memory_order_acquire);
+        const int modulationOffset = modulation > 0
+            ? static_cast<int>(std::lrintf(vibrato * 8191.0f))
+            : 0;
+        const int pitchWheel = std::clamp(basePitchWheel + modulationOffset, 0, 16383);
         const float smoothing = std::min(1.0f, static_cast<float>(numFrames) /
             std::max(1.0f, static_cast<float>(mSampleRate) * 0.030f));
         const size_t requiredSamples = static_cast<size_t>(numFrames) * 2u;
