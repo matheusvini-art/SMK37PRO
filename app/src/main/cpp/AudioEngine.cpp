@@ -1165,6 +1165,7 @@ void AudioEngine::noteOff(int channel, int note) {
             if (kPadMidiOffsets[i] == midiOffset) { padIndex = i; break; }
         }
         if (padIndex >= 0 && padIndex < NUM_PADS) {
+            mPadAftertouchValues[padIndex].store(0, std::memory_order_release);
             std::lock_guard<std::mutex> padLock(mPadMutex);
             if (mPadSamples[padIndex].valid) {
                 const int mode = mPadPlaybackModes[padIndex].load();
