@@ -123,7 +123,7 @@ class Smk37SourceContracts(unittest.TestCase):
         self.assertIn("WorkspaceSection.EFEITOS ->", stage)
         self.assertIn('EFEITOS("Efeitos", "FX", Icons.Default.Tune)', navigation)
         self.assertIn("effectsWorkspaceTab", stage)
-        self.assertIn('listOf("FX POR CAMADA", "FX MASTER")', stage)
+        self.assertIn('listOf("FX POR CAMADA", "FX POR PAD", "FX MASTER")', stage)
         self.assertIn("when (effectsWorkspaceTab)", stage)
         self.assertIn("FaderLayerMixerSection(", stage)
         for group in ("DELAY", "SPACE", "MOTION", "TONE"):
