@@ -804,23 +804,27 @@ private fun ScreenHeading(section: WorkspaceSection, phone: Boolean) {
         WorkspaceSection.AJUSTES -> "Conexão, controladores, backup e licenças."
     }
     Surface(
-        modifier = Modifier.fillMaxWidth().padding(top = if (phone) 2.dp else 6.dp, bottom = 4.dp),
+        modifier = Modifier.fillMaxWidth().padding(top = if (phone) 2.dp else 6.dp, bottom = 3.dp),
         color = GraphiteCard,
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(18.dp),
         border = androidx.compose.foundation.BorderStroke(1.dp, GraphiteBorder)
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = if (phone) 15.dp else 20.dp, vertical = if (phone) 13.dp else 16.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = if (phone) 14.dp else 20.dp, vertical = if (phone) 11.dp else 15.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp)
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("STUDIO  /  " + section.label.uppercase(), color = LimeAccent, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
-                Text(title, color = PureWhite, style = if (phone) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(subtitle, color = SoftGray, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Box(
+                modifier = Modifier.width(3.dp).height(if (phone) 52.dp else 60.dp)
+                    .background(LimeAccent, RoundedCornerShape(99.dp))
+            )
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("SMK37 STUDIO  /  " + section.label.uppercase(), color = LimeAccent, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 1.0.sp)
+                Text(title, color = PureWhite, style = if (phone) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(subtitle, color = SoftGray, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
-            Surface(color = LimeAccent.copy(alpha = 0.13f), shape = RoundedCornerShape(15.dp)) {
-                Icon(section.icon, contentDescription = section.label, tint = LimeAccent, modifier = Modifier.padding(if (phone) 11.dp else 14.dp).size(if (phone) 23.dp else 27.dp))
+            Surface(color = LimeAccent.copy(alpha = 0.12f), shape = RoundedCornerShape(13.dp)) {
+                Icon(section.icon, contentDescription = section.label, tint = LimeAccent, modifier = Modifier.padding(if (phone) 10.dp else 13.dp).size(if (phone) 21.dp else 25.dp))
             }
         }
     }
@@ -839,14 +843,14 @@ private fun studioTitleCase(value: String): String = value.lowercase().split(" "
 @Composable
 private fun SectionIntro(title: String, description: String) {
     Column(
-        modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 2.dp),
-        verticalArrangement = Arrangement.spacedBy(5.dp)
+        modifier = Modifier.fillMaxWidth().padding(top = 5.dp, bottom = 1.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.width(22.dp).height(3.dp).background(LimeAccent, RoundedCornerShape(99.dp)))
             Text("MÓDULO", color = LimeAccent, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
         }
-        Text(studioTitleCase(title), color = PureWhite, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Text(studioTitleCase(title), color = PureWhite, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, letterSpacing = (-0.25).sp)
         Text(description, color = SoftGray, style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
     }
 }

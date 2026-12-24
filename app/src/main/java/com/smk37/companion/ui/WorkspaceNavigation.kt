@@ -124,14 +124,14 @@ fun WorkspaceNavigationBar(
     val moreSelected = selected == WorkspaceSection.RGB || selected == WorkspaceSection.AJUSTES
 
     Surface(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 5.dp),
         color = GraphiteSurface,
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(20.dp),
         border = BorderStroke(1.dp, GraphiteBorder),
-        shadowElevation = 8.dp
+        shadowElevation = 10.dp
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(5.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 5.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(3.dp)
         ) {
@@ -145,12 +145,12 @@ fun WorkspaceNavigationBar(
                     border = if (active) BorderStroke(1.dp, LimeAccent.copy(alpha = 0.45f)) else null
                 ) {
                     Column(
-                        modifier = Modifier.padding(vertical = 7.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(vertical = 6.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Box(
-                            modifier = Modifier.size(28.dp).clip(RoundedCornerShape(9.dp))
+                            modifier = Modifier.size(30.dp).clip(RoundedCornerShape(9.dp))
                                 .background(if (active) LimeAccent else GraphiteCard),
                             contentAlignment = Alignment.Center
                         ) {
@@ -160,7 +160,7 @@ fun WorkspaceNavigationBar(
                             section.shortLabel,
                             color = if (active) LimeAccent else SoftGray,
                             style = MaterialTheme.typography.labelSmall,
-                            fontSize = 9.sp,
+                            fontSize = 10.sp,
                             fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                             maxLines = 1
                         )
@@ -176,7 +176,7 @@ fun WorkspaceNavigationBar(
                     border = if (moreSelected) BorderStroke(1.dp, LimeAccent.copy(alpha = 0.45f)) else null
                 ) {
                     Column(
-                        modifier = Modifier.padding(vertical = 7.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(vertical = 6.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
@@ -187,7 +187,7 @@ fun WorkspaceNavigationBar(
                         ) {
                             Icon(Icons.Default.MoreHoriz, contentDescription = "Mais áreas", tint = if (moreSelected) LimeDarkText else SoftGray, modifier = Modifier.size(18.dp))
                         }
-                        Text("Mais", color = if (moreSelected) LimeAccent else SoftGray, style = MaterialTheme.typography.labelSmall, fontSize = 9.sp, fontWeight = if (moreSelected) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
+                        Text("Mais", color = if (moreSelected) LimeAccent else SoftGray, style = MaterialTheme.typography.labelSmall, fontSize = 10.sp, fontWeight = if (moreSelected) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
                     }
                 }
                 DropdownMenu(expanded = moreExpanded, onDismissRequest = { moreExpanded = false }) {

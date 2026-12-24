@@ -21,6 +21,10 @@ object DesignTokens {
     val Radius28 = 28.dp
 
     val TouchTarget = 48.dp
+    val CompactTouchTarget = 44.dp
+    val NavigationTouchTarget = 56.dp
+    val PanelRadius = 20.dp
+    val ControlRadius = 12.dp
     val PhoneContentInset = 14.dp
     val TabletContentInset = 24.dp
     val MaxWorkspaceWidth = 1320.dp
