@@ -135,27 +135,13 @@ jobs:
             externalNativeBuildRelease --stacktrace
 
   build-final-test-apk:
-    name: Gerar APK Release completo para teste físico
+    name: Gerar APK de teste instalável (assinatura automática)
     needs: verify
     if: github.ref == 'refs/heads/smk37-professional-qa-20261223'
     runs-on: ubuntu-latest
     permissions:
       contents: read
     steps:
-      - name: Exigir assinatura definitiva para o APK de teste final
-        shell: bash
-        env:
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: |
-          set -euo pipefail
-          [[ -n "$KEYSTORE_BASE64" && -n "$KEYSTORE_PASSWORD" && -n "$KEY_ALIAS" && -n "$KEY_PASSWORD" ]] || {
-            echo "::error::Configure KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS e KEY_PASSWORD nos GitHub Secrets. Não envie esses dados pelo chat."
-            exit 1
-          }
-
       - name: Checkout
         uses: actions/checkout@v4
 
@@ -185,38 +171,34 @@ jobs:
         with:
           gradle-version: "8.11.1"
 
-      - name: Build exactly one signed final Release APK
+      - name: Build one installable Debug APK signed automatically by Android Gradle Plugin
         shell: bash
-        env:
-          SMK37_RELEASE_KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-          SMK37_RELEASE_STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          SMK37_RELEASE_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          SMK37_RELEASE_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           set -euo pipefail
           cd "$GITHUB_WORKSPACE"
-          gradle --no-daemon --build-cache --configuration-cache assembleRelease --stacktrace
-          mapfile -t APK_FILES < <(find app/build/outputs/apk/release -maxdepth 1 -type f -name '*.apk' -print)
+          gradle --no-daemon --build-cache --configuration-cache assembleDebug --stacktrace
+          mapfile -t APK_FILES < <(find app/build/outputs/apk/debug -maxdepth 1 -type f -name '*.apk' -print)
           [[ "${#APK_FILES[@]}" -eq 1 ]] || {
-            echo "::error::Esperado exatamente um APK Release; encontrados: ${#APK_FILES[@]}."
+            echo "::error::Esperado exatamente um APK Debug; encontrados: ${#APK_FILES[@]}."
             exit 1
           }
           APK="${APK_FILES[0]}"
           test -s "$APK"
-          "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" manifest debuggable "$APK" | grep -Fx "false"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" manifest application-id "$APK" | grep -Fx "com.smk37.companion"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" manifest debuggable "$APK" | grep -Fx "true"
           "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 -v 4 "$APK"
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "$APK"
-          mkdir -p dist/final
-          cp "$APK" dist/final/SMK37-Companion.apk
-          sha256sum dist/final/SMK37-Companion.apk | tee dist/final/SHA256SUMS.txt
+          mkdir -p dist/test
+          cp "$APK" dist/test/SMK37-Companion-TESTE.apk
+          sha256sum dist/test/SMK37-Companion-TESTE.apk | tee dist/test/SHA256SUMS.txt
 
-      - name: Disponibilizar APK assinado para homologação física
+      - name: Disponibilizar APK de teste para instalação física
         uses: actions/upload-artifact@v4
         with:
-          name: SMK37-Companion-final-signed
+          name: SMK37-Companion-APK-de-teste
           path: |
-            dist/final/SMK37-Companion.apk
-            dist/final/SHA256SUMS.txt
+            dist/test/SMK37-Companion-TESTE.apk
+            dist/test/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 30
 
