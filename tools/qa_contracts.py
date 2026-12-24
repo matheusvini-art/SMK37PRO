@@ -253,6 +253,33 @@ class Smk37SourceContracts(unittest.TestCase):
         self.assertIn("\n}\n\nprivate fun presetMatchesCategory(", synth)
 
 
+    def test_aftertouch_reaches_channel_and_individual_pad_audio_paths(self):
+        vm = read("ui/MainViewModel.kt")
+        routing = read("midi/MidiPerformanceRouting.kt")
+        wrapper = read("audio/NativeAudioEngine.kt")
+        header = (ROOT / "app/src/main/cpp/AudioEngine.h").read_text(encoding="utf-8")
+        native = (ROOT / "app/src/main/cpp/AudioEngine.cpp").read_text(encoding="utf-8")
+        jni = (ROOT / "app/src/main/cpp/native-lib.cpp").read_text(encoding="utf-8")
+        self.assertIn("audioEngine.setChannelAftertouch(event.channel, event.pressure)", vm)
+        self.assertIn("MidiPerformanceRouting.padIndexForNote(event.channel, event.note)", vm)
+        self.assertIn("audioEngine.setPadAftertouch(padIndex, event.pressure)", vm)
+        self.assertIn("fun padIndexForNote(", routing)
+        self.assertIn("fun setChannelAftertouch(channel: Int, pressure: Int)", wrapper)
+        self.assertIn("fun setPadAftertouch(padIndex: Int, pressure: Int)", wrapper)
+        self.assertIn("fun resetAftertouch()", wrapper)
+        self.assertIn("void setChannelAftertouch(int channel, int pressure)", header)
+        self.assertIn("void setPadAftertouch(int padIndex, int pressure)", header)
+        self.assertIn("mChannelAftertouchValue.load", native)
+        self.assertIn("scratch[sample] * channelAftertouchGain", native)
+        self.assertIn("mPadAftertouchValues[voice.padIndex].load", native)
+        self.assertIn("* aftertouchGain", native)
+        self.assertIn("engine->setChannelAftertouch(channel, pressure)", jni)
+        self.assertIn("engine->setPadAftertouch(padIndex, pressure)", jni)
+        self.assertIn("engine->resetAftertouch()", jni)
+        self.assertIn("audioEngine.resetAftertouch()", vm)
+
+
+
 if __name__ == "__main__":
     result = unittest.main(verbosity=2, exit=False)
     raise SystemExit(0 if result.result.wasSuccessful() else 1)
