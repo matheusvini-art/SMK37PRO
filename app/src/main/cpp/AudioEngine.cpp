@@ -1062,16 +1062,11 @@ void AudioEngine::setEqualizer(float lowDb, float midDb, float highDb) {
 }
 
 void AudioEngine::setAmbientEnabled(bool enabled) {
-    const bool previous = mAmbientEnabled.exchange(enabled);
+    const bool previous = mAmbientEnabled.exchange(enabled, std::memory_order_acq_rel);
     if (previous && !enabled) {
-        std::lock_guard<std::mutex> lock(mPadMutex);
-        for (auto& voice : mPadVoices) {
-            if (voice.active && voice.held) {
-                voice.held = false;
-                voice.releaseFrames = std::max(1, static_cast<int>(mSampleRate * 0.85f));
-                voice.releaseTotalFrames = voice.releaseFrames;
-            }
-        }
+        // The audio callback owns PadVoice state; request the release without
+        // touching voices or taking a lock from this control-thread setter.
+        mAmbientReleaseRequested.store(true, std::memory_order_release);
     }
 }
 
@@ -1082,7 +1077,6 @@ void AudioEngine::triggerPad(int padIndex, int velocity) {
     const int mode = mPadPlaybackModes[padIndex].load();
 
     mPadAftertouchValues[padIndex].store(0, std::memory_order_release);
-    std::lock_guard<std::mutex> lock(mPadMutex);
     const WavSampleBuffer& sample = mPadSamples[padIndex];
     if (!sample.valid) return;
     const size_t totalFrames = sample.samples.size() / sample.numChannels;
