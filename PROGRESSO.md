@@ -312,3 +312,20 @@ Este bloco substitui os estados de CI pendentes descritos nos checkpoints anteri
 - Próximo passo de engenharia: implementar por fatias pequenas, começando por funções de software que não dependem de novo hardware, mantendo testes automatizados por recurso.
 - A execução de QA após correção do contrato de callback está na fila do GitHub Actions (51501984088, commit 55aeea1c3ba9acb57c7b9d5f9c3c2d57e307be6f no momento da consulta). Não afirmar sucesso até concluir.
 - Nenhum APK foi gerado; a branch main permanece intocada.
+
+---
+
+## Regra de execução revisada — entrega integrada das 50 melhorias (24/12/2026)
+
+O responsável pelo projeto solicitou evitar entregas fragmentadas e ciclos redundantes de implementação/compilação para cada pequena melhoria. A partir deste checkpoint, seguir este fluxo:
+
+1. **Congelar o escopo funcional:** usar a matriz completa dos 50 recursos do projeto como lista de entrega; os 32 itens da auditoria complementar são um subconjunto de pendências a resolver, não um escopo separado nem um motivo para esquecer os outros 18.
+2. **Inventariar antes de editar:** conferir o código existente e preservar funções já operacionais. Não reescrever o que já funciona apenas para produzir commits novos.
+3. **Implementar em um ciclo integrado:** completar o código necessário para todos os recursos ainda ausentes/incompletos antes de iniciar a rodada geral de compilação. Organizar em arquivos/classes/módulos responsáveis; não concentrar artificialmente tudo em um único arquivo.
+4. **Sem marcar parcial como concluído:** uma função só recebe status **Concluída** depois de estar implementada de ponta a ponta, com persistência/UX/integração exigidas, testes automatizados aplicáveis e validação correspondente. Botão, tela, modelo de dados ou compilação isolada não bastam.
+5. **Uma rodada principal de QA após a implementação integrada:** executar contratos, testes unitários, testes de UI/instrumentação aplicáveis, lint, compilação Kotlin, compilação nativa e build de release de verificação quando for seguro. Em seguida, corrigir erros concretos encontrados e repetir a suíte completa até ficar verde.
+6. **Validação fora do build:** manter uma lista objetiva dos testes que exigem SMK-37 Pro, telefone/tablet, microfone, segunda tela, permissões, firmware, conta/serviço ou confirmação de licenças. Não declarar esses itens aprovados por compilação.
+7. **Entrega única:** não gerar APK/AAB intermediário. Gerar o APK final apenas após a implementação integrada, QA verde, testes físicos aplicáveis, auditoria de licenças e assinatura permanente.
+8. **Commits:** mudanças coerentes e consolidadas na branch de trabalho; evitar commits de implementação a cada micro-etapa que acionem execuções redundantes. A branch `main` continua protegida até a autorização de publicação.
+
+**Estado neste checkpoint:** esta regra altera o método de trabalho, não o estado funcional dos recursos. Nenhuma das 50 melhorias deve ser contada como concluída por causa desta nota. O trabalho de implementação integrada ainda precisa ser executado e validado.
