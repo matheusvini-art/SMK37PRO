@@ -599,39 +599,49 @@ bool AudioEngine::startLocked() {
     for (int layer = 0; layer < NUM_LAYERS; ++layer) {
         resizeIfNeeded(mLayerRenderBuffers[layer], scratchFrames * 2u);
         auto& fx = mLayerFx[layer];
-        if (resizeIfNeeded(fx.delayBuffer, delayFrames * 2u)) fx.delayWriteFrame = 0;
-        if (resizeIfNeeded(fx.reverbBuffer, reverbLineFrames * 2u * 4u)) {
+        const bool delayChanged = resizeIfNeeded(fx.delayBuffer, delayFrames * 2u);
+        const bool reverbChanged = resizeIfNeeded(fx.reverbBuffer, reverbLineFrames * 2u * 4u);
+        const bool chorusChanged = resizeIfNeeded(fx.chorusBuffer, layerChorusBufferFrames * 2u);
+        if (delayChanged) fx.delayWriteFrame = 0;
+        if (reverbChanged) {
             fx.reverbWriteFrame = 0;
             fx.reverbFilterState = {};
         }
-        if (resizeIfNeeded(fx.chorusBuffer, layerChorusBufferFrames * 2u)) {
+        if (chorusChanged) {
             fx.chorusWriteFrame = 0;
             fx.chorusPhase = 0.0;
         }
-        fx.eqLowState = {};
-        fx.eqUpperState = {};
-        fx.eqLowGainCurrent = 1.0f;
-        fx.eqMidGainCurrent = 1.0f;
-        fx.eqHighGainCurrent = 1.0f;
+        if (delayChanged || reverbChanged || chorusChanged) {
+            fx.eqLowState = {};
+            fx.eqUpperState = {};
+            fx.eqLowGainCurrent = 1.0f;
+            fx.eqMidGainCurrent = 1.0f;
+            fx.eqHighGainCurrent = 1.0f;
+        }
     }
     // Allocate a separate insert and stereo scratch bus for every physical pad.
     for (int pad = 0; pad < NUM_PADS; ++pad) {
         resizeIfNeeded(mPadRenderBuffers[pad], scratchFrames * 2u);
         auto& fx = mPadFx[pad];
-        if (resizeIfNeeded(fx.delayBuffer, delayFrames * 2u)) fx.delayWriteFrame = 0;
-        if (resizeIfNeeded(fx.reverbBuffer, reverbLineFrames * 2u * 4u)) {
+        const bool delayChanged = resizeIfNeeded(fx.delayBuffer, delayFrames * 2u);
+        const bool reverbChanged = resizeIfNeeded(fx.reverbBuffer, reverbLineFrames * 2u * 4u);
+        const bool chorusChanged = resizeIfNeeded(fx.chorusBuffer, layerChorusBufferFrames * 2u);
+        if (delayChanged) fx.delayWriteFrame = 0;
+        if (reverbChanged) {
             fx.reverbWriteFrame = 0;
             fx.reverbFilterState = {};
         }
-        if (resizeIfNeeded(fx.chorusBuffer, layerChorusBufferFrames * 2u)) {
+        if (chorusChanged) {
             fx.chorusWriteFrame = 0;
             fx.chorusPhase = 0.0;
         }
-        fx.eqLowState = {};
-        fx.eqUpperState = {};
-        fx.eqLowGainCurrent = 1.0f;
-        fx.eqMidGainCurrent = 1.0f;
-        fx.eqHighGainCurrent = 1.0f;
+        if (delayChanged || reverbChanged || chorusChanged) {
+            fx.eqLowState = {};
+            fx.eqUpperState = {};
+            fx.eqLowGainCurrent = 1.0f;
+            fx.eqMidGainCurrent = 1.0f;
+            fx.eqHighGainCurrent = 1.0f;
+        }
     }
 
     // Two bursts are Oboe's usual low-latency starting point.

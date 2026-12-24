@@ -164,7 +164,7 @@ class InstrumentAudioFocus(context: Context) {
 
     /**
      * Select a physical Android output by its device id. Passing null restores
-     * automatic SMK-USB-first routing. The preference is stored by device type/name
+     * automatic Android routing. The preference is stored by device type/name
      * because Android device ids are not stable across reconnection or reboot.
      */
     fun selectOutputRoute(deviceId: Int?) {
@@ -219,6 +219,7 @@ class InstrumentAudioFocus(context: Context) {
         val signature = outputs.sortedBy { it.id }.joinToString("|") {
             "${it.id}:${it.type}:${it.productName}"
         }
+        val outputsChanged = signature != lastOutputSignature
         val routes = outputs.map { AudioOutputRoute(it.id, it.type, routeLabel(it)) }
             .sortedBy { it.label.lowercase() }
         _availableRoutes.value = routes
@@ -255,7 +256,7 @@ class InstrumentAudioFocus(context: Context) {
             TAG,
             "Audio outputs=${outputs.joinToString { "${it.productName}#${it.id}" }}; " +
                 "manualPreferred=$preferredId; activeOboeOutput=$activeOutputId; " +
-                "outputsChanged=${signature != lastOutputSignature}"
+                "outputsChanged=$outputsChanged"
         )
 
         when {
