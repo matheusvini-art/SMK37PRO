@@ -220,7 +220,7 @@ Legenda: **Encontrado parcialmente** = há elementos de código relacionados, ma
 ## Próximas etapas obrigatórias — sem APK
 
 1. Observar o resultado do workflow `verify` nesta branch e corrigir qualquer falha.
-2. Concluir auditoria de MIDI e implementar/testar um recurso de cada vez: primeiro CC64, depois pitch bend, depois aftertouch.
+2. Concluir auditoria de MIDI, mantendo CC64 e pitch bend com CI aprovado; finalizar a validação automatizada do aftertouch antes de avançar para outra função.
 3. Projetar e testar uma arquitetura de áudio RT sem mutex no callback e sem corridas com troca de SoundFont, samples, gravação ou MIDI.
 4. Resolver, por etapas verificáveis, tela ligada/serviço foreground, reconexão USB, compatibilidade de áudio compartilhado, ABI `armeabi-v7a`, memória e divisão do ViewModel.
 5. Auditar a origem/licença de todos os sons e dependências; pedir decisão ao responsável se um asset existente não puder ser comprovado para uso comercial.
@@ -255,3 +255,18 @@ Legenda: **Encontrado parcialmente** = há elementos de código relacionados, ma
 - Release job foi skipped; artefatos: zero; não foi gerado APK ou AAB.
 - Ainda falta verificar, com o teclado real, o centro sem desafinação, os dois extremos da roda, a modulação independente e a restauração após desconexão.
 - Próximo item isolado: aftertouch dos pads, por evento poly-aftertouch e resposta audível proporcional à pressão. Aftertouch de canal configurável por knobs será auditado separadamente.
+
+
+## Execução de validação — aftertouch MIDI (em verificação)
+
+- Implementado em `MidiPerformanceRouting.kt`, `MainViewModel.kt`, `NativeAudioEngine.kt`, `native-lib.cpp` e `AudioEngine.h/.cpp`.
+- Poly-aftertouch por nota é mapeado para um dos 16 pads usando o mesmo mapa de notas físicas já usado pelo motor. O aftertouch de canal também é separado entre o canal de pads e os canais de teclado.
+- A pressão é limitada a 0–127; nos pads ela altera o ganho da voz correspondente, e nas camadas de teclado a expressão é suavizada dentro do callback.
+- A pressão é zerada no novo Note On, no Note Off correspondente, em All Notes Off e quando o controlador desconecta.
+- Testes unitários cobrem o mapa de notas dos 16 pads e rejeição de canal/notas fora do mapa. Contrato Python verifica o caminho Kotlin → JNI → C++ e os dois caminhos de áudio.
+- Primeira execução `51495363185` falhou em um teste de índice esperado incorreto (o teste esperava pad 16 para a nota 51; o mapa real existente retorna índice 7). A expectativa foi corrigida; nota 47 valida o índice 15. Também foi acrescentado reset de pressão no Note Off. Essa falha não foi ocultada nem marcada como aprovada.
+- Última execução: `51495913424`, commit `1d0341aa9e6461051583e7cb99e365eaac801dab`. Na última consulta, contratos Python estavam aprovados e a etapa Kotlin/testes/lint permanecia **in_progress**, sem falhas reportadas. A compilação nativa ainda não tinha sido confirmada.
+- A última consulta ao endpoint de artefatos ainda não foi feita após essa execução; nenhum release foi acionado e o job de publicação está fora deste evento push. Não foi solicitado nem produzido APK/AAB.
+- **Estado: NÃO APROVADO AINDA.** Aguardar o resultado final do Actions. Se falhar, abrir log, corrigir e repetir todo o verify.
+- Teste físico obrigatório ainda pendente: ativar pad aftertouch no menu de hardware, pressionar/segurar pads e verificar resposta individual; configurar knob para channel aftertouch e verificar expressão das camadas; confirmar que a pressão retorna a zero ao soltar/desconectar. Não presumir aftertouch no keybed de 37 teclas sem comprovação do controlador/firmware.
+- Não iniciar outra função até essa execução terminar verde.
