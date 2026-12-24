@@ -239,6 +239,19 @@ class Smk37SourceContracts(unittest.TestCase):
         self.assertIn("CHECKLIST PRÉ-SHOW", prefs)
         self.assertIn("AJUDA OFFLINE", prefs)
 
+    def test_song_editor_chord_detection_and_rhythm_training_are_connected(self):
+        vm = read("ui/MainViewModel.kt")
+        stage = read("ui/StageScreen.kt")
+        self.assertIn("fun updateSongPreset", vm)
+        self.assertIn("transposeSemitones", vm)
+        self.assertIn("updateDetectedChord", vm)
+        self.assertIn("recognizeChord", vm)
+        self.assertIn("fun registerRhythmTap", vm)
+        self.assertIn("rhythmAssessment", vm)
+        self.assertIn("SongEditorSection", stage)
+        self.assertIn("RhythmTrainingSection", stage)
+        self.assertIn("detectedChordLabel", stage)
+
     def test_phone_tablet_layout_breakpoints_are_present(self):
         stage = read("ui/StageScreen.kt")
         self.assertIn("BoxWithConstraints", stage)

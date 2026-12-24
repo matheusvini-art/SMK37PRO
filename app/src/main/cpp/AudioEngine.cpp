@@ -1327,7 +1327,7 @@ void AudioEngine::controlChange(int channel, int controller, int value) {
         mModulationValue.store(safeValue, std::memory_order_release);
         return;
     }
-    enqueueAudioCommand({AudioCommandType::ControlChange, channel, controller, safeValue});
+    enqueueAudioCommand({AudioCommandType::ControlChange, channel, controller, safeValue}, controller == 64);
 }
 
 void AudioEngine::allNotesOff() {

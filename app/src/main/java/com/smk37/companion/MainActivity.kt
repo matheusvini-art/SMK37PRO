@@ -538,6 +538,8 @@ private fun SMK37CompanionAppContent(
                                     },
                                     studioPreferences = uiState.studioPreferences,
                                     onStudioPreferencesChange = viewModel::setStudioPreferences,
+                                    onUpdateSongPreset = viewModel::updateSongPreset,
+                                    onRegisterRhythmTap = viewModel::registerRhythmTap,
                                     modifier = Modifier.fillMaxSize(),
                                     section = workspaceSection,
                                     onNavigate = selectWorkspaceSection

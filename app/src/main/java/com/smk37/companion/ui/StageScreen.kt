@@ -65,6 +65,8 @@ import com.smk37.companion.ui.components.PadKitLibrarySection
 import com.smk37.companion.ui.components.PerformanceToolsSection
 import com.smk37.companion.ui.components.ShowModeSection
 import com.smk37.companion.ui.components.StudioPreferencesSection
+import com.smk37.companion.ui.components.SongEditorSection
+import com.smk37.companion.ui.components.RhythmTrainingSection
 import com.smk37.companion.data.StudioPreferences
 import com.smk37.companion.ui.components.SynthSection
 import com.smk37.companion.ui.theme.CyanAccent
@@ -217,6 +219,8 @@ fun StageScreen(
     onExportMidiRecording: () -> Unit,
     studioPreferences: StudioPreferences,
     onStudioPreferencesChange: (StudioPreferences) -> Unit,
+    onUpdateSongPreset: (CompanionPreset) -> Unit,
+    onRegisterRhythmTap: () -> Unit,
     modifier: Modifier = Modifier,
     section: WorkspaceSection = WorkspaceSection.TOCAR,
     onNavigate: (WorkspaceSection) -> Unit = {}
@@ -344,6 +348,16 @@ fun StageScreen(
                                     onToggleSequencerStep = onToggleSequencerStep,
                                     onClearSequencerPattern = onClearSequencerPattern,
                                     onToggleSequencerPlayback = onToggleSequencerPlayback
+                                )
+                            }
+                            item { SongEditorSection(preset = preset, onChange = onUpdateSongPreset) }
+                            item {
+                                RhythmTrainingSection(
+                                    bpm = preset.bpm,
+                                    tapCount = uiState.rhythmTapCount,
+                                    accuracyPercent = uiState.rhythmAccuracyPercent,
+                                    averageErrorMs = uiState.rhythmAverageErrorMs,
+                                    onTap = onRegisterRhythmTap
                                 )
                             }
                         }
@@ -916,6 +930,15 @@ private fun PerformanceHome(
                     HomeMetric("08", "CAMADAS", Modifier.weight(1f))
                     HomeMetric("16", "DRUM PADS", Modifier.weight(1f))
                     HomeMetric(if (uiState.isMidiConnected) "ONLINE" else "OFFLINE", "MIDI", Modifier.weight(1f))
+                }
+                Surface(color = GraphiteSurface, shape = RoundedCornerShape(12.dp)) {
+                    Text(
+                        "ACORDE DETECTADO · ${uiState.detectedChordLabel ?: "—"}",
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+                        color = if (uiState.detectedChordLabel != null) LimeAccent else SoftGray,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             }
         }

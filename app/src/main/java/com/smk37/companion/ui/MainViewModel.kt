@@ -21,6 +21,7 @@ import com.smk37.companion.data.StudioPreferences
 import com.smk37.companion.data.FaderCurve
 import com.smk37.companion.data.PedalAction
 import com.smk37.companion.data.StudioFeatureLogic
+import com.smk37.companion.data.SongPart
 import com.smk37.companion.midi.MidiController
 import com.smk37.companion.midi.MidiDeviceUi
 import com.smk37.companion.midi.MidiEvent
@@ -113,7 +114,11 @@ data class MainUiState(
     val midiEventLog: List<String> = emptyList(),
     val isMidiRecording: Boolean = false,
     val midiRecordedEventCount: Int = 0,
-    val studioPreferences: StudioPreferences = StudioPreferences()
+    val studioPreferences: StudioPreferences = StudioPreferences(),
+    val detectedChordLabel: String? = null,
+    val rhythmTapCount: Int = 0,
+    val rhythmAccuracyPercent: Int? = null,
+    val rhythmAverageErrorMs: Long? = null
 ) {
     val activePreset: CompanionPreset
         get() = presets.firstOrNull { it.id == activePresetId }
@@ -146,6 +151,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val physicalPadFlashJobs = mutableMapOf<Int, Job>()
     private val heldPhysicalPadFlashes = mutableSetOf<Int>()
     private var masterMidiPersistJob: Job? = null
+    private var studioPreferencesPersistJob: Job? = null
+    private var songMetadataPersistJob: Job? = null
+    private val rhythmTapTimes = mutableListOf<Long>()
     private var layerMixPersistJob: Job? = null
     private var effectPersistJob: Job? = null
     private var padKitLoadJob: Job? = null
@@ -187,7 +195,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 } else {
                     // Do not leave notes detuned if the controller is unplugged
                     // while its pitch wheel is away from the neutral position.
-                    audioEngine.setPitchBend(8192)
+                    audioEngine.setPitchBend(StudioFeatureLogic.combinedPitchBend(8192, _uiState.value.studioPreferences.tuningReferenceHz))
                     audioEngine.resetAftertouch()
                     startupAnimationDoneForConnection = false
                     stopRgbAnimations(clearQueue = true)
@@ -772,6 +780,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             chord.forEach { audioEngine.noteOn(channel, it, velocity) }
             _uiState.update { it.copy(activeNotes = it.activeNotes + chord) }
         }
+        updateDetectedChord()
     }
 
     private fun performanceNoteOff(channel: Int, note: Int) {
@@ -792,6 +801,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             audioEngine.noteOff(channel, note)
             _uiState.update { it.copy(activeNotes = it.activeNotes - note) }
         }
+        updateDetectedChord()
+    }
+
+    private fun updateDetectedChord() {
+        val state = _uiState.value
+        val heldNotes = synchronized(performanceNotesLock) { heldPerformanceNotes.values.map { it.note } }
+        val detected = StudioFeatureLogic.recognizeChord(state.activeNotes + heldNotes)?.label
+        _uiState.update { it.copy(detectedChordLabel = detected) }
     }
 
     /** Creates an independent copy of the current performance, including pads and effects. */
@@ -1817,7 +1834,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val previous = _uiState.value.studioPreferences
         if (previous == normalized) return
         _uiState.update { it.copy(studioPreferences = normalized) }
-        viewModelScope.launch { dataStore.saveStudioPreferences(normalized) }
+        studioPreferencesPersistJob?.cancel()
+        studioPreferencesPersistJob = viewModelScope.launch {
+            delay(300L)
+            dataStore.saveStudioPreferences(normalized)
+        }
+        if (previous.tuningReferenceHz != normalized.tuningReferenceHz) {
+            audioEngine.setPitchBend(StudioFeatureLogic.combinedPitchBend(8192, normalized.tuningReferenceHz))
+        }
         if (!previous.energySaver && normalized.energySaver) {
             stopRgbAnimations(clearQueue = true)
             if (_uiState.value.isMidiConnected) pushCurrentRgbStateToDevice()
@@ -1853,7 +1877,38 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun updateSongPreset(updatedPreset: CompanionPreset) {
+        val safe = updatedPreset.copy(
+            songKey = updatedPreset.songKey.take(8),
+            chordSheet = updatedPreset.chordSheet.take(8000),
+            transposeSemitones = updatedPreset.transposeSemitones.coerceIn(-12, 12),
+            songParts = updatedPreset.songParts.take(16).map { part ->
+                part.copy(name = part.name.take(48), layerIndex = part.layerIndex.coerceIn(0, 7), chordText = part.chordText.take(500))
+            }
+        )
+        if (safe.id != _uiState.value.activePresetId) return
+        updateActivePreset { current -> if (current.id == safe.id) safe else current }
+        songMetadataPersistJob?.cancel()
+        songMetadataPersistJob = viewModelScope.launch { delay(350L); persistCurrentState() }
+    }
+
+    fun registerRhythmTap() {
+        val bpm = _uiState.value.activePreset.bpm.coerceIn(40, 240)
+        val now = SystemClock.elapsedRealtime()
+        val taps = synchronized(rhythmTapTimes) {
+            val last = rhythmTapTimes.lastOrNull()
+            if (last != null && now - last > (60_000.0 / bpm * 2.5).toLong()) rhythmTapTimes.clear()
+            rhythmTapTimes += now
+            while (rhythmTapTimes.size > 12) rhythmTapTimes.removeAt(0)
+            rhythmTapTimes.toList()
+        }
+        val assessment = StudioFeatureLogic.rhythmAssessment(taps, bpm)
+        _uiState.update { it.copy(rhythmTapCount = taps.size, rhythmAccuracyPercent = assessment?.accuracyPercent, rhythmAverageErrorMs = assessment?.averageErrorMs) }
+    }
+
     fun setBpm(bpm: Int) {
+        synchronized(rhythmTapTimes) { rhythmTapTimes.clear() }
+        _uiState.update { it.copy(rhythmTapCount = 0, rhythmAccuracyPercent = null, rhythmAverageErrorMs = null) }
         val clamped = bpm.coerceIn(40, 240)
         val current = _uiState.value.activePreset
         val syncedDelay = if (current.delaySyncEnabled) delayTimeForBpm(clamped, current.delayDivision) else current.delayTimeMs
@@ -2897,6 +2952,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         padFlashJobs.values.forEach { it.cancel() }
         physicalPadFlashJobs.values.forEach { it.cancel() }
         masterMidiPersistJob?.cancel()
+        studioPreferencesPersistJob?.cancel()
+        songMetadataPersistJob?.cancel()
         effectPersistJob?.cancel()
         padKitLoadJob?.cancel()
         appArpeggiatorJob?.cancel()

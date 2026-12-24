@@ -353,3 +353,19 @@ Validação:
 
 ## Correção da suíte de contratos — 24/12/2026
 A execução 51507302572 identificou apenas uma expectativa desatualizada na auditoria de fonte: o contrato ainda exigia exatamente três abas do Sistema. A interface agora inclui a quarta aba Estúdio; o contrato foi atualizado para exigir o novo conjunto e verificar as ligações reais de preferências, MIDI, faders, pedal, velocidade, pitch, economia de energia e checklist. A compilação Kotlin ainda não foi iniciada nessa execução porque a suíte de contratos interrompeu o job.
+
+
+## Implementação integrada — repertório, cifra e treinamento rítmico (24/12/2026)
+
+Código adicionado:
+- Editor por música para tom, cifra, transposição e partes; cada parte aceita nome, acordes e associação a uma das oito camadas.
+- Transposição de música aplicada ao teclado e preservada entre Note On/Note Off; pads mantêm suas notas originais.
+- Reconhecimento de acordes em tempo real com base nas notas ativas, mostrado na tela principal de palco.
+- Treinamento rítmico por toques, com precisão e desvio médio em relação ao BPM atual; trocar o BPM limpa a medição anterior.
+- Persistência das alterações do repertório com atraso curto para evitar gravações a cada tecla digitada.
+- A configuração de afinação de referência agora atualiza o pitch bend imediatamente e mantém o desvio ao desconectar o controlador.
+- A fila de áudio trata CC64 como comando crítico: se a fila lotar, solicita all-notes-off para não deixar sustain preso.
+
+Validação:
+- A frente anterior de preferências passou nos contratos, testes unitários, lint, compilação Kotlin Release e compilação nativa C++ Release na execução 51507513403. Nenhum APK foi empacotado.
+- Esta frente requer nova execução completa de CI; ainda não deve ser marcada como concluída antes do resultado.
