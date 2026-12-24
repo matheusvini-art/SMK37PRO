@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -50,7 +51,7 @@ import com.smk37.companion.ui.theme.SoftGray
 
 /**
  * Canonical workspace order shared with the Windows companion.
- * Phones expose the five frequent destinations and group system/RGB under More.
+ * Phones expose four frequent destinations and group Effects, RGB and System under More.
  * Tablets expose all destinations in the expanded navigation rail.
  */
 enum class WorkspaceSection(val label: String, val shortLabel: String, val icon: androidx.compose.ui.graphics.vector.ImageVector) {
@@ -114,7 +115,7 @@ fun WorkspaceNavigationBar(
     onSelect: (WorkspaceSection) -> Unit
 ) {
     var moreExpanded by remember { mutableStateOf(false) }
-    // Keep the five-slot phone bar readable on compact devices.
+    // Keep the phone bar readable on compact devices.
     // Secondary workspaces remain one tap away in the expanded menu.
     val primary = listOf(
         WorkspaceSection.TOCAR,
