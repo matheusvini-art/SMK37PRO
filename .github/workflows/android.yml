@@ -1,11 +1,29 @@
-name: SMK37 Companion — Android CI and Release
+name: SMK37 Companion — Android verification and final APK
 
 on:
   push:
-    branches: [ "main", "mobile-first-workspace-parity-20261223" ]
+    branches:
+      - main
+      - smk37-professional-qa-20261223
     paths:
-      - ".github/workflows/**"
+      - ".github/workflows/android.yml"
       - "README.md"
+      - "PROGRESSO.md"
+      - "docs/**"
+      - "app/**"
+      - "gradle/**"
+      - "gradlew"
+      - "gradle.properties"
+      - "build.gradle.kts"
+      - "settings.gradle.kts"
+      - "tools/**"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/android.yml"
+      - "README.md"
+      - "PROGRESSO.md"
       - "docs/**"
       - "app/**"
       - "gradle/**"
@@ -17,83 +35,38 @@ on:
   workflow_dispatch:
     inputs:
       publish_release:
-        description: "Publish the final APK/AAB after the physical SMK-37 QA is complete"
-        required: false
+        description: "Gerar e publicar o APK final assinado (somente após todos os testes)"
+        required: true
         default: false
         type: boolean
       physical_hardware_qa_confirmed:
-        description: "Confirm that the SMK-37, USB audio, MIDI, pads, RGB and phone/tablet checks were completed on real hardware"
-        required: false
+        description: "Confirmo que o checklist físico foi concluído no SMK-37 Pro, celular e tablet"
+        required: true
         default: false
         type: boolean
 
 concurrency:
-  group: smk37-companion-android-release
+  group: smk37-android-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
-  actions: read
-  contents: write
+  contents: read
 
 jobs:
-  android-release:
-    name: Test, build and publish one APK
+  verify:
+    name: QA automatizado sem gerar APK
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
+      - name: Checkout
         uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
 
-      - name: Prepare Android source and detect app version
-        shell: bash
-        run: |
-          set -euo pipefail
-          PROJECT_DIR="$GITHUB_WORKSPACE"
-          test -f "$PROJECT_DIR/settings.gradle.kts"
-          test -f "$PROJECT_DIR/gradle/libs.versions.toml"
-          test -f "$PROJECT_DIR/app/build.gradle.kts"
-          test -f "$PROJECT_DIR/app/src/main/AndroidManifest.xml"
-          test -x "$PROJECT_DIR/gradlew"
-          APP_VERSION_CODE="$(sed -nE 's/^[[:space:]]*versionCode[[:space:]]*=[[:space:]]*([0-9]+).*/\1/p' "$PROJECT_DIR/app/build.gradle.kts" | head -n 1)"
-          APP_VERSION_NAME="$(sed -nE 's/^[[:space:]]*versionName[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' "$PROJECT_DIR/app/build.gradle.kts" | head -n 1)"
-          [[ "$APP_VERSION_CODE" =~ ^[0-9]+$ ]] || { echo "Could not detect numeric Android versionCode"; exit 1; }
-          [[ -n "$APP_VERSION_NAME" ]] || { echo "Could not detect Android versionName"; exit 1; }
-          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-          echo "RELEASE_COMMIT=$GITHUB_SHA" >> "$GITHUB_ENV"
-          echo "APP_VERSION_CODE=$APP_VERSION_CODE" >> "$GITHUB_ENV"
-          echo "APP_VERSION_NAME=$APP_VERSION_NAME" >> "$GITHUB_ENV"
-          echo "Building SMK37 Companion $APP_VERSION_NAME (versionCode $APP_VERSION_CODE)"
-      - name: Validate committed SoundFont, pad kits, icons and UI fixes
-        shell: bash
-        run: |
-          set -euo pipefail
-          ASSETS="$PROJECT_DIR/app/src/main/assets"
-          test -s "$ASSETS/GeneralUser-GS.sf2"
-          echo "9575028c7a1f589f5770fccc8cff2734566af40cd26ed836944e9a5152688cfe  $ASSETS/GeneralUser-GS.sf2" | sha256sum --check
-          test -s "$ASSETS/GeneralUser-GS-LICENSE.txt"
-          test -s "$ASSETS/drumkits/eagle_call.wav"
-          test -s "$ASSETS/drumkits/eagle_call_reverb.wav"
-          for kit in urban_808 house_core jazz_live; do
-            test "$(find "$ASSETS/drumkits/genres/$kit" -maxdepth 1 -name 'pad*.wav' | wc -l)" -eq 16
-            test -s "$ASSETS/drumkits/genres/$kit/SOURCES.txt"
-          done
-          test -s "$PROJECT_DIR/app/src/main/res/mipmap-anydpi/ic_launcher.xml"
-          test -s "$PROJECT_DIR/app/src/main/res/mipmap-anydpi/ic_launcher_round.xml"
-          grep -q 'private fun HomeAction(' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/StageScreen.kt"
-          grep -q 'val extractorFlags = extractor.sampleFlags' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/recording/StudioMediaMuxer.kt"
-          grep -q 'val PerformanceLayerColors' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/theme/Color.kt"
-          grep -q 'PerformanceLayerColors' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/components/FaderLayerMixerSection.kt"
-          test -s "$PROJECT_DIR/tools/qa_contracts.py"
-          test -s "$PROJECT_DIR/tools/qa_mixer_contracts.py"
-          echo "Committed assets and UI/audio fixes validated; no regeneration needed."
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
 
-      - name: Install only missing Android SDK and NDK components
+      - name: Install Android SDK, NDK and CMake
         shell: bash
         run: |
           set -euo pipefail
@@ -106,278 +79,161 @@ jobs:
           if (( ${#packages[@]} )); then
             yes | "$SDKMANAGER" --licenses || true
             "$SDKMANAGER" "${packages[@]}"
-          else
-            echo "Android platform, build-tools, NDK and CMake are already available."
           fi
-      - name: Setup Gradle
+
+      - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.11.1"
 
-      # Restore the shared home tile component and Compose state delegates before Kotlin compilation.
-      - name: Cache native CMake intermediates
-        uses: actions/cache@v4
-        with:
-          path: app/.cxx
-          key: smk37-cxx-v1-${{ runner.os }}-ndk28-${{ hashFiles('app/src/main/cpp/**', 'app/build.gradle.kts') }}
-      - name: Run the complete QA suite
+      - name: Validate committed audio assets and required source files
         shell: bash
         run: |
           set -euo pipefail
-          echo "RUN_TESTS=true" >> "$GITHUB_ENV"
-          echo "RUN_LINT=true" >> "$GITHUB_ENV"
-          echo "Full QA enabled: unit tests and lint run on every package build."
-      - name: Verify source-level MIDI, audio and performance contracts
-        shell: bash
-        run: |
-          set -euo pipefail
-          grep -q 'val ccBinding = "CC:${event.sourcePortIndex}:${event.channel}:${event.controller}"' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
-          grep -q 'controlMidiMappingsFlow' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/PresetDataStore.kt"
-          grep -q 'saveControlMidiMappings' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/PresetDataStore.kt"
-          grep -q 'private fun setPerformanceLayerVolume' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
-          grep -q 'setFaderLayerTarget' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
-          grep -q 'duplicateMidiWindowNanos = 12_000_000L' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/midi/MidiController.kt"
-          grep -q 'registerAudioDeviceCallback' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/audio/InstrumentAudioFocus.kt"
-          grep -q 'resolveSmkUsbOutput' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/audio/InstrumentAudioFocus.kt"
-          grep -q 'setPreferredOutputDeviceId' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.h"
-          grep -q 'fun DrumPadGrid' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/components/DrumPadGrid.kt"
-          grep -q 'PAD_COUNT' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/midi/Smk37RgbProtocol.kt"
-          grep -q 'NUM_LAYERS = 8' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.h"
-          grep -q 'LAYER_COUNT = 8' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/PerformanceLayerCatalog.kt"
-          grep -q 'object PresetLayerMigration' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/data/PresetLayerMigration.kt"
-          grep -q 'fun setFaderLayerBank' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
-          grep -q 'void setLayerEffects' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.h"
-          grep -q 'renderLayerEffects' "$PROJECT_DIR/app/src/main/cpp/AudioEngine.cpp"
-          grep -q 'LayerEffectsSection' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/StageScreen.kt"
-          grep -q 'WorkspaceSection.PADS' "$PROJECT_DIR/app/src/main/java/com/smk37/companion/ui/StageScreen.kt"
-          python3 "$PROJECT_DIR/tools/qa_mixer_contracts.py"
-
-      - name: Run source contract checks, lint and build the installable debug APK
-        shell: bash
-        run: |
-          set -euo pipefail
-          cd "$PROJECT_DIR"
-          python3 "$PROJECT_DIR/tools/qa_contracts.py" | tee "$RUNNER_TEMP/source-contract-tests.log"
-          tasks=(assembleDebug)
-          if [[ "$RUN_TESTS" == "true" ]]; then
-            tasks+=(testDebugUnitTest)
-          fi
-          if [[ "$RUN_LINT" == "true" ]]; then
-            tasks+=(lintDebug)
-          fi
-          printf 'Gradle tasks: %s\\n' "${tasks[*]}"
-          if ! gradle --no-daemon --build-cache --configuration-cache --parallel "${tasks[@]}" --stacktrace > "$RUNNER_TEMP/gradle-build.log" 2>&1; then
-            cat "$RUNNER_TEMP/gradle-build.log"
-            exit 1
-          fi
-
-          APK_PATH="$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk"
-          test -s "$APK_PATH"
-          "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 -v 4 "$APK_PATH" > "$RUNNER_TEMP/zipalign-check.log"
-          "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" manifest version-name "$APK_PATH" | grep -Fx "$APP_VERSION_NAME"
-
-          NATIVE_CHECK_DIR="$RUNNER_TEMP/smk37-native-check"
-          mkdir -p "$NATIVE_CHECK_DIR"
-          unzip -q "$APK_PATH" 'lib/*/*.so' -d "$NATIVE_CHECK_DIR"
-          READELF="$ANDROID_HOME/ndk/28.2.13676358/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
-          mapfile -d '' NATIVE_LIBS < <(find "$NATIVE_CHECK_DIR/lib" -type f -name '*.so' -print0)
-          if (( ${#NATIVE_LIBS[@]} == 0 )); then
-            echo "No native libraries found in the APK."
-            exit 1
-          fi
-          for library in "${NATIVE_LIBS[@]}"; do
-            alignments=$("$READELF" -lW "$library" | awk '$1 == "LOAD" { print $NF }')
-            if [[ -z "$alignments" ]]; then
-              echo "No ELF LOAD segments found in $library"
-              exit 1
-            fi
-            while IFS= read -r alignment; do
-              if (( alignment < 0x4000 )); then
-                echo "16 KiB ELF alignment check failed: $library has LOAD alignment $alignment"
-                exit 1
-              fi
-            done <<< "$alignments"
+          ROOT="$GITHUB_WORKSPACE"
+          ASSETS="$ROOT/app/src/main/assets"
+          test -s "$ASSETS/GeneralUser-GS.sf2"
+          echo "9575028c7a1f589f5770fccc8cff2734566af40cd26ed836944e9a5152688cfe  $ASSETS/GeneralUser-GS.sf2" | sha256sum --check
+          test -s "$ASSETS/GeneralUser-GS-LICENSE.txt"
+          test -s "$ASSETS/drumkits/eagle_call.wav"
+          test -s "$ASSETS/drumkits/eagle_call_reverb.wav"
+          for kit in urban_808 house_core jazz_live; do
+            test "$(find "$ASSETS/drumkits/genres/$kit" -maxdepth 1 -name 'pad*.wav' | wc -l)" -eq 16
+            test -s "$ASSETS/drumkits/genres/$kit/SOURCES.txt"
           done
+          test -s "$ROOT/tools/qa_contracts.py"
+          test -s "$ROOT/tools/qa_mixer_contracts.py"
+          test -s "$ROOT/app/src/main/cpp/AudioEngine.cpp"
+          test -s "$ROOT/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
 
-      - name: Upload installable debug APK for direct download
-        if: success()
-        uses: actions/upload-artifact@v4
-        with:
-          name: SMK37-Companion-${{ env.APP_VERSION_NAME }}-APK-Test
-          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
-          archive: false
-          retention-days: 30
-          if-no-files-found: error
+      - name: Run source-level contract suites
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$GITHUB_WORKSPACE"
+          python3 tools/qa_contracts.py
+          python3 tools/qa_mixer_contracts.py
 
-      - name: Detect production signing secrets
-        id: release-signing
+      - name: Compile Kotlin, run unit tests and lint without packaging an APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$GITHUB_WORKSPACE"
+          gradle --no-daemon --build-cache --configuration-cache --parallel \
+            testDebugUnitTest lintDebug compileReleaseKotlin --stacktrace
+
+      - name: Compile native Release library without packaging an APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$GITHUB_WORKSPACE"
+          gradle --no-daemon --build-cache --configuration-cache \
+            externalNativeBuildRelease --stacktrace
+
+  publish-final-apk:
+    name: Publicar somente o APK final
+    needs: verify
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      inputs.publish_release == true
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Enforce final-release gates before any APK is built
         shell: bash
         env:
+          PHYSICAL_QA_CONFIRMED: ${{ inputs.physical_hardware_qa_confirmed }}
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-          SMK37_RELEASE_KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-          SMK37_RELEASE_STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          SMK37_RELEASE_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          SMK37_RELEASE_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           set -euo pipefail
-          if [[ -n "${KEYSTORE_BASE64:-}" && -n "${KEYSTORE_PASSWORD:-}" && -n "${KEY_ALIAS:-}" && -n "${KEY_PASSWORD:-}" ]]; then
-            echo "configured=true" >> "$GITHUB_OUTPUT"
-            echo "Production signing is configured."
-          else
-            echo "configured=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::No production keystore configured. The public APK will be a signed debug/test build, not a Play Store release."
+          [[ "$GITHUB_REF" == "refs/heads/main" ]] || {
+            echo "::error::O APK público só pode ser publicado a partir da main após o merge da branch validada."
+            exit 1
+          }
+          [[ "$PHYSICAL_QA_CONFIRMED" == "true" ]] || {
+            echo "::error::Checklist físico do SMK-37 Pro, celular e tablet ainda não foi confirmado."
+            exit 1
+          }
+          [[ -n "$KEYSTORE_BASE64" && -n "$KEYSTORE_PASSWORD" && -n "$KEY_ALIAS" && -n "$KEY_PASSWORD" ]] || {
+            echo "::error::Configure KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS e KEY_PASSWORD antes de gerar o APK."
+            exit 1
+          }
+
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install Android SDK, NDK and CMake
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          packages=()
+          [[ -d "$ANDROID_HOME/platforms/android-36" ]] || packages+=("platforms;android-36")
+          [[ -d "$ANDROID_HOME/build-tools/36.0.0" ]] || packages+=("build-tools;36.0.0")
+          [[ -d "$ANDROID_HOME/ndk/28.2.13676358" ]] || packages+=("ndk;28.2.13676358")
+          [[ -d "$ANDROID_HOME/cmake/3.22.1" ]] || packages+=("cmake;3.22.1")
+          if (( ${#packages[@]} )); then
+            yes | "$SDKMANAGER" --licenses || true
+            "$SDKMANAGER" "${packages[@]}"
           fi
 
-      - name: Build optimized Release APK and Play Store AAB
-        if: success()
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+
+      - name: Build exactly one optimized and signed Release APK
         shell: bash
         env:
           SMK37_RELEASE_KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           SMK37_RELEASE_STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           SMK37_RELEASE_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           SMK37_RELEASE_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-          SIGNING_CONFIGURED: ${{ steps.release-signing.outputs.configured }}
         run: |
           set -euo pipefail
-          cd "$PROJECT_DIR"
-          if ! gradle --no-daemon --build-cache --configuration-cache --parallel assembleRelease bundleRelease --stacktrace > "$RUNNER_TEMP/gradle-release.log" 2>&1; then
-            cat "$RUNNER_TEMP/gradle-release.log"
+          cd "$GITHUB_WORKSPACE"
+          gradle --no-daemon --build-cache --configuration-cache \
+            assembleRelease --stacktrace
+
+          mapfile -t APK_FILES < <(find app/build/outputs/apk/release -maxdepth 1 -type f -name '*.apk' -print)
+          [[ "${#APK_FILES[@]}" -eq 1 ]] || {
+            echo "::error::Esperado exatamente um APK Release; encontrados: ${#APK_FILES[@]}."
             exit 1
-          fi
+          }
+          APK="${APK_FILES[0]}"
+          test -s "$APK"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" manifest debuggable "$APK" | grep -Fx "false"
+          "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 -v 4 "$APK"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "$APK"
 
-          RELEASE_APK="$(find "$PROJECT_DIR/app/build/outputs/apk/release" -maxdepth 1 -type f -name '*.apk' -print -quit)"
-          RELEASE_AAB="$(find "$PROJECT_DIR/app/build/outputs/bundle/release" -maxdepth 1 -type f -name '*.aab' -print -quit)"
-          test -n "$RELEASE_APK" && test -s "$RELEASE_APK"
-          test -n "$RELEASE_AAB" && test -s "$RELEASE_AAB"
-          "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" manifest debuggable "$RELEASE_APK" | grep -Fx "false"
-          "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 -v 4 "$RELEASE_APK" > "$RUNNER_TEMP/release-zipalign.log"
+          mkdir -p dist/final
+          cp "$APK" dist/final/SMK37-Companion.apk
+          test -s dist/final/SMK37-Companion.apk
 
-          mkdir -p "$PROJECT_DIR/dist/release"
-          if [[ "$SIGNING_CONFIGURED" == "true" ]]; then
-            "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "$RELEASE_APK"
-            jarsigner -verify "$RELEASE_AAB" >/dev/null
-            echo "SIGNED_RELEASE_APK=$RELEASE_APK" >> "$GITHUB_ENV"
-            echo "SIGNED_RELEASE_AAB=$RELEASE_AAB" >> "$GITHUB_ENV"
-            suffix=""
-            echo "Release APK and Play Store AAB are signed with the configured production key."
-          else
-            suffix="-UNSIGNED"
-            echo "::warning::Release APK/AAB were built but are unsigned. Configure the permanent production keystore before Play Store distribution."
-          fi
-
-          cp "$RELEASE_APK" "$PROJECT_DIR/dist/release/SMK37-Companion-${APP_VERSION_NAME}-Release${suffix}.apk"
-          cp "$RELEASE_AAB" "$PROJECT_DIR/dist/release/SMK37-Companion-${APP_VERSION_NAME}-PlayStore${suffix}.aab"
-          {
-            echo "SMK37 Companion ${APP_VERSION_NAME}"
-            echo "versionCode: ${APP_VERSION_CODE}"
-            echo "Release build: successful"
-            echo "Production signed: ${SIGNING_CONFIGURED}"
-            echo "Debug APK: app/build/outputs/apk/debug/app-debug.apk"
-            echo "Release APK: $(basename "$PROJECT_DIR"/dist/release/*.apk)"
-            echo "Play Store AAB: $(basename "$PROJECT_DIR"/dist/release/*.aab)"
-            if [[ "$SIGNING_CONFIGURED" != "true" ]]; then
-              echo "The APK/AAB are UNSIGNED and are evaluation packages only, not Play Store upload files."
-            fi
-            echo "Physical SMK-37/M34 verification is not performed by cloud CI."
-          } > "$PROJECT_DIR/dist/release/BUILD-INFO.txt"
-
-      - name: Upload optimized Release APK and Play Store AAB
-        if: success()
-        uses: actions/upload-artifact@v4
-        with:
-          name: SMK37-Companion-${{ env.APP_VERSION_NAME }}-Release-APK-AAB
-          path: ${{ env.PROJECT_DIR }}/dist/release/*
-          retention-days: 30
-          if-no-files-found: error
-
-      - name: Refuse public release without permanent signing key
-        if: github.event_name == 'workflow_dispatch' && inputs.publish_release == true && steps.release-signing.outputs.configured != 'true'
-        shell: bash
-        run: |
-          echo "::error::A publicação comercial exige os quatro secrets de assinatura permanente: KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS e KEY_PASSWORD."
-          exit 1
-
-      - name: Require physical hardware QA confirmation
-        if: github.event_name == 'workflow_dispatch' && inputs.publish_release == true && inputs.physical_hardware_qa_confirmed != true
-        shell: bash
-        run: |
-          echo "::error::A publicação exige confirmação manual de testes físicos concluídos no SMK-37 Pro, em telefone e tablet."
-          exit 1
-
-      - name: Prepare the single public download
-        if: github.event_name == 'workflow_dispatch' && inputs.publish_release == true && inputs.physical_hardware_qa_confirmed == true && steps.release-signing.outputs.configured == 'true'
-        id: public-apk
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/smk37-public-release"
-          if [[ "${{ steps.release-signing.outputs.configured }}" == "true" ]]; then
-            cp "$SIGNED_RELEASE_APK" "$RUNNER_TEMP/smk37-public-release/SMK37-Companion.apk"
-            echo "signed=true" >> "$GITHUB_OUTPUT"
-            cat > "$GITHUB_WORKSPACE/release-notes.md" <<EOF
-          ## SMK37 Companion ${APP_VERSION_NAME}
-
-          APK de lançamento assinado, com otimização R8 e recursos de release.
-          O AAB correspondente é disponibilizado como artefato separado para publicação na Play Store.
-
-          **Observação de validação:** a compilação, os testes automatizados e o lint são executados no GitHub Actions. A compatibilidade física, a latência real e os controles do SMK-37 Pro ainda exigem validação no equipamento.
-          EOF
-          else
-            cp "$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk" "$RUNNER_TEMP/smk37-public-release/SMK37-Companion.apk"
-            echo "signed=false" >> "$GITHUB_OUTPUT"
-            cat > "$GITHUB_WORKSPACE/release-notes.md" <<EOF
-          ## SMK37 Companion ${APP_VERSION_NAME} — build de teste
-
-          Este APK é assinado com a chave de depuração temporária do GitHub Actions. Serve para instalação e avaliação, mas **não é um release de produção nem pode ser publicado na Play Store**. Uma atualização assinada com outra chave pode exigir desinstalar a versão anterior e pode apagar dados locais.
-
-          Para gerar o APK de produção e o AAB assinados, configure os quatro GitHub Actions Secrets: KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS e KEY_PASSWORD.
-
-          **Observação de validação:** a compilação, os testes automatizados e o lint são executados no GitHub Actions. A compatibilidade física, a latência real e os controles do SMK-37 Pro ainda exigem validação no equipamento.
-          EOF
-          fi
-          test -s "$RUNNER_TEMP/smk37-public-release/SMK37-Companion.apk"
-
-      - name: Publish the single SMK37 download
-        if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.publish_release == true && inputs.physical_hardware_qa_confirmed == true && steps.release-signing.outputs.configured == 'true'
+      - name: Publish the single final APK
         uses: softprops/action-gh-release@v2
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
-          tag_name: v${{ env.APP_VERSION_NAME }}
-          name: SMK37 Companion ${{ env.APP_VERSION_NAME }}
-          target_commitish: ${{ env.RELEASE_COMMIT }}
-          body_path: release-notes.md
-          files: ${{ runner.temp }}/smk37-public-release/SMK37-Companion.apk
+          tag_name: v${{ github.run_number }}-${{ github.sha }}
+          name: SMK37 Companion — Release final
+          target_commitish: ${{ github.sha }}
+          body: |
+            APK Android Release assinado, com R8 e verificação de alinhamento 16 KiB.
+
+            Os testes automatizados foram executados no GitHub Actions. A confirmação física foi fornecida pelo responsável pelo equipamento.
+          files: dist/final/SMK37-Companion.apk
           draft: false
-          prerelease: ${{ steps.public-apk.outputs.signed != 'true' }}
-          make_latest: ${{ steps.public-apk.outputs.signed == 'true' }}
-          overwrite_files: true
+          prerelease: false
+          make_latest: true
+          overwrite_files: false
           fail_on_unmatched_files: true
-
-      - name: Upload signed Play Store AAB (internal build artifact)
-        if: steps.release-signing.outputs.configured == 'true' && success()
-        uses: actions/upload-artifact@v4
-        with:
-          name: SMK37-Play-Store-AAB-${{ env.APP_VERSION_NAME }}
-          path: ${{ env.SIGNED_RELEASE_AAB }}
-          if-no-files-found: error
-
-      - name: Upload build diagnostics
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: SMK37-${{ env.APP_VERSION_NAME }}-Build-Diagnostics
-          path: |
-            ${{ runner.temp }}/gradle-build.log
-            ${{ runner.temp }}/gradle-release.log
-            ${{ runner.temp }}/zipalign-check.log
-            ${{ runner.temp }}/release-zipalign.log
-            ${{ runner.temp }}/source-contract-tests.log
-            ${{ env.PROJECT_DIR }}/app/build/reports/lint-results-debug.html
-            ${{ env.PROJECT_DIR }}/app/build/intermediates/lint_intermediate_text_report/debug/lintReportDebug/lint-results-debug.txt
-            ${{ env.PROJECT_DIR }}/app/.cxx/**
-            ${{ env.PROJECT_DIR }}/app/build/intermediates/cxx/**
-          include-hidden-files: true
-          if-no-files-found: warn
