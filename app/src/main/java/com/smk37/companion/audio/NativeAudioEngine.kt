@@ -91,6 +91,13 @@ class NativeAudioEngine {
     fun setPadNormalize(padIndex: Int, enabled: Boolean) =
         nativeSetPadNormalize(nativeHandle, padIndex, enabled)
 
+    fun setPadEffects(padIndex: Int, fx: com.smk37.companion.data.LayerFxPreset) =
+        nativeSetPadEffects(
+            nativeHandle, padIndex, fx.delayMix, fx.delayFeedback, fx.delayTimeMs,
+            fx.reverbMix, fx.reverbSize, fx.reverbDamping, fx.chorusMix, fx.chorusRate,
+            fx.drive, fx.stereoWidth, fx.eqLowDb, fx.eqMidDb, fx.eqHighDb
+        )
+
     /** channel is zero-based; factory SMK-37 default is channel 10 (index 9). */
     fun setPadMidiConfig(channel: Int, baseNote: Int) =
         nativeSetPadMidiConfig(nativeHandle, channel, baseNote)
@@ -202,6 +209,7 @@ class NativeAudioEngine {
     private external fun nativeSetPadPlaybackMode(handle: Long, padIndex: Int, mode: Int)
     private external fun nativeSetPadTrim(handle: Long, padIndex: Int, start: Float, end: Float)
     private external fun nativeSetPadNormalize(handle: Long, padIndex: Int, enabled: Boolean)
+    private external fun nativeSetPadEffects(handle: Long, padIndex: Int, delayMix: Float, delayFeedback: Float, delayTimeMs: Int, reverbMix: Float, reverbSize: Float, reverbDamping: Float, chorusMix: Float, chorusRate: Float, drive: Float, stereoWidth: Float, eqLowDb: Float, eqMidDb: Float, eqHighDb: Float)
     private external fun nativeLoadBuiltinPadKit(handle: Long, kitId: Int): Boolean
     private external fun nativeSetPadMidiConfig(handle: Long, channel: Int, baseNote: Int)
     private external fun nativeSetMasterVolume(handle: Long, volume: Float)
