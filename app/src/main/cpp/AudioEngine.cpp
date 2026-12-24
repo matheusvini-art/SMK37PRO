@@ -12,6 +12,7 @@
 
 #define LOG_TAG "SMK37AudioEngine"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, LOG_TAG, __VA_ARGS__)
+#define LOGW(...) __android_log_print(ANDROID_LOG_WARN, LOG_TAG, __VA_ARGS__)
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, __VA_ARGS__)
 
 namespace {
@@ -801,7 +802,8 @@ void AudioEngine::applyPerformanceLayerPresetsLocked() {
         const float pan = std::clamp(mLayerPans[layer].load(), 0.0f, 1.0f);
         tsf_channel_set_volume(synth, 0, volume);
         tsf_channel_set_pan(synth, 0, pan);
-        tsf_channel_set_pitchrange(synth, 0, 0.25f);
+        // Standard MIDI pitch wheel travel: +/- 2 semitones.
+        tsf_channel_set_pitchrange(synth, 0, 2.0f);
         mLayerAppliedVolumes[layer] = volume;
         mLayerAppliedPans[layer] = pan;
     }
@@ -967,7 +969,9 @@ float AudioEngine::effectiveLayerVolume(int layerIndex) const {
     const bool muted = mLayerMuted[layerIndex].load(std::memory_order_relaxed);
     const bool solo = mLayerSolo[layerIndex].load(std::memory_order_relaxed);
     if (muted || (anySolo && !solo)) return 0.0f;
-    return std::clamp(mLayerVolumes[layerIndex].load(std::memory_order_relaxed), 0.0f, 1.0f);
+    const float layerVolume = std::clamp(mLayerVolumes[layerIndex].load(std::memory_order_relaxed), 0.0f, 1.0f);
+    const float expression = std::clamp(mExpressionValue.load(std::memory_order_relaxed), 0.0f, 1.0f);
+    return layerVolume * expression;
 }
 
 void AudioEngine::setLayerVolume(int layerIndex, float volume) {
@@ -1035,6 +1039,10 @@ void AudioEngine::setLayerOctaveShift(int layerIndex, int octaves) {
 
 void AudioEngine::setOctaveShift(int octaves) {
     mOctaveShift.store(std::clamp(octaves, -3, 3));
+}
+
+void AudioEngine::setPitchBend(int value14) {
+    mPitchBendValue.store(std::clamp(value14, 0, 16383), std::memory_order_release);
 }
 
 void AudioEngine::setDelayMix(float mix) {
@@ -1279,6 +1287,14 @@ void AudioEngine::controlChange(int channel, int controller, int value) {
         mModulationValue.store(std::clamp(value, 0, 127), std::memory_order_release);
         return;
     }
+    // The eight keyboard layers share one expression envelope. Keep it separate
+    // from the fader smoother so channel aftertouch is not overwritten per block.
+    if (controller == 11 && channel != mPadMidiChannel.load()) {
+        mExpressionValue.store(static_cast<float>(std::clamp(value, 0, 127)) / 127.0f,
+                               std::memory_order_release);
+        return;
+    }
+    if (controller == 121) mExpressionValue.store(1.0f, std::memory_order_release);
 
     // Route supported MIDI CC messages through TinySoundFont's channel API.
     // This keeps volume, sustain and other channel controls aligned with channel notes.
@@ -1699,9 +1715,10 @@ oboe::DataCallbackResult AudioEngine::onAudioReady(
                                  static_cast<double>(std::max(1, mSampleRate));
         const float vibratoDepth = static_cast<float>(modulation) / 127.0f;
         const float vibrato = static_cast<float>(std::sin(mModulationPhase)) * vibratoDepth;
-        const int pitchWheel = modulation > 0
-            ? std::clamp(8192 + static_cast<int>(std::lrintf(vibrato * 8191.0f)), 0, 16383)
-            : 8192;
+        // Apply the real 14-bit wheel and only a subtle +/-0.15 semitone CC1 vibrato.
+        const int basePitchWheel = mPitchBendValue.load(std::memory_order_acquire);
+        const int vibratoOffset = static_cast<int>(std::lrintf(vibrato * (0.15f / 2.0f) * 8191.0f));
+        const int pitchWheel = std::clamp(basePitchWheel + vibratoOffset, 0, 16383);
         const float smoothing = std::min(1.0f, static_cast<float>(numFrames) /
             std::max(1.0f, static_cast<float>(mSampleRate) * 0.030f));
         const size_t requiredSamples = static_cast<size_t>(numFrames) * 2u;

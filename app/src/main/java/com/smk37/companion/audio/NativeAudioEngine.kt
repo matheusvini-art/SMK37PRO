@@ -3,12 +3,15 @@ package com.smk37.companion.audio
 import android.content.Context
 import android.net.Uri
 import android.util.Log
+import java.io.File
+import java.io.InputStream
 
 class NativeAudioEngine {
 
     companion object {
         private const val TAG = "SMK37Audio"
         private const val MAX_PAD_WAV_BYTES = 64 * 1024 * 1024
+        private const val MAX_SOUNDFONT_BYTES = 512L * 1024L * 1024L
         init {
             System.loadLibrary("smk37audio")
         }
@@ -29,19 +32,41 @@ class NativeAudioEngine {
 
     fun loadSoundFontFromUri(context: Context, uri: Uri): Boolean {
         return runCatching {
-            context.contentResolver.openInputStream(uri)?.use { input ->
-                val bytes = input.readBytes()
-                nativeLoadSoundFontBytes(nativeHandle, bytes)
-            } ?: false
-        }.getOrDefault(false)
+            context.contentResolver.openInputStream(uri)?.use { input -> loadSoundFontStreamed(context, input) } ?: false
+        }.onFailure { Log.e(TAG, "SoundFont import failed", it) }.getOrDefault(false)
     }
 
     fun loadSoundFontFromAsset(context: Context, assetName: String): Boolean {
         return runCatching {
-            context.assets.open(assetName).use { input ->
-                nativeLoadSoundFontBytes(nativeHandle, input.readBytes())
+            context.assets.open(assetName).use { input -> loadSoundFontStreamed(context, input) }
+        }.onFailure { Log.e(TAG, "Bundled SoundFont load failed", it) }.getOrDefault(false)
+    }
+
+    /**
+     * Copy the source in bounded chunks and let TinySoundFont parse the temporary
+     * file. This avoids duplicate whole-file byte arrays; decoded samples still
+     * remain resident in memory for low-latency playback.
+     */
+    private fun loadSoundFontStreamed(context: Context, input: InputStream): Boolean {
+        val tempFile = File.createTempFile("smk37-soundfont-", ".sf2", context.cacheDir)
+        return try {
+            input.use { source ->
+                tempFile.outputStream().buffered(64 * 1024).use { destination ->
+                    val buffer = ByteArray(64 * 1024)
+                    var total = 0L
+                    while (true) {
+                        val count = source.read(buffer)
+                        if (count < 0) break
+                        total += count.toLong()
+                        require(total <= MAX_SOUNDFONT_BYTES) { "SoundFont excede o limite de 512 MiB" }
+                        destination.write(buffer, 0, count)
+                    }
+                }
             }
-        }.getOrDefault(false)
+            nativeLoadSoundFontPath(nativeHandle, tempFile.absolutePath)
+        } finally {
+            tempFile.delete()
+        }
     }
 
     fun getPresetCount(): Int = nativeGetPresetCount(nativeHandle)
@@ -169,6 +194,8 @@ class NativeAudioEngine {
     fun controlChange(channel: Int, controller: Int, value: Int) =
         nativeControlChange(nativeHandle, channel, controller, value)
 
+    fun setPitchBend(value14: Int) = nativeSetPitchBend(nativeHandle, value14.coerceIn(0, 16383))
+
     fun allNotesOff() = nativeAllNotesOff(nativeHandle)
 
     /** Records the final digital engine mix (SoundFont + pad samples) directly from Oboe. */
@@ -231,6 +258,7 @@ class NativeAudioEngine {
     private external fun nativeNoteOn(handle: Long, channel: Int, note: Int, velocity: Int)
     private external fun nativeNoteOff(handle: Long, channel: Int, note: Int)
     private external fun nativeControlChange(handle: Long, channel: Int, controller: Int, value: Int)
+    private external fun nativeSetPitchBend(handle: Long, value14: Int)
     private external fun nativeAllNotesOff(handle: Long)
     private external fun nativeStartRecording(handle: Long, path: String): Boolean
     private external fun nativeStopRecording(handle: Long): Boolean

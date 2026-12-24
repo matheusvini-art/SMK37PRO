@@ -30,8 +30,8 @@ android {
         applicationId = "com.smk37.companion"
         minSdk = 24
         targetSdk = 36
-        versionCode = 48
-        versionName = "4.1.8"
+        versionCode = 49
+        versionName = "4.1.9"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -43,7 +43,7 @@ android {
         }
 
         ndk {
-            abiFilters += listOf("arm64-v8a", "x86_64")
+            abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86_64")
         }
     }
 

@@ -2486,6 +2486,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
             is MidiEvent.ControlChange -> {
+                // CC64 sustain always reaches the audio engine, independent of Learn mappings.
+                if (event.controller == 64) audioEngine.controlChange(event.channel, 64, event.value)
                 val current = _uiState.value
                 val portLabel = "PORTA ${event.sourcePortIndex + 1}"
                 val ccBinding = "CC:${event.sourcePortIndex}:${event.channel}:${event.controller}"
@@ -2602,6 +2604,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
             is MidiEvent.ChannelAftertouch -> {
                 _uiState.update { it.copy(lastMidiInputMessage = "Aftertouch · CH ${event.channel + 1} · valor ${event.pressure}") }
+                audioEngine.controlChange(event.channel, 11, event.pressure)
                 handleAssignableControl(
                 binding = "AT:${event.channel}",
                 rawValue = event.pressure,
@@ -2610,6 +2613,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
             is MidiEvent.PolyAftertouch -> {
                 _uiState.update { it.copy(lastMidiInputMessage = "Poly Aftertouch · CH ${event.channel + 1} · nota ${event.note} · valor ${event.pressure}") }
+                // TinySoundFont exposes channel expression, not per-note poly pressure.
+                audioEngine.controlChange(event.channel, 11, event.pressure)
                 handleAssignableControl(
                 binding = "PAT:${event.channel}",
                 rawValue = event.pressure,
@@ -2618,6 +2623,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
             is MidiEvent.PitchBend -> {
                 _uiState.update { it.copy(lastMidiInputMessage = "Pitch Bend · CH ${event.channel + 1} · valor ${event.value}") }
+                audioEngine.setPitchBend(event.value)
                 handleAssignableControl(
                 binding = "PB:${event.channel}",
                 rawValue = (event.value * 127f / 16383f).toInt().coerceIn(0, 127),

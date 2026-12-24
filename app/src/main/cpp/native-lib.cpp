@@ -414,6 +414,14 @@ Java_com_smk37_companion_audio_NativeAudioEngine_nativeControlChange(
 }
 
 JNIEXPORT void JNICALL
+Java_com_smk37_companion_audio_NativeAudioEngine_nativeSetPitchBend(
+    JNIEnv* /*env*/, jobject /*thiz*/, jlong handle, jint value14
+) {
+    AudioEngine* engine = getEngine(handle);
+    if (engine) engine->setPitchBend(value14);
+}
+
+JNIEXPORT void JNICALL
 Java_com_smk37_companion_audio_NativeAudioEngine_nativeAllNotesOff(
     JNIEnv* /*env*/, jobject /*thiz*/, jlong handle
 ) {
