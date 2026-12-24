@@ -2593,11 +2593,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 )
             }
             is MidiEvent.PitchBend -> {
-                _uiState.update { it.copy(lastMidiInputMessage = "Pitch Bend · CH ${event.channel + 1} · valor ${event.value}") }
+                val pitchBend = MidiPerformanceRouting.normalizePitchBend(event.value)
+                audioEngine.setPitchBend(pitchBend)
+                _uiState.update {
+                    it.copy(lastMidiInputMessage = "Pitch Bend · CH ${event.channel + 1} · valor $pitchBend/16383")
+                }
                 handleAssignableControl(
-                binding = "PB:${event.channel}",
-                rawValue = (event.value * 127f / 16383f).toInt().coerceIn(0, 127),
-                displayName = "Pitch Bend CH ${event.channel + 1}"
+                    binding = "PB:${event.channel}",
+                    rawValue = (pitchBend * 127f / 16383f).toInt().coerceIn(0, 127),
+                    displayName = "Pitch Bend CH ${event.channel + 1}"
                 )
             }
         }
