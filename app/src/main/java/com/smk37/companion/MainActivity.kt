@@ -574,6 +574,8 @@ private fun SMK37CompanionAppContent(
                                     onStudioPreferencesChange = viewModel::setStudioPreferences,
                                     onUpdateSongPreset = viewModel::updateSongPreset,
                                     onRegisterRhythmTap = viewModel::registerRhythmTap,
+                                    onUndoPreset = viewModel::undoPresetChange,
+                                    onRedoPreset = viewModel::redoPresetChange,
                                     modifier = Modifier.fillMaxSize(),
                                     section = workspaceSection,
                                     onNavigate = selectWorkspaceSection

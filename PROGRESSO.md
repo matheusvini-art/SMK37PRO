@@ -387,3 +387,10 @@ A alteração está aguardando a execução completa da CI. Ainda não é valida
 A troca de cena FX agora interpola delay, feedback, tempo, reverb, chorus, drive, largura estéreo e EQ em 16 passos ao longo de aproximadamente 400 ms. Uma nova seleção cancela a transição anterior e começa do último estado de áudio aplicado, evitando saltos abruptos entre cenas. A gravação do preset é feita ao concluir a rampa, não em cada quadro.
 
 A implementação está aguardando CI; não foi validada em SMK-37 físico.
+
+
+## Histórico de desfazer/refazer do preset — 24/12/2026
+
+Adicionado histórico limitado a 30 estados do preset ativo, com coalescência de alterações próximas (400 ms) para reduzir a fragmentação durante ajustes contínuos. Os botões Desfazer/Refazer ficam no editor da música e restauram o preset completo, persistindo o estado recuperado. Histórico é mantido em memória durante a sessão; não é um histórico permanente entre reinicializações.
+
+Aguardar CI completa antes de considerar validado.

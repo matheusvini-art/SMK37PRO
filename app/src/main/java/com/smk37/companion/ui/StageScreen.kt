@@ -221,6 +221,8 @@ fun StageScreen(
     onStudioPreferencesChange: (StudioPreferences) -> Unit,
     onUpdateSongPreset: (CompanionPreset) -> Unit,
     onRegisterRhythmTap: () -> Unit,
+    onUndoPreset: () -> Unit,
+    onRedoPreset: () -> Unit,
     modifier: Modifier = Modifier,
     section: WorkspaceSection = WorkspaceSection.TOCAR,
     onNavigate: (WorkspaceSection) -> Unit = {}
@@ -350,7 +352,7 @@ fun StageScreen(
                                     onToggleSequencerPlayback = onToggleSequencerPlayback
                                 )
                             }
-                            item { SongEditorSection(preset = preset, onChange = onUpdateSongPreset) }
+                            item { SongEditorSection(preset = preset, onChange = onUpdateSongPreset, canUndo = uiState.canUndoPreset, canRedo = uiState.canRedoPreset, onUndo = onUndoPreset, onRedo = onRedoPreset) }
                             item {
                                 RhythmTrainingSection(
                                     bpm = preset.bpm,

@@ -33,6 +33,10 @@ import java.util.UUID
 fun SongEditorSection(
     preset: CompanionPreset,
     onChange: (CompanionPreset) -> Unit,
+    canUndo: Boolean,
+    canRedo: Boolean,
+    onUndo: () -> Unit,
+    onRedo: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Surface(modifier = modifier.fillMaxWidth(), color = GraphiteCard, shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, GraphiteBorder)) {
@@ -40,6 +44,10 @@ fun SongEditorSection(
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text("FICHA DA MÚSICA", color = LimeAccent, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 Text(preset.name + " · " + preset.bpm + " BPM", color = SoftGray, fontSize = 12.sp)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = onUndo, enabled = canUndo, modifier = Modifier.weight(1f).heightIn(min = 44.dp)) { Text("DESFAZER") }
+                OutlinedButton(onClick = onRedo, enabled = canRedo, modifier = Modifier.weight(1f).heightIn(min = 44.dp)) { Text("REFAZER") }
             }
             OutlinedTextField(value = preset.songKey, onValueChange = { onChange(preset.copy(songKey = it.take(8))) }, modifier = Modifier.fillMaxWidth(), label = { Text("Tom da música") }, singleLine = true)
             OutlinedTextField(value = preset.chordSheet, onValueChange = { onChange(preset.copy(chordSheet = it.take(8000))) }, modifier = Modifier.fillMaxWidth(), label = { Text("Cifra / sequência de acordes") }, minLines = 3, maxLines = 8)

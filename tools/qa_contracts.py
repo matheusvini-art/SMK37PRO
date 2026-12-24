@@ -239,6 +239,19 @@ class Smk37SourceContracts(unittest.TestCase):
         self.assertIn("CHECKLIST PRÉ-SHOW", prefs)
         self.assertIn("AJUDA OFFLINE", prefs)
 
+    def test_preset_undo_redo_history_is_bounded_and_connected(self):
+        vm = read("ui/MainViewModel.kt")
+        stage = read("ui/StageScreen.kt")
+        editor = (SRC / "ui/components/SongEditorSection.kt").read_text(encoding="utf-8")
+        self.assertIn("presetUndo", vm)
+        self.assertIn("presetRedo", vm)
+        self.assertIn("if (presetUndo.size >= 30)", vm)
+        self.assertIn("fun undoPresetChange()", vm)
+        self.assertIn("fun redoPresetChange()", vm)
+        self.assertIn("onUndoPreset = viewModel::undoPresetChange", (ROOT / "app/src/main/java/com/smk37/companion/MainActivity.kt").read_text(encoding="utf-8"))
+        self.assertIn("onUndo = onUndo", editor)
+        self.assertIn("onRedo = onRedo", editor)
+
     def test_effect_scene_transitions_are_interpolated_and_cancellable(self):
         vm = read("ui/MainViewModel.kt")
         self.assertIn("private var sceneTransitionJob: Job? = null", vm)

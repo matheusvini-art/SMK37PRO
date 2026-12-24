@@ -118,7 +118,9 @@ data class MainUiState(
     val detectedChordLabel: String? = null,
     val rhythmTapCount: Int = 0,
     val rhythmAccuracyPercent: Int? = null,
-    val rhythmAverageErrorMs: Long? = null
+    val rhythmAverageErrorMs: Long? = null,
+    val canUndoPreset: Boolean = false,
+    val canRedoPreset: Boolean = false
 ) {
     val activePreset: CompanionPreset
         get() = presets.firstOrNull { it.id == activePresetId }
@@ -154,6 +156,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private var studioPreferencesPersistJob: Job? = null
     private var songMetadataPersistJob: Job? = null
     private val rhythmTapTimes = mutableListOf<Long>()
+    private val presetHistoryLock = Any()
+    private val presetUndo = ArrayDeque<CompanionPreset>()
+    private val presetRedo = ArrayDeque<CompanionPreset>()
+    private var lastPresetHistoryAt = 0L
+    private var restoringPresetHistory = false
     private var layerMixPersistJob: Job? = null
     private var effectPersistJob: Job? = null
     private var sceneTransitionJob: Job? = null
@@ -2952,12 +2959,68 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun updateActivePreset(transform: (CompanionPreset) -> CompanionPreset) {
-        _uiState.update { state ->
-            val updatedList = state.presets.map { p ->
-                if (p.id == state.activePresetId) transform(p) else p
+        synchronized(presetHistoryLock) {
+            val state = _uiState.value
+            val current = state.presets.firstOrNull { it.id == state.activePresetId } ?: return
+            val updated = transform(current)
+            if (updated == current) return
+            if (!restoringPresetHistory) {
+                val now = SystemClock.elapsedRealtime()
+                if (now - lastPresetHistoryAt > 400L || presetUndo.isEmpty()) {
+                    if (presetUndo.size >= 30) presetUndo.removeFirst()
+                    presetUndo.addLast(current)
+                } else {
+                    if (presetUndo.isNotEmpty()) {
+                        val last = presetUndo.removeLast()
+                        presetUndo.addLast(last)
+                    }
+                }
+                lastPresetHistoryAt = now
+                presetRedo.clear()
             }
-            state.copy(presets = updatedList)
+            val updatedList = state.presets.map { p -> if (p.id == state.activePresetId) updated else p }
+            _uiState.value = state.copy(
+                presets = updatedList,
+                canUndoPreset = presetUndo.isNotEmpty(),
+                canRedoPreset = presetRedo.isNotEmpty()
+            )
         }
+    }
+
+    fun undoPresetChange() {
+        synchronized(presetHistoryLock) {
+            val state = _uiState.value
+            val current = state.presets.firstOrNull { it.id == state.activePresetId } ?: return
+            if (presetUndo.isEmpty()) return
+            if (presetRedo.size >= 30) presetRedo.removeFirst()
+            presetRedo.addLast(current)
+            val previous = presetUndo.removeLast()
+            _uiState.value = state.copy(
+                presets = state.presets.map { if (it.id == state.activePresetId) previous else it },
+                canUndoPreset = presetUndo.isNotEmpty(),
+                canRedoPreset = presetRedo.isNotEmpty(),
+                statusMessage = "Alteração desfeita"
+            )
+        }
+        persistCurrentState()
+    }
+
+    fun redoPresetChange() {
+        synchronized(presetHistoryLock) {
+            val state = _uiState.value
+            val current = state.presets.firstOrNull { it.id == state.activePresetId } ?: return
+            if (presetRedo.isEmpty()) return
+            if (presetUndo.size >= 30) presetUndo.removeFirst()
+            presetUndo.addLast(current)
+            val next = presetRedo.removeLast()
+            _uiState.value = state.copy(
+                presets = state.presets.map { if (it.id == state.activePresetId) next else it },
+                canUndoPreset = presetUndo.isNotEmpty(),
+                canRedoPreset = presetRedo.isNotEmpty(),
+                statusMessage = "Alteração refeita"
+            )
+        }
+        persistCurrentState()
     }
 
     private fun updatePad(padIndex: Int, transform: (PadConfig) -> PadConfig) {
