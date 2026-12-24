@@ -82,6 +82,7 @@ public:
     void noteOn(int channel, int note, int velocity);
     void noteOff(int channel, int note);
     void controlChange(int channel, int controller, int value);
+    void setPitchBend(int value);
     void allNotesOff();
 
     // Captures the exact rendered engine output as stereo 16-bit PCM WAV.
@@ -189,6 +190,7 @@ private:
     // The bundled TinySoundFont does not implement SF2 modulators, so CC1 drives
     // a lightweight per-layer vibrato LFO in the real-time audio callback.
     std::atomic<int> mModulationValue{0};
+    std::atomic<int> mPitchBendValue{8192}; // MIDI 14-bit center until the first wheel event.
     double mModulationPhase = 0.0;
     std::atomic<float> mDelayMix{0.0f};
     std::atomic<float> mDelayFeedback{0.28f};
