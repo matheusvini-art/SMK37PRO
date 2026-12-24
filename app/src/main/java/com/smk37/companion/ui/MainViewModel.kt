@@ -397,6 +397,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             audioEngine.setPadPlaybackMode(pad.padIndex, pad.playbackMode.toNativePadMode())
             audioEngine.setPadTrim(pad.padIndex, pad.trimStart, pad.trimEnd)
             audioEngine.setPadNormalize(pad.padIndex, pad.normalize)
+            audioEngine.setPadEffects(pad.padIndex, pad.effects.normalized())
         }
         schedulePadKitLoad(preset)
 
@@ -1655,17 +1656,34 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         persistCurrentState()
     }
 
-    fun updatePadSettings(padIndex: Int, mode: String, start: Float, end: Float, normalize: Boolean) {
+    fun updatePadSettings(
+        padIndex: Int,
+        mode: String,
+        start: Float,
+        end: Float,
+        normalize: Boolean,
+        effects: LayerFxPreset
+    ) {
         if (padIndex !in 0 until Smk37RgbProtocol.PAD_COUNT) return
         val safeMode = mode.takeIf { it in setOf("ONE_SHOT", "HOLD", "LOOP") } ?: "ONE_SHOT"
         val safeStart = start.coerceIn(0f, 0.94f)
         val safeEnd = end.coerceIn(safeStart + 0.05f, 1f)
+        val safeEffects = effects.normalized()
         audioEngine.setPadPlaybackMode(padIndex, safeMode.toNativePadMode())
         audioEngine.setPadTrim(padIndex, safeStart, safeEnd)
         audioEngine.setPadNormalize(padIndex, normalize)
-        updatePad(padIndex) { it.copy(playbackMode = safeMode, trimStart = safeStart, trimEnd = safeEnd, normalize = normalize) }
+        audioEngine.setPadEffects(padIndex, safeEffects)
+        updatePad(padIndex) {
+            it.copy(
+                playbackMode = safeMode,
+                trimStart = safeStart,
+                trimEnd = safeEnd,
+                normalize = normalize,
+                effects = safeEffects
+            )
+        }
         persistCurrentState()
-        _uiState.update { it.copy(statusMessage = "Configurações do Pad ${padIndex + 1} salvas") }
+        _uiState.update { it.copy(statusMessage = "FX individuais salvos no Pad ${padIndex + 1}") }
     }
 
     fun releasePad(padIndex: Int) {
