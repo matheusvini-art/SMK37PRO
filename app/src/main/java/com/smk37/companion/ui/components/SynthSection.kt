@@ -18,6 +18,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AudioFile
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
@@ -32,6 +34,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -91,13 +94,13 @@ fun SynthSection(
         .distinctBy { it.first }
 
     Column(
-        modifier = modifier.fillMaxWidth().padding(vertical = 5.dp),
-        verticalArrangement = Arrangement.spacedBy(15.dp)
+        modifier = modifier.fillMaxWidth().padding(vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(13.dp)
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text("CATÁLOGO DE INSTRUMENTOS", color = LimeAccent, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
             Text("Escolha o som da sua sessão", color = PureWhite, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Text(soundFontPresets.size.toString() + " timbres disponíveis · " + preset.favoriteSoundFontPrograms.size.toString() + " favoritos", color = SoftGray, style = MaterialTheme.typography.bodySmall)
+            Text("${soundFontPresets.size} timbres · ${preset.favoriteSoundFontPrograms.size} favoritos", color = SoftGray, style = MaterialTheme.typography.bodySmall)
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             listOf("Biblioteca", "Packs", "Teclado").forEachIndexed { index, label ->
@@ -107,7 +110,7 @@ fun SynthSection(
                     modifier = Modifier.weight(1f),
                     color = if (active) LimeAccent else GraphiteSurface,
                     contentColor = if (active) com.smk37.companion.ui.theme.LimeDarkText else SoftGray,
-                    shape = RoundedCornerShape(13.dp),
+                    shape = RoundedCornerShape(12.dp),
                     border = androidx.compose.foundation.BorderStroke(1.dp, if (active) LimeAccent else GraphiteBorder)
                 ) {
                     Text(
@@ -147,8 +150,25 @@ fun SynthSection(
             onValueChange = { searchQuery = it },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
+            shape = RoundedCornerShape(14.dp),
+            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = SoftGray) },
+            trailingIcon = {
+                if (searchQuery.isNotBlank()) {
+                    IconButton(onClick = { searchQuery = "" }, modifier = Modifier.size(44.dp)) {
+                        Icon(Icons.Default.Close, contentDescription = "Limpar busca", tint = SoftGray)
+                    }
+                }
+            },
             label = { androidx.compose.material3.Text("Buscar timbre") },
-            placeholder = { androidx.compose.material3.Text("Piano, synth, strings…") }
+            placeholder = { androidx.compose.material3.Text("Piano, synth, strings…") },
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = LimeAccent,
+                unfocusedBorderColor = GraphiteBorder,
+                focusedLabelColor = LimeAccent,
+                cursorColor = LimeAccent,
+                focusedTextColor = PureWhite,
+                unfocusedTextColor = PureWhite
+            )
         )
         FilterChip(selected = favoritesOnly, onClick = { favoritesOnly = !favoritesOnly }, label = { androidx.compose.material3.Text("Favoritos (${preset.favoriteSoundFontPrograms.size})") })
 

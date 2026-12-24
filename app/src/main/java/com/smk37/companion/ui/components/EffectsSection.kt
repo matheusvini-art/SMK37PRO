@@ -82,14 +82,14 @@ fun EffectsSection(
     var selectedProcessorGroup by rememberSaveable { mutableStateOf("Todos") }
     Column(
         modifier = modifier.fillMaxWidth()
-            .background(GraphiteCard, RoundedCornerShape(22.dp))
-            .border(1.dp, GraphiteBorder, RoundedCornerShape(22.dp))
-            .padding(horizontal = 18.dp, vertical = 18.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+            .background(GraphiteCard, RoundedCornerShape(20.dp))
+            .border(1.dp, GraphiteBorder, RoundedCornerShape(20.dp))
+            .padding(horizontal = 16.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("ESTÚDIO DE EFEITOS", style = MaterialTheme.typography.titleSmall, color = PureWhite)
-            Text("6 PROCESSADORES · FILTROS RÁPIDOS", style = MaterialTheme.typography.labelSmall, color = LimeAccent)
+            Text("6 MÓDULOS", style = MaterialTheme.typography.labelSmall, color = LimeAccent, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
         }
         Text("CENAS DE REFERÊNCIA", color = SoftGray, style = MaterialTheme.typography.labelMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
         Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -217,10 +217,10 @@ fun EffectsSection(
 private fun FxGroup(title: String, subtitle: String, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Column(
         modifier = modifier.fillMaxWidth()
-            .background(GraphiteSurface, RoundedCornerShape(16.dp))
-            .border(1.dp, GraphiteBorder, RoundedCornerShape(16.dp))
-            .padding(horizontal = 15.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(9.dp)
+            .background(GraphiteSurface, RoundedCornerShape(14.dp))
+            .border(1.dp, GraphiteBorder, RoundedCornerShape(14.dp))
+            .padding(horizontal = 14.dp, vertical = 13.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Text(title, color = LimeAccent, style = MaterialTheme.typography.labelMedium)
         Text(subtitle, color = SoftGray, style = MaterialTheme.typography.labelSmall)
