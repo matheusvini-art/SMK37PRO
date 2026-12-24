@@ -23,6 +23,7 @@ import com.smk37.companion.data.PedalAction
 import com.smk37.companion.data.StudioFeatureLogic
 import com.smk37.companion.data.SongPart
 import com.smk37.companion.midi.MidiController
+import com.smk37.companion.midi.MidiControlBinding
 import com.smk37.companion.midi.MidiDeviceUi
 import com.smk37.companion.midi.MidiEvent
 import com.smk37.companion.midi.MidiPerformanceRouting
@@ -2611,17 +2612,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 val state = _uiState.value
                 val calibratedVelocity = StudioFeatureLogic.calibrateVelocity(event.velocity, state.studioPreferences.velocitySensitivity, state.studioPreferences.velocityOffset)
                 val performanceNote = StudioFeatureLogic.transposeMidiNote(event.note, state.activePreset.transposeSemitones)
-                val binding = "NOTE:${event.channel}:${event.note}"
+                val binding = MidiControlBinding.note(event.sourcePortIndex, event.channel, event.note)
+                val legacyBinding = "NOTE:${event.channel}:${event.note}"
+                val assignedGlobalIndex = findGlobalBindingIndex(state.globalMidiBindings, binding, legacyBinding)
                 _uiState.update { it.copy(lastMidiInputMessage = "Nota ON ${event.note} · CH ${event.channel + 1} · vel ${event.velocity}") }
                 when {
                     state.learningGlobalControlIndex != null -> handleAssignableControl(
                         binding = binding,
                         rawValue = event.velocity,
-                        displayName = "Nota ${event.note} · CH ${event.channel + 1}"
+                        displayName = "Nota ${event.note} · CH ${event.channel + 1}",
+                        legacyBinding = legacyBinding
                     )
-                    state.globalMidiBindings.indexOf(binding) >= 0 -> applyGlobalControlValue(
-                        state.globalMidiBindings.indexOf(binding), event.velocity
-                    )
+                    assignedGlobalIndex >= 0 -> applyGlobalControlValue(assignedGlobalIndex, event.velocity)
                     else -> {
                         val padIdx = if (event.channel == state.padMidiChannel - 1)
                             Smk37RgbProtocol.padIndexForMidiNote(event.note, state.padBaseNote) else -1
@@ -2649,16 +2651,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
             is MidiEvent.NoteOff -> {
                 val state = _uiState.value
-                val binding = "NOTE:${event.channel}:${event.note}"
+                val binding = MidiControlBinding.note(event.sourcePortIndex, event.channel, event.note)
+                val legacyBinding = "NOTE:${event.channel}:${event.note}"
                 _uiState.update { it.copy(lastMidiInputMessage = "Nota OFF ${event.note} · CH ${event.channel + 1}") }
                 if (state.learningGlobalControlIndex != null) {
                     handleAssignableControl(
                         binding = binding,
                         rawValue = 0,
-                        displayName = "Nota ${event.note} · CH ${event.channel + 1}"
+                        displayName = "Nota ${event.note} · CH ${event.channel + 1}",
+                        legacyBinding = legacyBinding
                     )
                 } else {
-                    val assignedIndex = state.globalMidiBindings.indexOf(binding)
+                    val assignedIndex = findGlobalBindingIndex(state.globalMidiBindings, binding, legacyBinding)
                     if (assignedIndex >= 0) {
                         applyGlobalControlValue(assignedIndex, 0)
                     } else {
@@ -2802,9 +2806,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 audioEngine.setChannelAftertouch(event.channel, event.pressure)
                 _uiState.update { it.copy(lastMidiInputMessage = "Aftertouch · CH ${event.channel + 1} · valor ${event.pressure}") }
                 handleAssignableControl(
-                binding = "AT:${event.channel}",
+                binding = MidiControlBinding.channelAftertouch(event.sourcePortIndex, event.channel),
                 rawValue = event.pressure,
-                displayName = "Aftertouch CH ${event.channel + 1}"
+                displayName = "Aftertouch CH ${event.channel + 1}",
+                legacyBinding = "AT:${event.channel}"
                 )
             }
             is MidiEvent.PolyAftertouch -> {
@@ -2813,9 +2818,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 _uiState.update { it.copy(lastMidiInputMessage = "Poly Aftertouch · CH ${event.channel + 1} · nota ${event.note} · valor ${event.pressure}") }
                 handleAssignableControl(
-                binding = "PAT:${event.channel}",
+                binding = MidiControlBinding.polyAftertouch(event.sourcePortIndex, event.channel, event.note),
                 rawValue = event.pressure,
-                displayName = "Poly Aftertouch CH ${event.channel + 1}"
+                displayName = "Poly Aftertouch CH ${event.channel + 1} · nota ${event.note}",
+                legacyBinding = "PAT:${event.channel}"
                 )
             }
             is MidiEvent.PitchBend -> {
@@ -2828,12 +2834,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     it.copy(lastMidiInputMessage = "Pitch Bend · CH ${event.channel + 1} · valor $pitchBend/16383")
                 }
                 handleAssignableControl(
-                    binding = "PB:${event.channel}",
+                    binding = MidiControlBinding.pitchBend(event.sourcePortIndex, event.channel),
                     rawValue = (pitchBend * 127f / 16383f).toInt().coerceIn(0, 127),
-                    displayName = "Pitch Bend CH ${event.channel + 1}"
+                    displayName = "Pitch Bend CH ${event.channel + 1}",
+                    legacyBinding = "PB:${event.channel}"
                 )
             }
         }
+    }
+
+    private fun findGlobalBindingIndex(bindings: List<String?>, binding: String, legacyBinding: String): Int {
+        val exactIndex = bindings.indexOf(binding)
+        return if (exactIndex >= 0) exactIndex else bindings.indexOf(legacyBinding)
     }
 
     private fun handleAssignableControl(
@@ -2841,7 +2853,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         rawValue: Int,
         ccNumber: Int? = null,
         midiChannel: Int = 0,
-        displayName: String
+        displayName: String,
+        legacyBinding: String? = null
     ) {
         val state = _uiState.value
         val globalLearningIndex = state.learningGlobalControlIndex
@@ -2850,9 +2863,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (globalLearningIndex != null) {
             val globalAssignments = state.globalMidiBindings.toMutableList().also { while (it.size < 8) it.add(null) }
             val faderAssignments = state.faderCcNumbers.toMutableList().also { while (it.size < 4) it.add(null) }
-            val previousOwner = globalAssignments.indexOf(binding).takeIf { it >= 0 && it != globalLearningIndex }
+            val previousOwner = (globalAssignments.indexOf(binding).takeIf { it >= 0 }
+                ?: legacyBinding?.let { globalAssignments.indexOf(it).takeIf { owner -> owner >= 0 } })
+                ?.takeIf { it != globalLearningIndex }
             globalAssignments.indices.forEach { index ->
-                if (index != globalLearningIndex && globalAssignments[index] == binding) globalAssignments[index] = null
+                if (index != globalLearningIndex && (globalAssignments[index] == binding || (legacyBinding != null && globalAssignments[index] == legacyBinding))) {
+                    globalAssignments[index] = null
+                }
             }
             val displacedFader = if (ccNumber != null) faderAssignments.indexOf(ccNumber).takeIf { it >= 0 } else null
             if (ccNumber != null) {
@@ -2935,8 +2952,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
 
-        val globalIndex = state.globalMidiBindings.indexOf(binding)
-        if (globalIndex >= 0) {
+        val globalIndex = state.globalMidiBindings.indexOf(binding).takeIf { it >= 0 }
+            ?: legacyBinding?.let { state.globalMidiBindings.indexOf(it).takeIf { index -> index >= 0 } }
+        if (globalIndex != null) {
             applyGlobalControlValue(globalIndex, rawValue)
             return
         }
