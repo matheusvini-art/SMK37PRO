@@ -176,6 +176,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     // Do not leave notes detuned if the controller is unplugged
                     // while its pitch wheel is away from the neutral position.
                     audioEngine.setPitchBend(8192)
+                    audioEngine.resetAftertouch()
                     startupAnimationDoneForConnection = false
                     stopRgbAnimations(clearQueue = true)
                 }
@@ -2580,6 +2581,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
             is MidiEvent.ChannelAftertouch -> {
+                audioEngine.setChannelAftertouch(event.channel, event.pressure)
                 _uiState.update { it.copy(lastMidiInputMessage = "Aftertouch · CH ${event.channel + 1} · valor ${event.pressure}") }
                 handleAssignableControl(
                 binding = "AT:${event.channel}",
@@ -2588,6 +2590,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 )
             }
             is MidiEvent.PolyAftertouch -> {
+                MidiPerformanceRouting.padIndexForNote(event.channel, event.note)?.let { padIndex ->
+                    audioEngine.setPadAftertouch(padIndex, event.pressure)
+                }
                 _uiState.update { it.copy(lastMidiInputMessage = "Poly Aftertouch · CH ${event.channel + 1} · nota ${event.note} · valor ${event.pressure}") }
                 handleAssignableControl(
                 binding = "PAT:${event.channel}",
