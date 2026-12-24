@@ -695,6 +695,7 @@ bool AudioEngine::loadSoundFontFromPath(const std::string& path) {
 
     tsf_set_output(loaded, TSF_STEREO_INTERLEAVED, mSampleRate > 0 ? mSampleRate : 48000, 0.0f);
 
+    AudioMutationGuard mutation(*this);
     std::lock_guard<std::mutex> lock(mSynthMutex);
     closeLayerSynthsLocked();
     if (mTsf) tsf_close(mTsf);
@@ -723,6 +724,7 @@ bool AudioEngine::loadSoundFontFromBytes(const uint8_t* data, size_t size) {
 
     tsf_set_output(loaded, TSF_STEREO_INTERLEAVED, mSampleRate > 0 ? mSampleRate : 48000, 0.0f);
 
+    AudioMutationGuard mutation(*this);
     std::lock_guard<std::mutex> lock(mSynthMutex);
     closeLayerSynthsLocked();
     if (mTsf) tsf_close(mTsf);
@@ -824,8 +826,8 @@ void AudioEngine::applyPadDrumProgramLocked(int channel) {
 void AudioEngine::setPadMidiConfig(int channel, int baseNote) {
     const int safeChannel = std::clamp(channel, 0, 15);
     const int safeBase = std::clamp(baseNote, 0, 112);
-    const int previousChannel = mPadMidiChannel.exchange(safeChannel);
     AudioMutationGuard mutation(*this);
+    const int previousChannel = mPadMidiChannel.exchange(safeChannel);
     mPadBaseNote.store(safeBase);
     std::lock_guard<std::mutex> lock(mSynthMutex);
     if (mTsf && previousChannel != safeChannel) {
@@ -859,6 +861,7 @@ bool AudioEngine::loadPadWavFromBytes(int padIndex, const uint8_t* data, size_t 
     float peak = 0.0f;
     for (float value : wav.samples) peak = std::max(peak, std::abs(value));
     const float normalizationGain = peak > 0.0001f ? std::min(4.0f, 0.92f / peak) : 1.0f;
+    AudioMutationGuard mutation(*this);
     std::lock_guard<std::mutex> lock(mPadMutex);
     mPadSamples[padIndex] = std::move(wav);
     mPadNormalizeGains[padIndex].store(normalizationGain);
@@ -895,6 +898,7 @@ bool AudioEngine::loadBuiltinPadKit(int kitId) {
     // GM-backed kits fall through to the selected SoundFont percussion bank until
     // their genre-specific WAV samples are loaded by the Android layer.
     {
+        AudioMutationGuard mutation(*this);
         std::lock_guard<std::mutex> synthLock(mSynthMutex);
         if (mTsf) applyPadDrumProgramLocked(mPadMidiChannel.load());
     }
