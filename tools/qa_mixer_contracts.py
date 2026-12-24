@@ -92,6 +92,18 @@ class LayerMixerContracts(unittest.TestCase):
         self.assertIn("LayerEffectsSection(", stage)
         self.assertIn("onLayerEffectsChange = viewModel::setLayerEffects", main)
 
+    def test_mixer_exposes_learn_actions_for_physical_faders_and_knobs(self):
+        stage = source("ui/StageScreen.kt")
+        faders = source("ui/components/FaderLayerMixerSection.kt")
+        knobs = source("ui/components/GlobalKnobControlSection.kt")
+        self.assertIn("showFaderLearnControls = true", stage)
+        self.assertIn("GlobalKnobControlSection(", stage)
+        self.assertIn("onLearn = onLearnGlobalControl", stage)
+        self.assertIn("showControllerSections || showFaderLearnControls", faders)
+        self.assertIn('"APRENDER"', faders)
+        self.assertIn("APRENDER K", knobs)
+        self.assertIn("onClear(index)", knobs)
+
     def test_pads_have_a_dedicated_workspace_without_removing_grid(self):
         navigation = source("ui/WorkspaceNavigation.kt")
         stage = source("ui/StageScreen.kt")

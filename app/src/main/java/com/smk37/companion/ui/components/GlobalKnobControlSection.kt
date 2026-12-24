@@ -1,6 +1,7 @@
 package com.smk37.companion.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -112,19 +113,54 @@ fun GlobalKnobControlSection(
                 } ?: "SEM SINAL"
                 Column(
                     modifier = Modifier.width(itemWidth)
-                        .background(GraphiteCard, RoundedCornerShape(12.dp))
-                        .padding(horizontal = 10.dp, vertical = 7.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                        .background(GraphiteSurface, RoundedCornerShape(14.dp))
+                        .border(1.dp, GraphiteBorder, RoundedCornerShape(14.dp))
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                            Text(knob.name, color = PureWhite, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                            Text(knob.function, color = SoftGray, fontSize = 12.sp, maxLines = 1)
+                        Surface(
+                            color = LimeAccent.copy(alpha = 0.15f),
+                            shape = RoundedCornerShape(9.dp),
+                            border = BorderStroke(1.dp, LimeAccent.copy(alpha = 0.38f))
+                        ) {
+                            Text(knob.name, color = LimeAccent, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
                         }
-                        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(0.dp)) {
-                            Text(bindingLabel, color = SoftGray, fontSize = 12.sp, maxLines = 1)
-                            TextButton(onClick = { onLearn(index) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 5.dp, vertical = 0.dp)) {
-                                Text(if (learningIndex == index) "AGUARDANDO…" else "APRENDER", color = LimeAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                        Column(modifier = Modifier.weight(1f).padding(start = 9.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(knob.function, color = PureWhite, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            Text(bindingLabel, color = if (binding == null) SoftGray else LimeAccent, fontSize = 10.sp, maxLines = 1)
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Surface(
+                            onClick = { onLearn(index) },
+                            modifier = Modifier.weight(1f).height(40.dp),
+                            color = if (learningIndex == index) LimeAccent else LimeAccent.copy(alpha = 0.14f),
+                            contentColor = if (learningIndex == index) GraphiteCard else LimeAccent,
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(1.dp, LimeAccent.copy(alpha = 0.55f))
+                        ) {
+                            androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
+                                Text(
+                                    if (learningIndex == index) "MOVA O K${index + 1} AGORA" else "APRENDER K${index + 1}",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                        if (binding != null) {
+                            TextButton(
+                                onClick = { onClear(index) },
+                                modifier = Modifier.heightIn(min = 40.dp),
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                            ) {
+                                Text("LIMPAR", color = SoftGray, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -163,6 +199,7 @@ fun GlobalKnobControlSection(
                 }
             }
             Text(lastMidiInputMessage, color = LimeAccent, style = MaterialTheme.typography.labelSmall)
+            Text("COMO VINCULAR: toque em APRENDER no K desejado e, em seguida, gire somente esse knob físico. A entrada detectada fica salva para o próximo uso.", color = SoftGray, style = MaterialTheme.typography.labelSmall)
             Text("K1–K8 controlam parâmetros independentes. Para separar os knobs, configure CCs diferentes no MIDI Suite; Aftertouch e Pitch Bend também são reconhecidos.", color = SoftGray, style = MaterialTheme.typography.labelSmall)
         }
     }

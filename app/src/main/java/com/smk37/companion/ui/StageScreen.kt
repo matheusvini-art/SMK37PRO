@@ -473,7 +473,25 @@ fun StageScreen(
                                 lastPatchProgram = lastPatchProgram,
                                 onPatchModeEnabledChange = onPatchModeEnabledChange,
                                 onPatchTargetLayerChange = onPatchTargetLayerChange,
-                                showControllerSections = false
+                                showControllerSections = false,
+                                showFaderLearnControls = true
+                            )
+                            SectionIntro(
+                                "KNOBS FÍSICOS K1–K8",
+                                "Escolha o knob, toque em APRENDER e depois gire o controle correspondente no SMK-37."
+                            )
+                            GlobalKnobControlSection(
+                                midiBindings = globalMidiBindings,
+                                masterVolume = preset.masterVolume,
+                                reverbMix = reverbMix,
+                                delayMix = delayMix,
+                                faderVolumes = faderVolumes,
+                                ambienceEnabled = ambienceEnabled,
+                                lastMidiInputMessage = uiState.lastMidiInputMessage,
+                                learningIndex = learningGlobalControlIndex,
+                                onLearn = onLearnGlobalControl,
+                                onClear = onClearGlobalControl,
+                                onAmbienceChange = onAmbienceEnabledChange
                             )
                         }
                     }
