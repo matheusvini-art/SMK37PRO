@@ -512,6 +512,7 @@ AudioEngine::~AudioEngine() {
     AudioMutationGuard mutation(*this);
     std::lock_guard<std::mutex> lock(mSynthMutex);
     closeLayerSynthsLocked();
+    closePadSynthsLocked();
     if (mTsf) {
         tsf_close(mTsf);
         mTsf = nullptr;
@@ -539,6 +540,32 @@ void AudioEngine::rebuildLayerSynthsLocked() {
         tsf_set_output(synth, TSF_STEREO_INTERLEAVED,
                        mSampleRate > 0 ? mSampleRate : 48000, 0.0f);
         mLayerTsfs[layer] = synth;
+    }
+}
+
+void AudioEngine::closePadSynthsLocked() {
+    for (auto& synth : mPadTsfs) {
+        if (synth) {
+            tsf_close(synth);
+            synth = nullptr;
+        }
+    }
+}
+
+void AudioEngine::rebuildPadSynthsLocked() {
+    closePadSynthsLocked();
+    if (!mTsf) return;
+    const int channel = mPadMidiChannel.load(std::memory_order_relaxed);
+    for (int pad = 0; pad < NUM_PADS; ++pad) {
+        tsf* synth = tsf_copy(mTsf);
+        if (!synth) {
+            LOGE("Could not allocate independent SoundFont synth for pad %d", pad);
+            continue;
+        }
+        tsf_set_output(synth, TSF_STEREO_INTERLEAVED,
+                       mSampleRate > 0 ? mSampleRate : 48000, 0.0f);
+        applyPadDrumProgramLocked(synth, channel);
+        mPadTsfs[pad] = synth;
     }
 }
 
@@ -704,6 +731,7 @@ bool AudioEngine::loadSoundFontFromPath(const std::string& path) {
     AudioMutationGuard mutation(*this);
     std::lock_guard<std::mutex> lock(mSynthMutex);
     closeLayerSynthsLocked();
+    closePadSynthsLocked();
     if (mTsf) tsf_close(mTsf);
     mTsf = loaded;
     rebuildLayerSynthsLocked();
@@ -716,6 +744,7 @@ bool AudioEngine::loadSoundFontFromPath(const std::string& path) {
         applyPerformanceLayerPresetsLocked();
     }
     if (presetCount > 0) applyPadDrumProgramLocked(mPadMidiChannel.load());
+    rebuildPadSynthsLocked();
     LOGI("SoundFont loaded (%d presets) from %s", presetCount, path.c_str());
     return true;
 }
@@ -745,6 +774,7 @@ bool AudioEngine::loadSoundFontFromBytes(const uint8_t* data, size_t size) {
         applyPerformanceLayerPresetsLocked();
     }
     if (presetCount > 0) applyPadDrumProgramLocked(mPadMidiChannel.load());
+    rebuildPadSynthsLocked();
     LOGI("SoundFont loaded from memory (%d presets)", presetCount);
     return true;
 }
@@ -779,6 +809,7 @@ void AudioEngine::selectPreset(int index) {
         }
         applyPerformanceLayerPresetsLocked();
         applyPadDrumProgramLocked(mPadMidiChannel.load());
+        rebuildPadSynthsLocked();
     }
 }
 
@@ -806,8 +837,8 @@ void AudioEngine::applyPerformanceLayerPresetsLocked() {
     }
 }
 
-void AudioEngine::applyPadDrumProgramLocked(int channel) {
-    if (!mTsf || channel < 0 || channel > 15) return;
+void AudioEngine::applyPadDrumProgramLocked(tsf* synth, int channel) {
+    if (!synth || channel < 0 || channel > 15) return;
     // General MIDI percussion bank 128: the kit program is selected by genre.
     int drumProgram = 0;
     switch (mCurrentBuiltinKit.load()) {
@@ -824,9 +855,13 @@ void AudioEngine::applyPadDrumProgramLocked(int channel) {
         case 17: drumProgram = 1; break;  // Standard 2
         default: drumProgram = 0; break;
     }
-    if (!tsf_channel_set_presetnumber(mTsf, channel, drumProgram, 1)) {
-        tsf_channel_set_presetindex(mTsf, channel, mCurrentPresetIndex);
+    if (!tsf_channel_set_presetnumber(synth, channel, drumProgram, 1)) {
+        tsf_channel_set_presetindex(synth, channel, mCurrentPresetIndex);
     }
+}
+
+void AudioEngine::applyPadDrumProgramLocked(int channel) {
+    applyPadDrumProgramLocked(mTsf, channel);
 }
 
 void AudioEngine::setPadMidiConfig(int channel, int baseNote) {
@@ -840,6 +875,13 @@ void AudioEngine::setPadMidiConfig(int channel, int baseNote) {
         tsf_channel_set_presetindex(mTsf, previousChannel, mCurrentPresetIndex);
     }
     if (mTsf) applyPadDrumProgramLocked(safeChannel);
+    for (auto* synth : mPadTsfs) {
+        if (!synth) continue;
+        if (previousChannel != safeChannel) {
+            tsf_channel_set_presetindex(synth, previousChannel, mCurrentPresetIndex);
+        }
+        applyPadDrumProgramLocked(synth, safeChannel);
+    }
 }
 
 bool AudioEngine::loadPadWavFromPath(int padIndex, const std::string& path) {
@@ -906,7 +948,11 @@ bool AudioEngine::loadBuiltinPadKit(int kitId) {
     {
         AudioMutationGuard mutation(*this);
         std::lock_guard<std::mutex> synthLock(mSynthMutex);
-        if (mTsf) applyPadDrumProgramLocked(mPadMidiChannel.load());
+        const int channel = mPadMidiChannel.load();
+        if (mTsf) applyPadDrumProgramLocked(channel);
+        for (auto* synth : mPadTsfs) {
+            if (synth) applyPadDrumProgramLocked(synth, channel);
+        }
     }
     LOGI("Built-in pad kit %d loaded", kitId);
     return true;
@@ -1199,9 +1245,15 @@ void AudioEngine::processNoteOn(int channel, int note, int velocity) noexcept {
         } else if (padIndex >= 0 && selectedKit >= 7 && selectedKit <= 17) {
             drumNote = 36 + padIndex;
         }
-        if (mTsf) {
-            applyPadDrumProgramLocked(channel);
-            tsf_channel_note_on(mTsf, channel, drumNote, velFloat);
+        tsf* padSynth = (padIndex >= 0 && padIndex < NUM_PADS && mPadTsfs[padIndex])
+            ? mPadTsfs[padIndex] : mTsf;
+        if (padSynth) {
+            applyPadDrumProgramLocked(padSynth, channel);
+            if (padIndex >= 0 && padIndex < NUM_PADS) {
+                tsf_channel_set_volume(padSynth, channel,
+                    std::clamp(mPadVolumes[padIndex].load(std::memory_order_relaxed), 0.0f, 1.0f));
+            }
+            tsf_channel_note_on(padSynth, channel, drumNote, velFloat);
         }
         return;
     }
@@ -1252,9 +1304,11 @@ void AudioEngine::processNoteOff(int channel, int note) noexcept {
         } else if (padIndex >= 0 && selectedKit >= 7 && selectedKit <= 17) {
             drumNote = 36 + padIndex;
         }
-        if (mTsf) {
-            applyPadDrumProgramLocked(channel);
-            tsf_channel_note_off(mTsf, channel, drumNote);
+        tsf* padSynth = (padIndex >= 0 && padIndex < NUM_PADS && mPadTsfs[padIndex])
+            ? mPadTsfs[padIndex] : mTsf;
+        if (padSynth) {
+            applyPadDrumProgramLocked(padSynth, channel);
+            tsf_channel_note_off(padSynth, channel, drumNote);
         }
         return;
     }
@@ -1274,6 +1328,9 @@ void AudioEngine::processControlChange(int channel, int controller, int value) n
     if (!mTsf || channel < 0 || channel > 15) return;
     if (channel == mPadMidiChannel.load(std::memory_order_relaxed)) {
         tsf_channel_midi_control(mTsf, channel, controller, value);
+        for (auto* synth : mPadTsfs) {
+            if (synth) tsf_channel_midi_control(synth, channel, controller, value);
+        }
     } else {
         for (int layer = 0; layer < NUM_LAYERS; ++layer) {
             if (mLayerTsfs[layer]) tsf_channel_midi_control(mLayerTsfs[layer], 0, controller, value);
@@ -1285,6 +1342,7 @@ void AudioEngine::processAllNotesOff() noexcept {
     resetAftertouch();
     if (mTsf) tsf_note_off_all(mTsf);
     for (auto* synth : mLayerTsfs) if (synth) tsf_note_off_all(synth);
+    for (auto* synth : mPadTsfs) if (synth) tsf_note_off_all(synth);
     for (auto& layerNotes : mLayerLastNotes) layerNotes.fill(-1);
 
     const bool ambientKit = (mCurrentBuiltinKit.load(std::memory_order_relaxed) == 5);
@@ -1959,6 +2017,9 @@ oboe::DataCallbackResult AudioEngine::onAudioReady(
     for (int pad = 0; pad < NUM_PADS; ++pad) {
         auto& padBuffer = mPadRenderBuffers[pad];
         if (static_cast<size_t>(totalSamples) > padBuffer.size()) continue;
+        if (!mPadSamples[pad].valid && mPadTsfs[pad]) {
+            tsf_render_float(mPadTsfs[pad], padBuffer.data(), numFrames, 1);
+        }
         auto& fx = mPadFx[pad];
         const bool fxEnabled =
             fx.delayMix.load(std::memory_order_relaxed) > 0.0001f ||
