@@ -13,6 +13,7 @@
 
 #include <oboe/Oboe.h>
 #include "WavLoader.h"
+#include "RealtimeCommandQueue.h"
 
 struct tsf;
 
@@ -149,6 +150,39 @@ private:
         int attackFrames = 0;
     };
 
+    enum class AudioCommandType : uint8_t {
+        NoteOn,
+        NoteOff,
+        ControlChange,
+        AllNotesOff
+    };
+
+    struct AudioCommand {
+        AudioCommandType type = AudioCommandType::NoteOn;
+        int channel = 0;
+        int data1 = 0;
+        int data2 = 0;
+    };
+
+    class AudioMutationGuard {
+    public:
+        explicit AudioMutationGuard(AudioEngine& engine);
+        ~AudioMutationGuard();
+        AudioMutationGuard(const AudioMutationGuard&) = delete;
+        AudioMutationGuard& operator=(const AudioMutationGuard&) = delete;
+    private:
+        AudioEngine& engine_;
+    };
+
+    void beginAudioMutation();
+    void endAudioMutation();
+    bool enqueueAudioCommand(const AudioCommand& command, bool emergencyOnFull = false);
+    void processAudioCommands() noexcept;
+    void processNoteOn(int channel, int note, int velocity) noexcept;
+    void processNoteOff(int channel, int note) noexcept;
+    void processControlChange(int channel, int controller, int value) noexcept;
+    void processAllNotesOff() noexcept;
+    void processAmbientRelease() noexcept;
     void triggerPad(int padIndex, int velocity);
     void applyPadDrumProgramLocked(int channel);
     void applyPerformanceLayerPresetsLocked();
@@ -169,7 +203,13 @@ private:
     int32_t mSampleRate = 48000;
     int32_t mChannelCount = 2;
 
-    std::mutex mSynthMutex;
+    // Control-thread resource writers pause the callback through an atomic
+    // handshake. The callback never takes mAudioMutationMutex.
+    std::mutex mAudioMutationMutex;
+    std::atomic<bool> mAudioMutationRequested{false};
+    std::atomic<bool> mAudioCallbackActive{false};
+
+    std::mutex mSynthMutex; // Serializes control-thread SoundFont mutations/readers only.
     tsf* mTsf = nullptr; // Shared SoundFont owner and percussion fallback instance.
     std::array<tsf*, NUM_LAYERS> mLayerTsfs{}; // Independent playback state per melodic layer.
     std::array<std::vector<float>, NUM_LAYERS> mLayerRenderBuffers;
@@ -226,7 +266,7 @@ private:
     size_t mChorusWriteFrame = 0;
     double mChorusPhase = 0.0;
 
-    std::mutex mPadMutex;
+    std::mutex mPadMutex; // Serializes control-thread sample replacement only.
     std::array<WavSampleBuffer, NUM_PADS> mPadSamples;
     std::array<std::atomic<float>, NUM_PADS> mPadVolumes;
     // 0 = one-shot, 1 = gate/hold, 2 = loop toggle.
@@ -237,6 +277,13 @@ private:
     std::array<std::atomic<float>, NUM_PADS> mPadNormalizeGains;
     std::array<std::atomic<int>, NUM_PADS> mPadAftertouchValues;
     std::array<PadVoice, MAX_PAD_VOICES> mPadVoices;
+
+    // MIDI/UI producers enqueue fixed-size commands; the Oboe callback is
+    // the only consumer and the only writer of synth/pad voice state.
+    RealtimeCommandQueue<AudioCommand, 2048> mAudioCommandQueue;
+    std::atomic<bool> mEmergencyAllNotesOff{false};
+    std::atomic<bool> mAmbientReleaseRequested{false};
+    std::atomic<uint64_t> mDroppedAudioCommands{0};
 
     // Single-producer (Oboe callback) / single-consumer (writer thread) ring buffer.
     std::vector<float> mRecordRing;
