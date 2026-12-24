@@ -57,11 +57,20 @@ data class LayerFxPreset(
 )
 
 @Serializable
+data class SongPart(
+    val id: String,
+    val name: String,
+    val layerIndex: Int = 0,
+    val chordText: String = "",
+    val padKitId: String? = null
+)
+
+@Serializable
 data class CompanionPreset(
     val id: String,
     val name: String,
     /** Versioned JSON preset schema; missing fields migrate through defaults. */
-    val presetSchemaVersion: Int = 2,
+    val presetSchemaVersion: Int = 3,
     val isFavorite: Boolean = false,
     val showOrder: Int = 0,
     // App-only performance functions. These do not claim to control undocumented SMK buttons.
@@ -80,6 +89,12 @@ data class CompanionPreset(
     val sequencerPatterns: List<SequencerPattern> = SequencerPattern.defaultEight(),
     val activeSequencerPattern: Int = 0,
     val setlistName: String = "Geral",
+    val songKey: String = "C",
+    val chordSheet: String = "",
+    val songParts: List<SongPart> = emptyList(),
+    val transposeSemitones: Int = 0,
+    val metronomeEnabled: Boolean = false,
+    val metronomeAccentEvery: Int = 4,
     val soundFontUriString: String? = null,
     val soundFontLabel: String = "Nenhum SoundFont (.sf2)",
     val soundFontPresetIndex: Int = 0,

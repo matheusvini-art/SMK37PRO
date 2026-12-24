@@ -41,6 +41,7 @@ class PresetDataStore(private val context: Context) {
         private val KEY_USB_MIDI_ENABLED = booleanPreferencesKey("usb_midi_enabled")
         private val KEY_RGB_FAVORITE_MODES = stringSetPreferencesKey("rgb_favorite_modes")
         private val KEY_ONBOARDING_COMPLETE = booleanPreferencesKey("onboarding_complete")
+        private val KEY_STUDIO_PREFERENCES = stringPreferencesKey("studio_preferences_json")
     }
 
     val presetsFlow: Flow<List<CompanionPreset>> = context.dataStore.data.map { prefs ->
@@ -205,6 +206,18 @@ class PresetDataStore(private val context: Context) {
         prefs[KEY_ONBOARDING_COMPLETE] ?: false
     }
 
+    val studioPreferencesFlow: Flow<StudioPreferences> = context.dataStore.data.map { prefs ->
+        prefs[KEY_STUDIO_PREFERENCES]?.let { raw ->
+            runCatching { json.decodeFromString<StudioPreferences>(raw).normalized() }.getOrNull()
+        } ?: StudioPreferences()
+    }
+
+    suspend fun saveStudioPreferences(preferences: StudioPreferences) {
+        context.dataStore.edit { prefs ->
+            prefs[KEY_STUDIO_PREFERENCES] = json.encodeToString(preferences.normalized())
+        }
+    }
+
     suspend fun saveRgbFavoriteModeIds(ids: Set<String>) {
         context.dataStore.edit { prefs -> prefs[KEY_RGB_FAVORITE_MODES] = ids }
     }
@@ -313,7 +326,7 @@ class PresetDataStore(private val context: Context) {
                 CompanionPreset(id = "default-1", name = "Padrão de palco"),
                 CompanionPreset(id = "default-2", name = "Ao vivo · Groove")
             )
-        val backup = PresetBackupV1(
+        val backup = PresetBackupV2(
             presets = presets,
             activePresetId = prefs[KEY_ACTIVE_PRESET_ID] ?: presets.first().id,
             padMidiChannel = prefs[KEY_PAD_MIDI_CHANNEL] ?: 10,
@@ -328,15 +341,16 @@ class PresetDataStore(private val context: Context) {
             patchModeEnabled = prefs[KEY_PATCH_MODE_ENABLED] ?: true,
             patchTargetLayer = prefs[KEY_PATCH_TARGET_LAYER] ?: 0,
             usbMidiEnabled = prefs[KEY_USB_MIDI_ENABLED] ?: true,
-            rgbFavoriteModeIds = prefs[KEY_RGB_FAVORITE_MODES] ?: emptySet()
+            rgbFavoriteModeIds = prefs[KEY_RGB_FAVORITE_MODES] ?: emptySet(),
+            studioPreferences = prefs[KEY_STUDIO_PREFERENCES]?.let { runCatching { json.decodeFromString<StudioPreferences>(it) }.getOrNull() } ?: StudioPreferences()
         )
         return json.encodeToString(backup)
     }
 
     suspend fun importBackupJson(rawJson: String) {
         require(rawJson.length <= 8 * 1024 * 1024) { "Arquivo de backup muito grande" }
-        val backup = json.decodeFromString<PresetBackupV1>(rawJson)
-        require(backup.schemaVersion == 1) { "Versão de backup não compatível" }
+        val backup = json.decodeFromString<PresetBackupV2>(rawJson)
+        require(backup.schemaVersion in 1..2) { "Versão de backup não compatível" }
         require(backup.presets.isNotEmpty()) { "O backup não contém presets" }
         require(backup.presets.size <= 200) { "Quantidade de presets acima do limite" }
         require(backup.presets.map { it.id }.distinct().size == backup.presets.size) { "O backup contém IDs de preset repetidos" }
@@ -358,6 +372,7 @@ class PresetDataStore(private val context: Context) {
             prefs[KEY_PATCH_TARGET_LAYER] = backup.patchTargetLayer.coerceIn(0, 7)
             prefs[KEY_USB_MIDI_ENABLED] = backup.usbMidiEnabled
             prefs[KEY_RGB_FAVORITE_MODES] = backup.rgbFavoriteModeIds
+            prefs[KEY_STUDIO_PREFERENCES] = json.encodeToString(backup.studioPreferences.normalized())
         }
     }
 
@@ -370,8 +385,8 @@ class PresetDataStore(private val context: Context) {
 }
 
 @kotlinx.serialization.Serializable
-private data class PresetBackupV1(
-    val schemaVersion: Int = 1,
+private data class PresetBackupV2(
+    val schemaVersion: Int = 2,
     val presets: List<CompanionPreset>,
     val activePresetId: String,
     val padMidiChannel: Int,
@@ -386,5 +401,6 @@ private data class PresetBackupV1(
     val patchModeEnabled: Boolean = true,
     val patchTargetLayer: Int = 0,
     val usbMidiEnabled: Boolean = true,
-    val rgbFavoriteModeIds: Set<String> = emptySet()
+    val rgbFavoriteModeIds: Set<String> = emptySet(),
+    val studioPreferences: StudioPreferences = StudioPreferences()
 )
