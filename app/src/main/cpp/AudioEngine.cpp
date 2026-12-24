@@ -1214,8 +1214,13 @@ void AudioEngine::setPitchBend(int value) {
 }
 
 void AudioEngine::setChannelAftertouch(int channel, int pressure) {
-    if (channel < 0 || channel > 15 || channel == mPadMidiChannel.load(std::memory_order_acquire)) return;
-    mChannelAftertouchValue.store(std::clamp(pressure, 0, 127), std::memory_order_release);
+    if (channel < 0 || channel > 15) return;
+    const int safePressure = std::clamp(pressure, 0, 127);
+    if (channel == mPadMidiChannel.load(std::memory_order_acquire)) {
+        mPadChannelAftertouchValue.store(safePressure, std::memory_order_release);
+    } else {
+        mChannelAftertouchValue.store(safePressure, std::memory_order_release);
+    }
 }
 
 void AudioEngine::setPadAftertouch(int padIndex, int pressure) {
@@ -1225,6 +1230,7 @@ void AudioEngine::setPadAftertouch(int padIndex, int pressure) {
 
 void AudioEngine::resetAftertouch() {
     mChannelAftertouchValue.store(0, std::memory_order_release);
+    mPadChannelAftertouchValue.store(0, std::memory_order_release);
     for (auto& pressure : mPadAftertouchValues) {
         pressure.store(0, std::memory_order_release);
     }
@@ -1291,7 +1297,9 @@ void AudioEngine::renderPadVoices(float* stereoOut, int32_t numFrames) {
 
         const size_t totalFrames = sample.samples.size() / sample.numChannels;
         const size_t endFrame = std::clamp(voice.endFrame, voice.startFrame + 1, totalFrames);
-        const int pressure = mPadAftertouchValues[voice.padIndex].load(std::memory_order_relaxed);
+        const int polyPressure = mPadAftertouchValues[voice.padIndex].load(std::memory_order_relaxed);
+        const int channelPressure = mPadChannelAftertouchValue.load(std::memory_order_relaxed);
+        const int pressure = std::max(polyPressure, channelPressure);
         const float aftertouchGain = 1.0f + (static_cast<float>(pressure) / 127.0f) * 0.50f;
         for (int32_t f = 0; f < numFrames; ++f) {
             if (voice.frameCursor >= endFrame) {
