@@ -52,6 +52,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.smk37.companion.data.PadConfig
+import com.smk37.companion.data.LayerFxPreset
 import com.smk37.companion.data.DrumKitCatalog
 import com.smk37.companion.ui.theme.DeepBlack
 import com.smk37.companion.ui.theme.GraphiteBorder
@@ -78,12 +79,13 @@ fun DrumPadGrid(
     onPadBaseNoteChange: (Int) -> Unit,
     onTriggerPad: (Int) -> Unit,
     onReleasePad: (Int) -> Unit,
-    onUpdatePadSettings: (Int, String, Float, Float, Boolean) -> Unit,
+    onUpdatePadSettings: (Int, String, Float, Float, Boolean, LayerFxPreset) -> Unit,
     onPickWavForPad: (Int) -> Unit,
     onImportWavPack: () -> Unit,
     onPadVolumeChange: (Int, Float) -> Unit,
     landscapeLayout: Boolean = false,
     showKitManagement: Boolean = true,
+    showPadEditor: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val orderedPads = remember(pads) {
@@ -99,6 +101,7 @@ fun DrumPadGrid(
     var draftTrimStart by remember(selectedPad, selected.trimStart) { mutableStateOf(selected.trimStart) }
     var draftTrimEnd by remember(selectedPad, selected.trimEnd) { mutableStateOf(selected.trimEnd) }
     var draftNormalize by remember(selectedPad, selected.normalize) { mutableStateOf(selected.normalize) }
+    var draftEffects by remember(selectedPad, selected.effects) { mutableStateOf(selected.effects.normalized()) }
 
     Column(
         modifier = modifier
@@ -117,6 +120,11 @@ fun DrumPadGrid(
             Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 Text("MATRIZ DE PADS", color = PureWhite, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                 Text("${DrumKitCatalog.byId(padKitId).name} · 16 pads", color = SoftGray, style = MaterialTheme.typography.labelSmall)
+            }
+            if (showPadEditor && !showKitManagement) {
+                TextButton(onClick = { padEditorOpen = true }) {
+                    Text("EDITAR PAD / FX", color = LimeAccent, fontWeight = FontWeight.Bold)
+                }
             }
             if (showKitManagement) {
         Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -356,13 +364,16 @@ fun DrumPadGrid(
         }
     }
 
-    if (showKitManagement && padEditorOpen) {
+    if (padEditorOpen) {
         AlertDialog(
             onDismissRequest = { padEditorOpen = false },
             containerColor = GraphiteCard,
             title = { Text("EDITAR PAD ${selectedPad + 1}", color = PureWhite, fontWeight = FontWeight.Bold) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(
+                    modifier = Modifier.heightIn(max = 560.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
                     Text("MODO DE DISPARO", color = SoftGray, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                     Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                         listOf("ONE_SHOT" to "Disparo único", "HOLD" to "Sustentar", "LOOP" to "Repetição").forEach { (id, label) ->
@@ -384,16 +395,50 @@ fun DrumPadGrid(
                         Switch(checked = draftNormalize, onCheckedChange = { draftNormalize = it })
                     }
                     Text("Sustentar mantém o som enquanto o pad estiver pressionado. Repetição continua até tocar no mesmo pad novamente.", color = SoftGray, style = MaterialTheme.typography.labelSmall)
+                    Text("FX EXCLUSIVOS DESTE PAD", color = LimeAccent, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                    PadEffectSlider("Delay", draftEffects.delayMix, 0f..0.75f) { draftEffects = draftEffects.copy(delayMix = it) }
+                    PadEffectSlider("Feedback", draftEffects.delayFeedback, 0f..0.82f) { draftEffects = draftEffects.copy(delayFeedback = it) }
+                    PadEffectSlider("Tempo do delay", draftEffects.delayTimeMs.toFloat(), 80f..900f) { draftEffects = draftEffects.copy(delayTimeMs = it.toInt()) }
+                    PadEffectSlider("Reverb", draftEffects.reverbMix, 0f..0.65f) { draftEffects = draftEffects.copy(reverbMix = it) }
+                    PadEffectSlider("Tamanho do reverb", draftEffects.reverbSize, 0f..1f) { draftEffects = draftEffects.copy(reverbSize = it) }
+                    PadEffectSlider("Amortecimento", draftEffects.reverbDamping, 0f..1f) { draftEffects = draftEffects.copy(reverbDamping = it) }
+                    PadEffectSlider("Chorus", draftEffects.chorusMix, 0f..0.5f) { draftEffects = draftEffects.copy(chorusMix = it) }
+                    PadEffectSlider("Velocidade do chorus", draftEffects.chorusRate, 0.10f..2.50f) { draftEffects = draftEffects.copy(chorusRate = it) }
+                    PadEffectSlider("Drive", draftEffects.drive, 0f..0.75f) { draftEffects = draftEffects.copy(drive = it) }
+                    PadEffectSlider("Largura estéreo", draftEffects.stereoWidth, 0.65f..1.35f) { draftEffects = draftEffects.copy(stereoWidth = it) }
+                    PadEffectSlider("EQ graves", draftEffects.eqLowDb, -9f..9f) { draftEffects = draftEffects.copy(eqLowDb = it) }
+                    PadEffectSlider("EQ médios", draftEffects.eqMidDb, -9f..9f) { draftEffects = draftEffects.copy(eqMidDb = it) }
+                    PadEffectSlider("EQ agudos", draftEffects.eqHighDb, -9f..9f) { draftEffects = draftEffects.copy(eqHighDb = it) }
                 }
             },
             confirmButton = {
                 Button(onClick = {
-                    onUpdatePadSettings(selectedPad, draftMode, draftTrimStart, draftTrimEnd, draftNormalize)
+                    onUpdatePadSettings(selectedPad, draftMode, draftTrimStart, draftTrimEnd, draftNormalize, draftEffects.normalized())
                     padEditorOpen = false
                 }) { Text("SALVAR") }
             },
             dismissButton = { TextButton(onClick = { padEditorOpen = false }) { Text("CANCELAR", color = SoftGray) } }
         )
+    }
+}
+
+@Composable
+private fun PadEffectSlider(
+    label: String,
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    onValueChange: (Float) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(label, color = PureWhite, style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f))
+            Text(
+                if (label == "Tempo do delay") "${value.toInt()} ms" else "${(value * 100).roundToInt()}%",
+                color = SoftGray,
+                style = MaterialTheme.typography.labelSmall
+            )
+        }
+        Slider(value = value.coerceIn(range.start, range.endInclusive), onValueChange = onValueChange, valueRange = range)
     }
 }
 
