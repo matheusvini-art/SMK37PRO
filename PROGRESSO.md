@@ -246,6 +246,7 @@ Legenda: **Encontrado parcialmente** = há elementos de código relacionados, ma
 ## Execução de validação — pitch bend MIDI de 14 bits
 
 - Implementado em `MidiPerformanceRouting.kt`, `MainViewModel.kt`, `NativeAudioEngine.kt`, `native-lib.cpp` e `AudioEngine.h/.cpp`.
+- Ajuste posterior de faixa: o motor usa agora pitch wheel padrão de ±2 semitons (`tsf_channel_set_pitchrange(..., 2.0f)`); CC1 fica limitado a aproximadamente ±0,20 semitom. O contrato Python exige esses valores. Essa alteração ainda aguarda CI na execução mais recente.
 - Os valores externos são limitados à faixa válida de 0–16383; 8192 é o centro neutro.
 - O pitch wheel real é independente de CC1. O valor de CC1 permanece como modulação/vibrato.
 - A desconexão MIDI redefine pitch bend para 8192, para evitar que o instrumento permaneça desafinado após remover o USB.
@@ -265,8 +266,20 @@ Legenda: **Encontrado parcialmente** = há elementos de código relacionados, ma
 - A pressão é zerada no novo Note On, no Note Off correspondente, em All Notes Off e quando o controlador desconecta.
 - Testes unitários cobrem o mapa de notas dos 16 pads e rejeição de canal/notas fora do mapa. Contrato Python verifica o caminho Kotlin → JNI → C++ e os dois caminhos de áudio.
 - Primeira execução `51495363185` falhou em um teste de índice esperado incorreto (o teste esperava pad 16 para a nota 51; o mapa real existente retorna índice 7). A expectativa foi corrigida; nota 47 valida o índice 15. Também foi acrescentado reset de pressão no Note Off. Essa falha não foi ocultada nem marcada como aprovada.
-- Última execução: `51495913424`, commit `1d0341aa9e6461051583e7cb99e365eaac801dab`. Na última consulta, contratos Python estavam aprovados e a etapa Kotlin/testes/lint permanecia **in_progress**, sem falhas reportadas. A compilação nativa ainda não tinha sido confirmada.
+- Última execução do código de aftertouch antes do ajuste final de pitch: `51495913424` (`1d0341aa9e6461051583e7cb99e365eaac801dab`) acabou cancelada por uma execução mais nova, não por falha de teste. O checkpoint que a sucedeu foi `51496371937` (`042f4e994abd2e59e1cbe0419bf31fd7ed287c4d`), também cancelado pela concorrência de commits seguintes. Não há um resultado final verde para aftertouch.
+- O pitch bend foi depois ampliado para ±2 semitons e o contrato correspondente foi atualizado; por isso, as aprovações antigas de pitch bend não cobrem essa alteração final.
+- Workflow atualizado em `36a0d457bee7fa5114143dad9055f7dc0f49fe75`: alterações apenas em `PROGRESSO.md` deixam de disparar a compilação Android completa, evitando cancelar builds úteis por documentação. Mudanças de código e do próprio workflow continuam disparando `verify`.
+- Execução mais recente observada no momento deste checkpoint: `51496595827`, commit `36a0d457bee7fa5114143dad9055f7dc0f49fe75`, **pending**; a execução `51496516848` ainda aparecia `in_progress` e aguardava resolução pela política de concorrência. Verificar qual delas executa o commit atual e aguardar o resultado final.
 - A última consulta ao endpoint de artefatos ainda não foi feita após essa execução; nenhum release foi acionado e o job de publicação está fora deste evento push. Não foi solicitado nem produzido APK/AAB.
 - **Estado: NÃO APROVADO AINDA.** Aguardar o resultado final do Actions. Se falhar, abrir log, corrigir e repetir todo o verify.
 - Teste físico obrigatório ainda pendente: ativar pad aftertouch no menu de hardware, pressionar/segurar pads e verificar resposta individual; configurar knob para channel aftertouch e verificar expressão das camadas; confirmar que a pressão retorna a zero ao soltar/desconectar. Não presumir aftertouch no keybed de 37 teclas sem comprovação do controlador/firmware.
 - Não iniciar outra função até essa execução terminar verde.
+
+
+## Checkpoint adicional — faixa do pitch bend e fila de CI (24/12/2026 UTC)
+
+- O intervalo de pitch wheel foi corrigido para ±2 semitons; a modulação CC1 permanece limitada a cerca de ±0,20 semitom para evitar vibrato excessivo. O teste de contrato exige esses dois valores.
+- O estado atual da branch é `36a0d457bee7fa5114143dad9055f7dc0f49fe75`.
+- A fila de GitHub Actions estava com uma execução `verify` pendente (`51496595827`) no momento do checkpoint. O aftertouch e a alteração de pitch range **não estão aprovados no estado atual** até uma execução integral bem-sucedida (contratos, unit tests, lint, Kotlin e C++ Release).
+- A execução inicial que falhou (teste de índice) foi corrigida, mas a execução corrigida não terminou verde antes de ser substituída/cancelada por commits subsequentes. Não atribuir sucesso aos testes que não concluíram.
+- Não houve build Release APK, AAB, artefato de demonstração nem publicação. `main` continua intocada.
