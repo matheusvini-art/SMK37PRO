@@ -2,7 +2,7 @@ name: SMK37 Studio — Android CI and Release
 
 on:
   push:
-    branches: [ "main", "mobile-first-workspace-parity-20261223", "smk37-studio-product-parity-20261223" ]
+    branches: [ "main", "mobile-first-workspace-parity-20261223", "smk37-studio-product-parity-20261223", "mobile-professional-polish-20261223" ]
     paths:
       - ".github/workflows/**"
       - "README.md"
