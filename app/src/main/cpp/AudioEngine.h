@@ -195,6 +195,7 @@ private:
     std::atomic<int> mModulationValue{0};
     std::atomic<int> mPitchBendValue{8192}; // MIDI 14-bit center until the first wheel event.
     std::atomic<int> mChannelAftertouchValue{0};
+    std::atomic<int> mPadChannelAftertouchValue{0};
     float mChannelAftertouchGainCurrent = 1.0f; // Audio-callback-owned smoothing state.
     double mModulationPhase = 0.0;
     std::atomic<float> mDelayMix{0.0f};
