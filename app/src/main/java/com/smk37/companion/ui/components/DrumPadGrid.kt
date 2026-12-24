@@ -432,8 +432,14 @@ private fun PadEffectSlider(
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(label, color = PureWhite, style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f))
+            val displayValue = when {
+                label == "Tempo do delay" -> "${value.toInt()} ms"
+                label == "Velocidade do chorus" -> "${"%.2f".format(value)} Hz"
+                label.startsWith("EQ ") -> "${if (value > 0f) "+" else ""}${"%.1f".format(value)} dB"
+                else -> "${(value * 100).roundToInt()}%"
+            }
             Text(
-                if (label == "Tempo do delay") "${value.toInt()} ms" else "${(value * 100).roundToInt()}%",
+                displayValue,
                 color = SoftGray,
                 style = MaterialTheme.typography.labelSmall
             )
