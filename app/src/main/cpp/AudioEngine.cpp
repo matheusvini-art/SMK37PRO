@@ -510,7 +510,6 @@ AudioEngine::~AudioEngine() {
     stop();
     stopRecording();
     AudioMutationGuard mutation(*this);
-    AudioMutationGuard mutation(*this);
     std::lock_guard<std::mutex> lock(mSynthMutex);
     closeLayerSynthsLocked();
     if (mTsf) {
@@ -842,7 +841,6 @@ bool AudioEngine::loadPadWavFromPath(int padIndex, const std::string& path) {
     float peak = 0.0f;
     for (float value : wav.samples) peak = std::max(peak, std::abs(value));
     const float normalizationGain = peak > 0.0001f ? std::min(4.0f, 0.92f / peak) : 1.0f;
-    AudioMutationGuard mutation(*this);
     AudioMutationGuard mutation(*this);
     std::lock_guard<std::mutex> lock(mPadMutex);
     mPadSamples[padIndex] = std::move(wav);
@@ -1355,55 +1353,6 @@ void AudioEngine::resetAftertouch() {
     mPadChannelAftertouchValue.store(0, std::memory_order_release);
     for (auto& pressure : mPadAftertouchValues) {
         pressure.store(0, std::memory_order_release);
-    }
-}
-
-void AudioEngine::controlChange(int channel, int controller, int value) {
-    // TinySoundFont currently does not implement SF2 modulators (including the
-    // usual CC1 modulation-wheel route). Normalize CC1 into the dedicated LFO
-    // value; the audio callback applies it to all eight melodic layers.
-    if (controller == 1) {
-        mModulationValue.store(std::clamp(value, 0, 127), std::memory_order_release);
-        return;
-    }
-
-    // Route supported MIDI CC messages through TinySoundFont's channel API.
-    // This keeps volume, sustain and other channel controls aligned with channel notes.
-    std::lock_guard<std::mutex> lock(mSynthMutex);
-    if (!mTsf || channel < 0 || channel > 15) return;
-    if (channel == mPadMidiChannel.load()) {
-        tsf_channel_midi_control(mTsf, channel, controller, value);
-    } else {
-        for (int layer = 0; layer < NUM_LAYERS; ++layer) {
-            if (mLayerTsfs[layer]) tsf_channel_midi_control(mLayerTsfs[layer], 0, controller, value);
-        }
-    }
-}
-
-void AudioEngine::allNotesOff() {
-    resetAftertouch();
-    {
-        std::lock_guard<std::mutex> lock(mSynthMutex);
-        if (mTsf) tsf_note_off_all(mTsf);
-        for (auto* synth : mLayerTsfs) if (synth) tsf_note_off_all(synth);
-        for (auto& layerNotes : mLayerLastNotes) layerNotes.fill(-1);
-    }
-    {
-        std::lock_guard<std::mutex> lock(mPadMutex);
-        const bool ambientKit = (mCurrentBuiltinKit.load() == 5);
-        for (auto& v : mPadVoices) {
-            if (ambientKit && v.active && (v.held || v.releaseFrames > 0)) {
-                v.held = false;
-                v.releaseFrames = static_cast<int>(mSampleRate * 4.5);
-                v.releaseTotalFrames = v.releaseFrames;
-            } else {
-                v.active = false;
-                v.frameCursor = 0;
-                v.releaseFrames = 0;
-                v.releaseTotalFrames = 0;
-                v.attackFrames = 0;
-            }
-        }
     }
 }
 
