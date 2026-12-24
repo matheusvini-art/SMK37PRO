@@ -284,6 +284,63 @@ class Smk37SourceContracts(unittest.TestCase):
         self.assertIn("audioEngine.resetAftertouch()", vm)
 
 
+    def test_realtime_callback_has_no_mutexes_and_drains_midi_commands(self):
+        native = (ROOT / "app/src/main/cpp/AudioEngine.cpp").read_text(encoding="utf-8")
+        start = native.index("oboe::DataCallbackResult AudioEngine::onAudioReady(")
+        end = native.index("void AudioEngine::onErrorAfterClose(", start)
+        callback = native[start:end]
+        pad_start = native.index("void AudioEngine::renderPadVoices(")
+        pad_end = native.index("\\n\\nnamespace {", pad_start)
+        pad_renderer = native[pad_start:pad_end]
+
+        self.assertIn("processAudioCommands();", callback)
+        self.assertIn("mAudioMutationRequested.load", callback)
+        self.assertIn("mAudioCallbackActive.store(true", callback)
+        self.assertIn("mAudioCallbackActive.store(false", callback)
+        self.assertNotIn("mSynthMutex", callback)
+        self.assertNotIn("mPadMutex", callback)
+        self.assertNotIn("std::lock_guard", callback)
+        self.assertNotIn("std::lock_guard", pad_renderer)
+        self.assertNotIn("mPadMutex", pad_renderer)
+
+    def test_midi_mutations_are_enqueued_and_resource_swaps_pause_callback(self):
+        native = (ROOT / "app/src/main/cpp/AudioEngine.cpp").read_text(encoding="utf-8")
+        header = (ROOT / "app/src/main/cpp/AudioEngine.h").read_text(encoding="utf-8")
+        queue = (ROOT / "app/src/main/cpp/RealtimeCommandQueue.h").read_text(encoding="utf-8")
+
+        def function_body(signature, next_signature):
+            begin = native.index(signature)
+            end = native.index(next_signature, begin + len(signature))
+            return native[begin:end]
+
+        for body in (
+            function_body("void AudioEngine::noteOn(", "void AudioEngine::noteOff("),
+            function_body("void AudioEngine::noteOff(", "void AudioEngine::processNoteOn("),
+            function_body("void AudioEngine::controlChange(", "void AudioEngine::allNotesOff("),
+            function_body("void AudioEngine::allNotesOff(", "void AudioEngine::setPitchBend("),
+        ):
+            self.assertIn("enqueueAudioCommand", body)
+            self.assertNotIn("tsf_channel_", body)
+            self.assertNotIn("std::lock_guard", body)
+
+        for signature, next_signature in (
+            ("bool AudioEngine::loadSoundFontFromPath(", "bool AudioEngine::loadSoundFontFromBytes("),
+            ("bool AudioEngine::loadSoundFontFromBytes(", "int AudioEngine::getPresetCount()"),
+            ("bool AudioEngine::loadPadWavFromPath(", "bool AudioEngine::loadPadWavFromBytes("),
+            ("bool AudioEngine::loadPadWavFromBytes(", "bool AudioEngine::loadBuiltinPadKit("),
+            ("bool AudioEngine::setLayerProgram(", "void AudioEngine::setLayerOctaveShift("),
+        ):
+            self.assertIn("AudioMutationGuard mutation", function_body(signature, next_signature))
+
+        self.assertIn("RealtimeCommandQueue<AudioCommand, 2048>", header)
+        self.assertIn("bool tryPush(", queue)
+        self.assertIn("bool tryPop(", queue)
+        self.assertNotIn("std::mutex", queue)
+        self.assertNotIn("new ", queue)
+
+
+
+
 
 if __name__ == "__main__":
     result = unittest.main(verbosity=2, exit=False)
