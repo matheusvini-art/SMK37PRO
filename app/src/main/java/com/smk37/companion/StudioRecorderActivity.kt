@@ -26,7 +26,7 @@ class StudioRecorderActivity : ComponentActivity() {
     }
 
     override fun onPause() {
-        instrumentAudioFocus.abandon()
+        // Stage and Studio share the same foreground playback service.
         super.onPause()
     }
 }

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -45,6 +46,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.smk37.companion.data.CompanionPreset
+import com.smk37.companion.audio.AudioOutputRoute
 import com.smk37.companion.midi.MidiDeviceUi
 import com.smk37.companion.ui.theme.CoralAlert
 import com.smk37.companion.ui.theme.GraphiteBorder
@@ -74,10 +76,17 @@ fun TopConnectionBar(
     onCreatePreset: (String, String) -> Unit,
     onDuplicatePreset: () -> Unit,
     onToggleFavorite: () -> Unit,
+    audioOutputRoutes: List<AudioOutputRoute>,
+    selectedAudioRouteId: Int?,
+    audioRouteStatus: String,
+    onSelectAudioRoute: (Int?) -> Unit,
+    onTestAudioOutput: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var presetMenuExpanded by remember { mutableStateOf(false) }
     var deviceMenuExpanded by remember { mutableStateOf(false) }
+    var audioRouteMenuExpanded by remember { mutableStateOf(false) }
+    val selectedAudioRoute = audioOutputRoutes.firstOrNull { it.id == selectedAudioRouteId }
     var actionsExpanded by remember { mutableStateOf(false) }
     var showNewPresetDialog by remember { mutableStateOf(false) }
     var newPresetName by remember { mutableStateOf("") }
@@ -154,6 +163,65 @@ fun TopConnectionBar(
                         }
                     }
                 }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    Box(modifier = Modifier.weight(1f)) {
+                        Surface(
+                            onClick = { audioRouteMenuExpanded = true },
+                            modifier = Modifier.fillMaxWidth(),
+                            color = GraphiteCard,
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, GraphiteBorder)
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                                verticalArrangement = Arrangement.spacedBy(1.dp)
+                            ) {
+                                Text("SAÍDA DE ÁUDIO", color = SoftGray, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                Text(
+                                    selectedAudioRoute?.label ?: "AUTOMÁTICA",
+                                    color = LimeAccent,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                        DropdownMenu(
+                            expanded = audioRouteMenuExpanded,
+                            onDismissRequest = { audioRouteMenuExpanded = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("Automática · SMK / Android") },
+                                onClick = { audioRouteMenuExpanded = false; onSelectAudioRoute(null) }
+                            )
+                            audioOutputRoutes.forEach { route ->
+                                DropdownMenuItem(
+                                    text = { Text(route.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                    onClick = { audioRouteMenuExpanded = false; onSelectAudioRoute(route.id) }
+                                )
+                            }
+                        }
+                    }
+                    TextButton(
+                        onClick = onTestAudioOutput,
+                        modifier = Modifier.sizeIn(minWidth = 72.dp, minHeight = 48.dp)
+                    ) { Text("TESTAR", color = LimeAccent, fontWeight = FontWeight.Bold) }
+                }
+                Text(
+                    audioRouteStatus + if (selectedAudioRoute?.label?.contains("Bluetooth", ignoreCase = true) == true ||
+                        audioRouteStatus.contains("Bluetooth", ignoreCase = true)) {
+                        " · Bluetooth pode ter atraso"
+                    } else "",
+                    color = SoftGray,
+                    style = MaterialTheme.typography.labelSmall,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Box(modifier = Modifier.weight(1f)) {
                         Surface(

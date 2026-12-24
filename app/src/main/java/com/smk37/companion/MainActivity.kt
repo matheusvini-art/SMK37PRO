@@ -80,7 +80,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onPause() {
-        instrumentAudioFocus.abandon()
+        // Keep the audio focus while the foreground media service owns playback.
         super.onPause()
     }
 
@@ -332,7 +332,12 @@ private fun SMK37CompanionApp(audioFocus: InstrumentAudioFocus, viewModel: MainV
                     onSelectPreset = viewModel::selectPreset,
                     onCreatePreset = viewModel::createNewPreset,
                     onDuplicatePreset = viewModel::duplicateActivePreset,
-                    onToggleFavorite = viewModel::toggleActivePresetFavorite
+                    onToggleFavorite = viewModel::toggleActivePresetFavorite,
+                    audioOutputRoutes = audioOutputRoutes,
+                    selectedAudioRouteId = selectedAudioRoute?.id,
+                    audioRouteStatus = audioRouteStatus,
+                    onSelectAudioRoute = audioFocus::selectOutputRoute,
+                    onTestAudioOutput = viewModel::testAudioOutput
                 )
 
                 Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
