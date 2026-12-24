@@ -92,6 +92,8 @@ class Smk37SourceContracts(unittest.TestCase):
         self.assertIn("engine->setPitchBend(value)", jni)
         self.assertIn("mPitchBendValue.load(std::memory_order_acquire)", native)
         self.assertIn("tsf_channel_set_pitchwheel(synth, 0, pitchWheel)", native)
+        self.assertIn("tsf_channel_set_pitchrange(synth, 0, 2.0f)", native)
+        self.assertIn("kVibratoWheelDepth = 819.1f", native)
 
     def test_preset_storage_is_backward_tolerant_and_persistent(self):
         store = read("data/PresetDataStore.kt")
