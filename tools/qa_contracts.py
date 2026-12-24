@@ -290,7 +290,7 @@ class Smk37SourceContracts(unittest.TestCase):
         end = native.index("void AudioEngine::onErrorAfterClose(", start)
         callback = native[start:end]
         pad_start = native.index("void AudioEngine::renderPadVoices(")
-        pad_end = native.index("\\n\\nnamespace {", pad_start)
+        pad_end = native.index("namespace {", pad_start)
         pad_renderer = native[pad_start:pad_end]
 
         self.assertIn("processAudioCommands();", callback)
