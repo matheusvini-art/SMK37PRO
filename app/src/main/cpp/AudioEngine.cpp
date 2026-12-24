@@ -742,11 +742,13 @@ bool AudioEngine::loadSoundFontFromBytes(const uint8_t* data, size_t size) {
 }
 
 int AudioEngine::getPresetCount() const {
+    AudioMutationGuard mutation(*const_cast<AudioEngine*>(this));
     std::lock_guard<std::mutex> lock(const_cast<std::mutex&>(mSynthMutex));
     return mTsf ? tsf_get_presetcount(mTsf) : 0;
 }
 
 std::string AudioEngine::getPresetName(int index) const {
+    AudioMutationGuard mutation(*const_cast<AudioEngine*>(this));
     std::lock_guard<std::mutex> lock(const_cast<std::mutex&>(mSynthMutex));
     if (!mTsf || index < 0 || index >= tsf_get_presetcount(mTsf)) {
         return "";
@@ -1357,7 +1359,6 @@ void AudioEngine::resetAftertouch() {
 }
 
 void AudioEngine::renderPadVoices(float* stereoOut, int32_t numFrames) {
-    std::lock_guard<std::mutex> lock(mPadMutex);
     for (auto& voice : mPadVoices) {
         if (!voice.active) continue;
         const WavSampleBuffer& sample = mPadSamples[voice.padIndex];
@@ -1683,9 +1684,21 @@ oboe::DataCallbackResult AudioEngine::onAudioReady(
     const int32_t totalSamples = numFrames * 2;
     std::memset(out, 0, static_cast<size_t>(totalSamples) * sizeof(float));
 
+    // The callback never waits for the control thread. A resource mutation
+    // requests a short pause; this block returns silence until it is complete.
+    if (mAudioMutationRequested.load(std::memory_order_acquire)) {
+        return oboe::DataCallbackResult::Continue;
+    }
+    mAudioCallbackActive.store(true, std::memory_order_release);
+    if (mAudioMutationRequested.load(std::memory_order_acquire)) {
+        mAudioCallbackActive.store(false, std::memory_order_release);
+        return oboe::DataCallbackResult::Continue;
+    }
+
+    processAudioCommands();
+
     // 1. Render each melodic instrument through its own synth and insert FX.
     {
-        std::lock_guard<std::mutex> lock(mSynthMutex);
         const int modulation = mModulationValue.load(std::memory_order_acquire);
         constexpr double twoPi = 6.28318530717958647692;
         constexpr double vibratoRateHz = 5.2;
@@ -1900,6 +1913,7 @@ oboe::DataCallbackResult AudioEngine::onAudioReady(
     // Tap the final digital mix (SoundFont + WAV pads + master level + effects), before it leaves Oboe.
     enqueueRecordingSamples(out, totalSamples);
 
+    mAudioCallbackActive.store(false, std::memory_order_release);
     return oboe::DataCallbackResult::Continue;
 }
 
