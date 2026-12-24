@@ -189,9 +189,12 @@ private:
     void processAmbientRelease() noexcept;
     void triggerPad(int padIndex, int velocity);
     void applyPadDrumProgramLocked(int channel);
+    void applyPadDrumProgramLocked(tsf* synth, int channel);
     void applyPerformanceLayerPresetsLocked();
     void closeLayerSynthsLocked();
     void rebuildLayerSynthsLocked();
+    void closePadSynthsLocked();
+    void rebuildPadSynthsLocked();
     void renderInsertEffects(LayerFxState& fx, float* stereo, int32_t numFrames);
     float effectiveLayerVolume(int layerIndex) const;
     void renderPadVoices(std::array<std::vector<float>, NUM_PADS>& padBuffers, int32_t numFrames);
@@ -214,8 +217,9 @@ private:
     std::atomic<bool> mAudioCallbackActive{false};
 
     std::mutex mSynthMutex; // Serializes control-thread SoundFont mutations/readers only.
-    tsf* mTsf = nullptr; // Shared SoundFont owner and percussion fallback instance.
+    tsf* mTsf = nullptr; // Shared SoundFont owner and fallback for unmapped pad-channel notes.
     std::array<tsf*, NUM_LAYERS> mLayerTsfs{}; // Independent playback state per melodic layer.
+    std::array<tsf*, NUM_PADS> mPadTsfs{}; // Independent percussion synth per pad for GM-backed kits.
     std::array<std::vector<float>, NUM_LAYERS> mLayerRenderBuffers;
     std::array<LayerFxState, NUM_LAYERS> mLayerFx;
     // One isolated render bus and insert-effects state per WAV pad.
