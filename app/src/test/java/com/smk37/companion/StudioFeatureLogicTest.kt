@@ -4,6 +4,7 @@ import com.smk37.companion.data.FaderCurve
 import com.smk37.companion.data.PedalAction
 import com.smk37.companion.data.StudioFeatureLogic
 import com.smk37.companion.data.StudioPreferences
+import com.smk37.companion.midi.MidiControlBinding
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -11,6 +12,26 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class StudioFeatureLogicTest {
+    @Test
+    fun assignableMidiBindingsIncludeSourcePortChannelAndPolyNote() {
+        assertTrue(
+            MidiControlBinding.channelAftertouch(0, 0) !=
+                MidiControlBinding.channelAftertouch(1, 0)
+        )
+        assertTrue(
+            MidiControlBinding.pitchBend(0, 2) !=
+                MidiControlBinding.pitchBend(0, 3)
+        )
+        assertTrue(
+            MidiControlBinding.polyAftertouch(0, 1, 60) !=
+                MidiControlBinding.polyAftertouch(0, 1, 61)
+        )
+        assertEquals("NOTE:2:3:64", MidiControlBinding.note(2, 3, 64))
+        assertEquals("AT:1:4", MidiControlBinding.channelAftertouch(1, 4))
+        assertEquals("PAT:1:4:67", MidiControlBinding.polyAftertouch(1, 4, 67))
+        assertEquals("PB:1:4", MidiControlBinding.pitchBend(1, 4))
+    }
+
     @Test
     fun preferencesNormalizeUnsafeOrUnknownValues() {
         val normalized = StudioPreferences(themeMode = "UNKNOWN", interfaceMode = "UNKNOWN", pedalCcNumber = 127, pedalAction = "UNKNOWN", velocitySensitivity = Float.NaN, velocityOffset = 99, tuningReferenceHz = Float.POSITIVE_INFINITY, faderCurves = listOf("UNKNOWN")).normalized()
