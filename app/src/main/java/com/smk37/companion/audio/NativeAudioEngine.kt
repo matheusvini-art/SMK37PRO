@@ -157,6 +157,9 @@ class NativeAudioEngine {
     fun controlChange(channel: Int, controller: Int, value: Int) =
         nativeControlChange(nativeHandle, channel, controller, value)
 
+    fun setPitchBend(value: Int) =
+        nativeSetPitchBend(nativeHandle, value.coerceIn(0, 16_383))
+
     fun allNotesOff() = nativeAllNotesOff(nativeHandle)
 
     /** Records the final digital engine mix (SoundFont + pad samples) directly from Oboe. */
@@ -217,6 +220,7 @@ class NativeAudioEngine {
     private external fun nativeNoteOn(handle: Long, channel: Int, note: Int, velocity: Int)
     private external fun nativeNoteOff(handle: Long, channel: Int, note: Int)
     private external fun nativeControlChange(handle: Long, channel: Int, controller: Int, value: Int)
+    private external fun nativeSetPitchBend(handle: Long, value: Int)
     private external fun nativeAllNotesOff(handle: Long)
     private external fun nativeStartRecording(handle: Long, path: String): Boolean
     private external fun nativeStopRecording(handle: Long): Boolean
