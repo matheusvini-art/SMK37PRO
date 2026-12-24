@@ -493,6 +493,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val current = _uiState.value
         if (current.presets.none { it.id == presetId }) return
         if (current.activePresetId != presetId) {
+            synchronized(presetHistoryLock) {
+                presetUndo.clear()
+                presetRedo.clear()
+                lastPresetHistoryAt = 0L
+                _uiState.update { it.copy(canUndoPreset = false, canRedoPreset = false) }
+            }
             stopAppArpeggiator(clearHeld = true)
             sequencerJob?.cancel()
             sequencerJob = null
