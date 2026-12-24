@@ -472,6 +472,40 @@ AudioEngine::AudioEngine() {
     }
 }
 
+AudioEngine::AudioMutationGuard::AudioMutationGuard(AudioEngine& engine)
+    : engine_(engine) {
+    engine_.beginAudioMutation();
+}
+
+AudioEngine::AudioMutationGuard::~AudioMutationGuard() {
+    engine_.endAudioMutation();
+}
+
+void AudioEngine::beginAudioMutation() {
+    // Only control threads enter this gate. The Oboe callback never waits:
+    // it observes the request, outputs silence for that block, and returns.
+    mAudioMutationMutex.lock();
+    mAudioMutationRequested.store(true, std::memory_order_release);
+    while (mAudioCallbackActive.load(std::memory_order_acquire)) {
+        std::this_thread::yield();
+    }
+}
+
+void AudioEngine::endAudioMutation() {
+    mAudioMutationRequested.store(false, std::memory_order_release);
+    mAudioMutationMutex.unlock();
+}
+
+bool AudioEngine::enqueueAudioCommand(const AudioCommand& command, bool emergencyOnFull) {
+    if (mAudioCommandQueue.tryPush(command)) return true;
+    mDroppedAudioCommands.fetch_add(1, std::memory_order_relaxed);
+    if (emergencyOnFull) {
+        // A lost Note Off must never leave a held synth/pad voice stuck.
+        mEmergencyAllNotesOff.store(true, std::memory_order_release);
+    }
+    return false;
+}
+
 AudioEngine::~AudioEngine() {
     stop();
     stopRecording();
