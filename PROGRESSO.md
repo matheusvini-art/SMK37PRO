@@ -369,3 +369,7 @@ Código adicionado:
 Validação:
 - A frente anterior de preferências passou nos contratos, testes unitários, lint, compilação Kotlin Release e compilação nativa C++ Release na execução 51507513403. Nenhum APK foi empacotado.
 - Esta frente requer nova execução completa de CI; ainda não deve ser marcada como concluída antes do resultado.
+
+
+## Ajuste de contrato de pitch — 24/12/2026
+A execução 51508469954 parou nos contratos porque a checagem antiga exigia que o pitch wheel voltasse literalmente a 8192 ao desconectar. Com afinação A4 configurável, o reset correto preserva a referência escolhida e só usa 8192 como centro de entrada do cálculo. O contrato foi atualizado para verificar esse comportamento mais novo. A compilação Android e a compilação C++ desta frente ainda não foram executadas, pois o contrato interrompeu o job.

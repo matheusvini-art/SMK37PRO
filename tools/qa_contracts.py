@@ -84,7 +84,7 @@ class Smk37SourceContracts(unittest.TestCase):
         native = (ROOT / "app/src/main/cpp/AudioEngine.cpp").read_text(encoding="utf-8")
         jni = (ROOT / "app/src/main/cpp/native-lib.cpp").read_text(encoding="utf-8")
         self.assertIn("audioEngine.setPitchBend(pitchBend)", vm)
-        self.assertIn("audioEngine.setPitchBend(8192)", vm)
+        self.assertIn("audioEngine.setPitchBend(StudioFeatureLogic.combinedPitchBend(8192", vm)
         self.assertIn("value.coerceIn(0, 16_383)", routing)
         self.assertIn("nativeSetPitchBend(nativeHandle, value.coerceIn(0, 16_383))", wrapper)
         self.assertIn("void setPitchBend(int value)", header)
