@@ -134,6 +134,92 @@ jobs:
           gradle --no-daemon --build-cache --configuration-cache \
             externalNativeBuildRelease --stacktrace
 
+  build-final-test-apk:
+    name: Gerar APK Release completo para teste físico
+    needs: verify
+    if: github.ref == 'refs/heads/smk37-professional-qa-20261223'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Exigir assinatura definitiva para o APK de teste final
+        shell: bash
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          [[ -n "$KEYSTORE_BASE64" && -n "$KEYSTORE_PASSWORD" && -n "$KEY_ALIAS" && -n "$KEY_PASSWORD" ]] || {
+            echo "::error::Configure KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS e KEY_PASSWORD nos GitHub Secrets. Não envie esses dados pelo chat."
+            exit 1
+          }
+
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install Android SDK, NDK and CMake
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          packages=()
+          [[ -d "$ANDROID_HOME/platforms/android-36" ]] || packages+=("platforms;android-36")
+          [[ -d "$ANDROID_HOME/build-tools/36.0.0" ]] || packages+=("build-tools;36.0.0")
+          [[ -d "$ANDROID_HOME/ndk/28.2.13676358" ]] || packages+=("ndk;28.2.13676358")
+          [[ -d "$ANDROID_HOME/cmake/3.22.1" ]] || packages+=("cmake;3.22.1")
+          if (( ${#packages[@]} )); then
+            yes | "$SDKMANAGER" --licenses || true
+            "$SDKMANAGER" "${packages[@]}"
+          fi
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+
+      - name: Build exactly one signed final Release APK
+        shell: bash
+        env:
+          SMK37_RELEASE_KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          SMK37_RELEASE_STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          SMK37_RELEASE_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          SMK37_RELEASE_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          cd "$GITHUB_WORKSPACE"
+          gradle --no-daemon --build-cache --configuration-cache assembleRelease --stacktrace
+          mapfile -t APK_FILES < <(find app/build/outputs/apk/release -maxdepth 1 -type f -name '*.apk' -print)
+          [[ "${#APK_FILES[@]}" -eq 1 ]] || {
+            echo "::error::Esperado exatamente um APK Release; encontrados: ${#APK_FILES[@]}."
+            exit 1
+          }
+          APK="${APK_FILES[0]}"
+          test -s "$APK"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" manifest debuggable "$APK" | grep -Fx "false"
+          "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 -v 4 "$APK"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "$APK"
+          mkdir -p dist/final
+          cp "$APK" dist/final/SMK37-Companion.apk
+          sha256sum dist/final/SMK37-Companion.apk | tee dist/final/SHA256SUMS.txt
+
+      - name: Disponibilizar APK assinado para homologação física
+        uses: actions/upload-artifact@v4
+        with:
+          name: SMK37-Companion-final-signed
+          path: |
+            dist/final/SMK37-Companion.apk
+            dist/final/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 30
+
   publish-final-apk:
     name: Publicar somente o APK final
     needs: verify
