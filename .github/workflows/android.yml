@@ -101,6 +101,8 @@ jobs:
           done
           test -s "$ROOT/tools/qa_contracts.py"
           test -s "$ROOT/tools/qa_mixer_contracts.py"
+          test -s "$ROOT/tools/qa_realtime_queue.cpp"
+          test -s "$ROOT/app/src/main/cpp/RealtimeCommandQueue.h"
           test -s "$ROOT/app/src/main/cpp/AudioEngine.cpp"
           test -s "$ROOT/app/src/main/java/com/smk37/companion/ui/MainViewModel.kt"
 
@@ -111,6 +113,10 @@ jobs:
           cd "$GITHUB_WORKSPACE"
           python3 tools/qa_contracts.py
           python3 tools/qa_mixer_contracts.py
+          g++ -std=c++17 -O2 -pthread -Wall -Wextra -Werror \
+            -I app/src/main/cpp tools/qa_realtime_queue.cpp \
+            -o "$RUNNER_TEMP/qa_realtime_queue"
+          "$RUNNER_TEMP/qa_realtime_queue"
 
       - name: Compile Kotlin, run unit tests and lint without packaging an APK
         shell: bash
