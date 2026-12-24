@@ -259,6 +259,43 @@ class Smk37SourceContracts(unittest.TestCase):
         self.assertIn("\n}\n\nprivate fun presetMatchesCategory(", synth)
 
 
+    def test_foreground_media_service_keeps_audio_session_available_in_background(self):
+        manifest = (ROOT / "app/src/main/AndroidManifest.xml").read_text(encoding="utf-8")
+        service = read("audio/AudioPlaybackService.kt")
+        focus = read("audio/InstrumentAudioFocus.kt")
+        main = (ROOT / "app/src/main/java/com/smk37/companion/MainActivity.kt").read_text(encoding="utf-8")
+        studio = (ROOT / "app/src/main/java/com/smk37/companion/StudioRecorderActivity.kt").read_text(encoding="utf-8")
+        self.assertIn("FOREGROUND_SERVICE_MEDIA_PLAYBACK", manifest)
+        self.assertIn('android:foregroundServiceType="mediaPlayback"', manifest)
+        self.assertIn("startForeground(NOTIFICATION_ID", service)
+        self.assertIn("PARTIAL_WAKE_LOCK", service)
+        self.assertIn("startForegroundService(intent)", focus)
+        self.assertNotIn("instrumentAudioFocus.abandon()", main)
+        self.assertNotIn("instrumentAudioFocus.abandon()", studio)
+
+    def test_live_audio_route_is_available_from_persistent_header(self):
+        top = read("ui/components/TopConnectionBar.kt")
+        focus = read("audio/InstrumentAudioFocus.kt")
+        main = (ROOT / "app/src/main/java/com/smk37/companion/MainActivity.kt").read_text(encoding="utf-8")
+        self.assertIn("SAÍDA DE ÁUDIO", top)
+        self.assertIn("onSelectAudioRoute", top)
+        self.assertIn("onTestAudioOutput", top)
+        self.assertIn("audioRouteStatus", top)
+        self.assertIn("audioOutputRoutes = audioOutputRoutes", main)
+        self.assertIn("engine.getOutputDeviceId()", focus)
+        self.assertIn("Bluetooth A2DP", focus)
+        self.assertIn("pode ter atraso", focus)
+
+    def test_release_candidate_includes_32_bit_arm_and_r8_version_increment(self):
+        gradle = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
+        self.assertIn('abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86_64")', gradle)
+        self.assertIn('versionCode = 49', gradle)
+        self.assertIn('versionName = "4.1.9"', gradle)
+        self.assertIn("isDebuggable = false", gradle)
+        self.assertIn("isMinifyEnabled = true", gradle)
+        cpp = (ROOT / "app/src/main/cpp/AudioEngine.cpp").read_text(encoding="utf-8")
+        self.assertIn("#define LOGW(", cpp)
+
 if __name__ == "__main__":
     result = unittest.main(verbosity=2, exit=False)
     raise SystemExit(0 if result.result.wasSuccessful() else 1)

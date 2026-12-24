@@ -136,6 +136,24 @@ class LayerMixerContracts(unittest.TestCase):
         self.assertIn("MAX_SOUNDFONT_BYTES", native)
         self.assertIn("nativeLoadSoundFontPath(nativeHandle, tempFile.absolutePath)", native)
 
+    def test_midi_control_fixes_and_soundfont_stream_load_are_wired(self):
+        vm = source("ui/MainViewModel.kt")
+        native = source("audio/NativeAudioEngine.kt")
+        cpp = (ROOT / "app/src/main/cpp/AudioEngine.cpp").read_text(encoding="utf-8")
+        header = (ROOT / "app/src/main/cpp/AudioEngine.h").read_text(encoding="utf-8")
+        jni = (ROOT / "app/src/main/cpp/native-lib.cpp").read_text(encoding="utf-8")
+        self.assertIn("event.controller == 64", vm)
+        self.assertIn("audioEngine.controlChange(event.channel, 64, event.value)", vm)
+        self.assertIn("audioEngine.controlChange(event.channel, 11, event.pressure)", vm)
+        self.assertIn("audioEngine.setPitchBend(event.value)", vm)
+        self.assertIn("nativeSetPitchBend", native)
+        self.assertIn("nativeSetPitchBend", jni)
+        self.assertIn("void setPitchBend(int value14)", header)
+        self.assertIn("tsf_channel_set_pitchwheel(synth, 0, pitchWheel)", cpp)
+        self.assertIn("tsf_channel_set_pitchrange(synth, 0, 2.0f)", cpp)
+        self.assertIn("loadSoundFontStreamed(context, input)", native)
+        self.assertIn("nativeLoadSoundFontPath(nativeHandle, tempFile.absolutePath)", native)
+
     def test_per_pad_insert_fx_are_saved_and_processed_on_isolated_buses(self):
         model = source("data/PresetModels.kt")
         vm = source("ui/MainViewModel.kt")
