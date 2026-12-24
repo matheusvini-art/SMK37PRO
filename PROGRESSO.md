@@ -87,3 +87,145 @@ Consulte as execuções atuais:
 ## Limite da entrega
 
 Compilação verde não comprova o layout nos aparelhos nem o funcionamento elétrico do controlador. Testes físicos continuam obrigatórios. Sem os segredos `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS` e `KEY_PASSWORD`, o APK/AAB Release não tem assinatura permanente e não está pronto para Play Store.
+
+
+---
+
+# Auditoria de entrega profissional — checkpoint 23/12/2026
+
+> Esta seção é o estado atual da branch `smk37-professional-qa-20261223`. Onde este registro divergir de notas antigas acima, este checkpoint é o mais recente. **Nenhum APK foi gerado ou publicado nesta etapa.**
+
+## Base e isolamento
+
+- Repositório: `matheusvini-art/SMK37PRO`.
+- Base de trabalho: branch `main`, commit inicial `abede302f0e0c2cfb166f7479616bbe449b2fae6`.
+- Branch de trabalho: `smk37-professional-qa-20261223`.
+- Versão encontrada no código da base: Android `4.1.8`, `versionCode 48`, pacote `com.smk37.companion`.
+- A branch foi criada sem alterar a `main`. Presets, migrações e dados existentes não foram apagados ou regravados.
+- Inventário da árvore Git: 186 entradas, árvore recursiva não truncada.
+
+## Inventário do que já existe no repositório
+
+| Área | Arquivos/elementos encontrados | Situação inicial observada |
+|---|---|---|
+| Android | Kotlin, Jetpack Compose, Material 3, Activity principal e Recorder Activity | Aplicativo e navegação já estruturados |
+| Áudio nativo | `AudioEngine.cpp/.h`, `native-lib.cpp`, `WavLoader.cpp/.h`, Oboe, TinySoundFont | Motor nativo e renderização em camadas; requer auditoria RT |
+| MIDI | `MidiController.kt`, deduplicador, protocolo RGB | Parser já identifica Note On/Off, CC, Program Change, channel/poly aftertouch e pitch bend |
+| Estado/presets | `PresetDataStore.kt`, `PresetModels.kt`, migração de camadas, catálogo de timbres | Persistência e migração existentes; preservar compatibilidade |
+| Performance | `MainViewModel.kt`, processador de notas, catálogo de camadas | Oito camadas, macros/controles e sequenciador parcial presentes |
+| Mixer/FX | Mixer de oito camadas, FX por camada e master | Inserções por camada estão no código; qualidade/isolamento ainda precisa de testes de áudio |
+| Pads/RGB | Grade 4×4, catálogo de kits, samples WAV, protocolo e tela RGB | 16 pads e três kits de 16 WAVs encontrados; resposta física ainda não comprovada |
+| Gravação | Recorder Activity, CameraVideoRecorder, StudioMediaMuxer, gravação WAV nativa | Gravação de áudio e vídeo parcial; MIDI multifaixa não comprovado |
+| Diagnóstico | DiagnosticsSection e relatório de diagnóstico | Ferramentas de teste internas encontradas |
+| Interface | StageScreen, RgbControlScreen, WorkspaceNavigation e componentes | Layout adaptativo previsto; validação visual real pendente |
+| Testes | `Smk37BehaviorTest.kt`, `qa_contracts.py`, `qa_mixer_contracts.py`, `qa_windows_parity.py` | Contratos e testes existentes; devem ser executados na branch atual |
+| Documentação | README, licenças, política de privacidade, checklist Play Store e checklist físico | Base documental existente; parte dela está desatualizada ou lista pendências |
+
+### Inventário de recursos comprovados por leitura do código (não equivale a teste físico)
+
+- 8 camadas independentes, com volume, pan, mute/solo, programa e oitava.
+- 4 faders físicos com destinos configuráveis e bancos 1–4 / 5–8.
+- Efeitos insert por camada e bus master.
+- Grade virtual 4×4 e protocolo de 16 pads, kits WAV e modos de reprodução.
+- MIDI Learn para faders e K1–K8, mensagens de diagnóstico e registro de eventos.
+- Seleção de saída de áudio, tentativa de rota USB e recuperação do stream Oboe.
+- Sequenciador, arpejador e ferramentas de performance no ViewModel.
+- Backup/persistência de presets, favoritos, configurações de pads e controladores.
+- Gravação de áudio digital e fluxo de câmera/vídeo.
+
+## Bloqueios identificados na primeira auditoria técnica
+
+1. **Sustain CC64:** o parser recebe CC, e o C++ encaminha CC ao TinySoundFont; porém o fluxo atual do `MainViewModel` consome controles não mapeados apenas para status visual. O evento CC64 não é encaminhado ao motor no fluxo padrão. Portanto, sustain ainda não está demonstrado como funcional.
+2. **Pitch bend:** o parser recebe pitch bend e o ViewModel o registra/permite aprender como controle, mas `NativeAudioEngine.kt` e a API JNI não expõem um comando específico de pitch bend. O pitch do motor é atualmente ajustado pelo LFO de modulação no callback, não pelo valor real do pitch wheel.
+3. **Aftertouch:** channel/poly aftertouch são recebidos e podem ser atribuídos a controles; não há API nativa explícita para expressão de aftertouch. Integração sonora ainda não implementada/comprovada.
+4. **Callback de áudio:** `AudioEngine::onAudioReady` adquire `mSynthMutex`; o render dos pads também adquire `mPadMutex`. Isso contradiz o objetivo de callback livre de mutex. Não alterar/remover esses locks sem introduzir uma arquitetura segura de comandos/estado, pois o código atual também altera e libera objetos TSF e samples fora do callback.
+5. **Allocations/IO no callback:** o callback não apresenta leitura direta de arquivos no trecho auditado; a gravação usa ring buffer e writer separado. A ausência completa de alocação no caminho de áudio ainda precisa ser verificada com instrumentação e revisão de todos os helpers.
+6. **Tela ligada/serviço em primeiro plano:** não foi encontrado `FLAG_KEEP_SCREEN_ON`, wake lock ou serviço foreground de áudio na Activity/Manifest auditados.
+7. **Reconexão e outros apps:** há callback de dispositivos e recuperação USB no código. O stream tenta modo Exclusive antes do Shared; impacto em outros apps e recuperação contínua precisam ser testados em aparelho real.
+8. **ABI:** `app/build.gradle.kts` inclui atualmente `arm64-v8a` e `x86_64`; `armeabi-v7a` não está incluída.
+9. **Release:** `release.isDebuggable = false`, R8/minify e shrinkResources já estão configurados. Isso é configuração encontrada, não validação de APK Release.
+10. **SoundFont/memória:** o SoundFont empacotado ocupa aproximadamente 32,3 MB. O motor cria instâncias de sintetizador por camada; medir memória e concorrência de carregamento antes de alterar a estratégia.
+11. **ViewModel:** `MainViewModel.kt` possui 2.777 linhas (aprox. 136 KB). Precisa ser dividido por responsabilidades sem perder contratos de estado ou persistência.
+12. **Licença do SoundFont:** o arquivo incluído permite explicitamente uso privado/comercial da obra, mas declara incerteza sobre a origem/direitos de algumas amostras internas. Como o requisito é uso comercial sem risco de origem incerta, a inclusão atual não pode ser aprovada automaticamente para a Play Store. Nenhum asset foi removido nesta etapa.
+
+## Correção do fluxo GitHub Actions já aplicada nesta branch
+
+O workflow `.github/workflows/android.yml` foi substituído por um fluxo de duas fases:
+
+- `verify`: executa contratos, testes unitários, lint, compilação Kotlin e compilação nativa Release sem empacotar APK.
+- `publish-final-apk`: só inicia por acionamento manual explícito, após `verify` passar, apenas na `main`, com confirmação física e os quatro secrets de assinatura presentes.
+- A fase final executa somente `assembleRelease`, exige exatamente um APK, verifica `debuggable=false`, alinhamento 16 KiB e assinatura com `apksigner`, e publica um arquivo `SMK37-Companion.apk`.
+- Foram removidos do workflow novo: geração/upload de APK debug, AAB e artefatos intermediários de APK.
+- O workflow foi commitado na branch em `3c8dc1c4f3b7c3387fba6c6df68f8cd026197b77`.
+- A execução automatizada da branch ainda precisa ser observada. Não declarar build verde antes do resultado do GitHub Actions.
+- Nenhum release foi criado. Não acionar `publish_release=true` até a conclusão de todos os requisitos e validações.
+
+## Matriz inicial dos 50 recursos solicitados
+
+Legenda: **Encontrado parcialmente** = há elementos de código relacionados, mas falta comprovar o fluxo completo; **Pendente de auditoria** = não foi comprovado na primeira leitura; **Bloqueado** = há falha ou limitação técnica identificada. Nenhuma linha abaixo representa teste físico aprovado.
+
+| # | Recurso | Estado inicial |
+|---:|---|---|
+| 1 | Músicas com tom, BPM, timbres, pads, efeitos e partes | Pendente de auditoria integrada |
+| 2 | Troca de timbre sem cortar notas | Bloqueado: troca de preset chama note-off-all |
+| 3 | Volume equilibrado entre timbres | Encontrado parcialmente: mixer por camada; loudness matching não comprovado |
+| 4 | Cifra inserida pelo usuário e timbre por parte | Pendente de auditoria |
+| 5 | Metrônomo e bases por música | Pendente de auditoria |
+| 6 | Modo show com bloqueio de toques | Pendente de auditoria |
+| 7 | Repertório com próxima música | Pendente de auditoria |
+| 8 | Transposição com um toque | Encontrado parcialmente: oitava global existe; transposição cromática não comprovada |
+| 9 | Knob/fader mostrando função e valor | Encontrado parcialmente: MIDI Learn e status; feedback persistente a validar |
+| 10 | Editor visual de split e camadas | Encontrado parcialmente: camadas; zonas split não comprovadas |
+| 11 | Modos simples e avançado | Pendente de auditoria |
+| 12 | Temas claro, escuro e palco | Pendente de auditoria |
+| 13 | Busca, favoritos e pré-escuta de timbres | Encontrado parcialmente: categorias/favoritos; busca e pré-escuta a validar |
+| 14 | Tutorial no próprio teclado | Pendente de auditoria |
+| 15 | Abrir onde parou | Encontrado parcialmente: preset ativo é persistido |
+| 16 | Calibração de teclas e pads | Pendente de auditoria |
+| 17 | Pad contínuo no tom da música | Encontrado parcialmente: kit de ambiência/hold; sincronização tonal não comprovada |
+| 18 | Pacotes de som offline | Encontrado parcialmente: SF2 e kits WAV locais |
+| 19 | Acordes com um dedo e escala assistida | Encontrado parcialmente: processador de performance; cobertura a validar |
+| 20 | Looper no BPM | Encontrado parcialmente: pads loop e sequenciador; looper sincronizado a validar |
+| 21 | Modo aprender | Pendente de auditoria (MIDI Learn não equivale a modo didático) |
+| 22 | Reconhecimento de acordes | Pendente de auditoria |
+| 23 | Treino de ritmo | Pendente de auditoria |
+| 24 | Perfil por versão de firmware | Pendente de auditoria; protocolo documenta alvo SMK-37 Pro v15 |
+| 25 | Presets versionados e backup automático | Encontrado parcialmente: persistência/migração; versionamento e backup automático não comprovados |
+| 26 | Simulador MIDI e testes de áudio | Encontrado parcialmente: log MIDI e tom de teste; simulador completo não comprovado |
+| 27 | Redução de carga antes de falhar | Pendente de auditoria |
+| 28 | Relatório de diagnóstico com um toque | Encontrado parcialmente: construtor de relatório existe |
+| 29 | Compartilhar por arquivo ou QR code | Pendente de auditoria |
+| 30 | Gravação em MIDI, áudio e vídeo | Encontrado parcialmente: áudio e vídeo; gravação/exportação MIDI não comprovada |
+| 31 | Checagem antes do show | Pendente de auditoria dentro do app; há checklist documental |
+| 32 | Orientação para “Não perturbe” | Pendente de auditoria |
+| 33 | Alerta e economia de bateria | Pendente de auditoria |
+| 34 | Proteção contra saltos de volume | Encontrado parcialmente: limites e limiter; proteção de transições a validar |
+| 35 | Desfazer e refazer | Pendente de auditoria |
+| 36 | Comparação A/B | Pendente de auditoria |
+| 37 | Macros nos knobs | Encontrado parcialmente: mapeamento K1–K8; macros compostas não comprovadas |
+| 38 | Curvas dos faders | Pendente de auditoria |
+| 39 | Transição gradual entre cenas | Pendente de auditoria |
+| 40 | Pedal configurável | Pendente de auditoria |
+| 41 | Arpejador visual | Encontrado parcialmente: rotina de arpejo; interface visual sincronizada a validar |
+| 42 | Captura da última ideia em MIDI | Pendente de auditoria |
+| 43 | Sampler pelo microfone | Pendente de auditoria; permissão de câmera existe, microfone não comprovado |
+| 44 | Tocar junto, repetindo e desacelerando áudio | Pendente de auditoria |
+| 45 | Afinação de referência ajustável | Pendente de auditoria |
+| 46 | Modo canhoto e tela personalizável | Pendente de auditoria |
+| 47 | Segundo aparelho mostrando repertório | Pendente de auditoria |
+| 48 | Exportação em faixas e MIDI | Pendente de auditoria |
+| 49 | Ajuda offline | Pendente de auditoria |
+| 50 | Novidades e backup antes de atualizar | Pendente de auditoria |
+
+## Próximas etapas obrigatórias — sem APK
+
+1. Observar o resultado do workflow `verify` nesta branch e corrigir qualquer falha.
+2. Concluir auditoria de MIDI e implementar/testar um recurso de cada vez: primeiro CC64, depois pitch bend, depois aftertouch.
+3. Projetar e testar uma arquitetura de áudio RT sem mutex no callback e sem corridas com troca de SoundFont, samples, gravação ou MIDI.
+4. Resolver, por etapas verificáveis, tela ligada/serviço foreground, reconexão USB, compatibilidade de áudio compartilhado, ABI `armeabi-v7a`, memória e divisão do ViewModel.
+5. Auditar a origem/licença de todos os sons e dependências; pedir decisão ao responsável se um asset existente não puder ser comprovado para uso comercial.
+6. Verificar os 50 recursos por código, teste automatizado e teste físico, sem marcar como concluído só por existir uma tela.
+7. Executar o checklist físico no teclado real, telefone e tablet. A confirmação deve corresponder a testes realmente feitos.
+8. Gerar APK Release somente após todas as etapas anteriores passarem e assinatura permanente estar configurada.
+
+**Regra de continuidade:** preservar presets/dados existentes e não publicar APK, AAB, artefato de demonstração ou pacote parcial durante esta execução.
