@@ -44,7 +44,7 @@ object StudioFeaturePack50 {
     // 10
     fun resolveSplitLayer(note:Int,splitPoint:Int,lowerLayer:Int,upperLayer:Int):Int=if(note.coerceIn(0,127)<splitPoint.coerceIn(0,127))lowerLayer.coerceIn(0,7) else upperLayer.coerceIn(0,7)
     // 11
-    fun visibleControlGroups(simpleMode:Boolean,groups:List<String>):List<String>=if(!simpleMode)groups else groups.filter{it in setOf("PLAY","SOUNDS","PADS","MIXER","CONNECTION")}
+    fun visibleControlGroups(simpleMode:Boolean,groups:List<String>):List<String> =if(!simpleMode)groups else groups.filter{it in setOf("PLAY","SOUNDS","PADS","MIXER","CONNECTION")}
     // 12
     fun normalizeTheme(theme:String):String=theme.uppercase().takeIf{it in setOf("STAGE","DARK","LIGHT")}?:"STAGE"
     // 13
@@ -56,7 +56,7 @@ object StudioFeaturePack50 {
     // 16
     fun validMidiNote(note:Int,channel:Int):Boolean=note in 0..127&&channel in 0..15
     // 17
-    fun sustainNotes(noteOffs:Set<Int>,pedalDown:Boolean):Set<Int>=if(pedalDown)noteOffs.toSet() else emptySet()
+    fun sustainNotes(noteOffs:Set<Int>,pedalDown:Boolean):Set<Int> =if(pedalDown)noteOffs.toSet() else emptySet()
     // 18
     fun pitchBendSemitones(value14:Int,range:Float=2f):Float{val r=range.takeIf{it.isFinite()}?.coerceIn(1f,12f)?:2f;return((value14.coerceIn(0,16383)-8192)/8192f)*r}
     // 19
@@ -92,7 +92,7 @@ object StudioFeaturePack50 {
     // 34
     fun energySaverEnabled(percent:Int?,userEnabled:Boolean):Boolean=userEnabled||(percent!=null&&percent in 0..15)
     // 35
-    fun pushUndo(history:List<Snapshot>,snapshot:Snapshot,limit:Int=30):List<Snapshot>=(history+snapshot).takeLast(limit.coerceIn(1,100))
+    fun pushUndo(history:List<Snapshot>,snapshot:Snapshot,limit:Int=30):List<Snapshot> =(history+snapshot).takeLast(limit.coerceIn(1,100))
     // 36
     fun selectAbSnapshot(useB:Boolean,a:Snapshot,b:Snapshot):Snapshot=if(useB)b else a
     // 37
@@ -106,7 +106,7 @@ object StudioFeaturePack50 {
     // 41
     fun padEffects(padIndex:Int,effects:List<LayerFxPreset>):LayerFxPreset?=effects.getOrNull(padIndex.coerceIn(0,15))?.normalized()
     // 42
-    fun boundedMidiCapture(events:List<Midi>,maxEvents:Int=100_000):List<Midi>=events.takeLast(maxEvents.coerceIn(1,100_000)).toList()
+    fun boundedMidiCapture(events:List<Midi>,maxEvents:Int=100_000):List<Midi> =events.takeLast(maxEvents.coerceIn(1,100_000)).toList()
     // 43
     fun normalizePcm(samples:FloatArray,targetPeak:Float=0.92f):FloatArray{val peak=samples.maxOfOrNull{abs(it)}?:0f;if(peak<=0.000001f)return samples.copyOf();val target=targetPeak.takeIf{it.isFinite()}?.coerceIn(0.1f,1f)?:0.92f;val gain=target/peak;return FloatArray(samples.size){(samples[it]*gain).coerceIn(-1f,1f)}}
     // 44
@@ -114,7 +114,7 @@ object StudioFeaturePack50 {
     // 45
     fun tuningOffsetSemitones(referenceHz:Float):Float{val hz=referenceHz.takeIf{it.isFinite()}?.coerceIn(420f,460f)?:440f;return(12.0*(ln(hz.toDouble()/440.0)/ln(2.0))).toFloat()}
     // 46
-    fun leftHandOrder(items:List<String>,leftHanded:Boolean):List<String>=if(leftHanded)items.reversed() else items.toList()
+    fun leftHandOrder(items:List<String>,leftHanded:Boolean):List<String> =if(leftHanded)items.reversed() else items.toList()
     // 47
     fun remoteSetlist(session:String,revision:Long,ids:List<String>):RemoteSetlist=RemoteSetlist(session.take(64),revision.coerceAtLeast(0L),ids.distinct().take(500))
     // 48
