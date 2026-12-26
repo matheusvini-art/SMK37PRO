@@ -84,7 +84,7 @@ object StudioFeaturePack50 {
     // 30
     fun validateBackup(backup:Backup,supportedSchema:Int):Boolean=backup.schema in 1..supportedSchema&&createBackup(backup.schema,backup.payload).sha256==backup.sha256
     // 31
-    fun pendingShowChecks(required:Set<String>,checked:Set<String>):Set<String>=required-checked
+    fun pendingShowChecks(required:Set<String>,checked:Set<String>):Set<String> =required-checked
     // 32
     fun doNotDisturbGuide():List<String> = listOf("Abra Configurações do Android","Entre em Notificações ou Modos e Rotinas","Ative Não perturbe durante a apresentação","Permita chamadas e alertas importantes","Desative Não perturbe ao terminar")
     // 33
