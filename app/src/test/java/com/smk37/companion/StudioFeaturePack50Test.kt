@@ -1,0 +1,63 @@
+package com.smk37.companion
+
+import com.smk37.companion.data.LayerFxPreset
+import com.smk37.companion.data.StudioFeaturePack50
+import org.junit.Assert.*
+import org.junit.Test
+
+class StudioFeaturePack50Test {
+ @Test fun allFiftyOperationsHaveDeterministicContracts() {
+  val song=StudioFeaturePack50.normalizeSong(StudioFeaturePack50.Song(""," ",bpm=999,transpose=40))
+  assertEquals("Música sem título",song.title);assertEquals(300,song.bpm);assertEquals(24,song.transpose)
+  assertEquals(setOf(60),StudioFeaturePack50.preserveHeldNotes(setOf(60,61),setOf(60)))
+  assertEquals(listOf(0.5f,0.5f),StudioFeaturePack50.balanceLayerGains(listOf(1f,1f)))
+  assertEquals(listOf("C","Am"),StudioFeaturePack50.parseChordSheet("C  Am"))
+  assertEquals(500_000_000L,StudioFeaturePack50.metronomeIntervalNanos(120))
+  assertFalse(StudioFeaturePack50.showModeAllowsAction(true,"DELETE"))
+  assertEquals(0,StudioFeaturePack50.nextSongIndex(3,4,1))
+  assertEquals(72,StudioFeaturePack50.transposeNote(60,12))
+  assertNotNull(StudioFeaturePack50.normalizeControl(StudioFeaturePack50.Control(0,0,7,"CC")))
+  assertEquals(2,StudioFeaturePack50.resolveSplitLayer(40,60,2,3))
+  assertEquals(listOf("PLAY"),StudioFeaturePack50.visibleControlGroups(true,listOf("PLAY","ADVANCED")))
+  assertEquals("STAGE",StudioFeaturePack50.normalizeTheme("unknown"))
+  assertEquals(2,StudioFeaturePack50.nextTutorialStep(1,3))
+  assertEquals(64,StudioFeaturePack50.calibrateVelocity(64,1f,0))
+  assertEquals(100,StudioFeaturePack50.learningAccuracy(listOf(60,62),listOf(60,62)))
+  assertTrue(StudioFeaturePack50.validMidiNote(60,0))
+  assertTrue(StudioFeaturePack50.sustainNotes(setOf(60),true).contains(60))
+  assertEquals(2f,StudioFeaturePack50.pitchBendSemitones(16383),0.001f)
+  assertEquals(1f,StudioFeaturePack50.normalizeAftertouch(127),0.001f)
+  val midi=StudioFeaturePack50.Midi(0x90,60,100,1000)
+  assertTrue(StudioFeaturePack50.isMidiDuplicate(midi,midi))
+  assertEquals(2L,StudioFeaturePack50.midiLatencyMillis(0,2_000_000))
+  assertEquals("C",StudioFeaturePack50.recognizeChord(listOf(60,64,67)))
+  assertEquals(100,StudioFeaturePack50.assessRhythm(listOf(0,500,1000),120)!!.accuracy)
+  assertEquals("SMK37_V15",StudioFeaturePack50.firmwareProfile("firmware 15"))
+  assertEquals("NORMAL",StudioFeaturePack50.audioLoadTier(20,0))
+  assertEquals(60,StudioFeaturePack50.voiceBudget(60,20,0))
+  assertEquals("USB",StudioFeaturePack50.selectAudioRoute(StudioFeaturePack50.AudioRoute("USB",setOf("USB"),null)))
+  assertEquals("PHONE",StudioFeaturePack50.recoveryRoute(setOf("PHONE"),"PHONE"))
+  val backup=StudioFeaturePack50.createBackup(1,byteArrayOf(1,2,3));assertTrue(StudioFeaturePack50.validateBackup(backup,1))
+  assertEquals(setOf("pads"),StudioFeaturePack50.pendingShowChecks(setOf("pads","midi"),setOf("midi")))
+  assertTrue(StudioFeaturePack50.doNotDisturbGuide().isNotEmpty())
+  assertEquals("Bateria baixa",StudioFeaturePack50.batteryWarning(20,false))
+  assertTrue(StudioFeaturePack50.energySaverEnabled(10,false))
+  assertEquals(1,StudioFeaturePack50.pushUndo(emptyList(),StudioFeaturePack50.Snapshot(emptyMap()),2).size)
+  val a=StudioFeaturePack50.Snapshot(mapOf("x" to 1f));val b=StudioFeaturePack50.Snapshot(mapOf("x" to 2f))
+  assertEquals(b,StudioFeaturePack50.selectAbSnapshot(true,a,b))
+  assertEquals(1f,StudioFeaturePack50.applyFaderCurve(127,"S_CURVE"),0.001f)
+  assertEquals(4,StudioFeaturePack50.faderIndex(2,1))
+  assertEquals(5f,StudioFeaturePack50.interpolateScene(0f,10f,0.5f),0.001f)
+  assertEquals("SUSTAIN",StudioFeaturePack50.pedalDestination("unknown"))
+  assertEquals(LayerFxPreset(),StudioFeaturePack50.padEffects(0,listOf(LayerFxPreset())))
+  assertEquals(1,StudioFeaturePack50.boundedMidiCapture(listOf(midi),1).size)
+  assertEquals(0.92f,StudioFeaturePack50.normalizePcm(floatArrayOf(0.5f))[0],0.001f)
+  assertEquals(1f,StudioFeaturePack50.normalizeLoop(0,1000,1f)!!.speed,0.001f)
+  assertEquals(0f,StudioFeaturePack50.tuningOffsetSemitones(440f),0.001f)
+  assertEquals(listOf("b","a"),StudioFeaturePack50.leftHandOrder(listOf("a","b"),true))
+  assertEquals(listOf("a"),StudioFeaturePack50.remoteSetlist("s",1,listOf("a","a")).songIds)
+  assertEquals(8,StudioFeaturePack50.stemExportPlan(8,48000,2).size)
+  assertEquals(1,StudioFeaturePack50.searchOfflineHelp("midi",mapOf("MIDI" to "Learn")).size)
+  assertFalse(StudioFeaturePack50.mayApplyUpdate(1,2,false));assertTrue(StudioFeaturePack50.mayApplyUpdate(1,2,true))
+ }
+}
