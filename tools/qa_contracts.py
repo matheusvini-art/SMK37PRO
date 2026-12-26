@@ -18,7 +18,7 @@ class Smk37SourceContracts(unittest.TestCase):
         model = read("data/PresetModels.kt")
         rgb = read("midi/Smk37RgbProtocol.kt")
         self.assertIn("return List(16)", model)
-        self.assertRegex(rgb, r"const val PAD_COUNT\s*=\s*16")
+        self.assertRegex(rgb, r"const val PAD_COUNT\\s*=\\s*16")
         self.assertIn("require(padIndex in 0 until PAD_COUNT)", rgb)
 
     def test_eight_performance_layers_and_both_fader_banks(self):
@@ -27,12 +27,12 @@ class Smk37SourceContracts(unittest.TestCase):
         catalog = read("data/PerformanceLayerCatalog.kt")
         self.assertRegex(
             model,
-            r"layerPrograms:\s*List<Int>\s*=\s*listOf\(-1,\s*89,\s*4,\s*33,\s*48,\s*52,\s*19,\s*90\)",
+            r"layerPrograms:\\s*List<Int>\\s*=\\s*listOf\\(-1,\\s*89,\\s*4,\\s*33,\\s*48,\\s*52,\\s*19,\\s*90\\)",
         )
         self.assertIn("LAYER_COUNT = 8", catalog)
         self.assertRegex(
             model,
-            r"layerVolumes:\s*List<Float>\s*=\s*listOf\(0\.85f,\s*0f,\s*0f,\s*0f,\s*0f,\s*0f,\s*0f,\s*0f\)",
+            r"layerVolumes:\\s*List<Float>\\s*=\\s*listOf\\(0\\.85f,\\s*0f,\\s*0f,\\s*0f,\\s*0f,\\s*0f,\\s*0f,\\s*0f\\)",
         )
         self.assertIn("fun setFaderLayerTarget", vm)
         self.assertIn("fun setFaderLayerBank", vm)
@@ -157,7 +157,7 @@ class Smk37SourceContracts(unittest.TestCase):
             self.assertIn(section, stage)
         for section in ("Áudio", "MIDI", "Dados"):
             self.assertIn(section, stage)
-        self.assertIn("RGB(\"RGB\"", navigation)
+        self.assertIn("RGB(\\"RGB\\"", navigation)
         self.assertIn("fun WorkspaceNavigationBar(", navigation)
         self.assertIn("fun WorkspaceNavigationRail(", navigation)
         self.assertIn('shortLabel: String', navigation)
@@ -235,7 +235,6 @@ class Smk37SourceContracts(unittest.TestCase):
         self.assertIn("maxWidth", stage)
         self.assertIn("maxHeight", stage)
 
-
     def test_studio_redesign_replaces_legacy_dashboard_layout(self):
         stage = read("ui/StageScreen.kt")
         top_bar = read("ui/components/TopConnectionBar.kt")
@@ -253,11 +252,10 @@ class Smk37SourceContracts(unittest.TestCase):
         navigation = read("ui/WorkspaceNavigation.kt")
         synth = read("ui/components/SynthSection.kt")
         self.assertIn("import androidx.compose.ui.text.font.FontWeight", rgb)
-        self.assertIn("\n}\n\n@Composable\nprivate fun RgbHardwarePreview(", rgb)
+        self.assertIn("\\n}\\n\\n@Composable\\nprivate fun RgbHardwarePreview(", rgb)
         self.assertIn("import androidx.compose.ui.unit.sp", navigation)
         self.assertIn("letterSpacing = 1.2.sp", navigation)
-        self.assertIn("\n}\n\nprivate fun presetMatchesCategory(", synth)
-
+        self.assertIn("\\n}\\n\\nprivate fun presetMatchesCategory(", synth)
 
     def test_foreground_media_service_keeps_audio_session_available_in_background(self):
         manifest = (ROOT / "app/src/main/AndroidManifest.xml").read_text(encoding="utf-8")
@@ -286,15 +284,16 @@ class Smk37SourceContracts(unittest.TestCase):
         self.assertIn("Bluetooth A2DP", focus)
         self.assertIn("pode ter atraso", focus)
 
-    def test_release_candidate_includes_32_bit_arm_and_r8_version_increment(self):
+    def test_mobile_android_abis_and_release_version(self):
         gradle = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
-        self.assertIn('abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86_64")', gradle)
+        self.assertIn('abiFilters += listOf("arm64-v8a", "x86_64")', gradle)
         self.assertIn('versionCode = 49', gradle)
         self.assertIn('versionName = "4.1.9"', gradle)
         self.assertIn("isDebuggable = false", gradle)
         self.assertIn("isMinifyEnabled = true", gradle)
         cpp = (ROOT / "app/src/main/cpp/AudioEngine.cpp").read_text(encoding="utf-8")
         self.assertIn("#define LOGW(", cpp)
+
 
 if __name__ == "__main__":
     result = unittest.main(verbosity=2, exit=False)
