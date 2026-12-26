@@ -143,9 +143,8 @@ jobs:
     name: Gerar APK de teste instalável (assinatura automática)
     needs: verify
     if: >-
-      github.event_name == 'workflow_dispatch' &&
-      inputs.build_test_apk == true &&
-      github.ref == 'refs/heads/smk37-professional-qa-20261223'
+      github.ref == 'refs/heads/smk37-professional-qa-20261223' &&
+      (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.build_test_apk == true))
     runs-on: ubuntu-latest
     permissions:
       contents: read
