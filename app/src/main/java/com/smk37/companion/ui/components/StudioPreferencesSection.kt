@@ -136,6 +136,12 @@ fun StudioPreferencesSection(
                 Text("AJUDA OFFLINE", color = PureWhite, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 Text("Sem áudio: confira a rota de saída e reinicie o motor de áudio. Sem MIDI: reconecte o USB e confirme se o dispositivo aparece no diagnóstico. Sem LED: teste a comunicação MIDI e verifique o perfil do controlador. Exporte um backup antes de importar ou atualizar presets.", color = SoftGray, fontSize = 11.sp)
             }
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("PREPARAR O ANDROID PARA O SHOW", color = PureWhite, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                Text("O modo Não perturbe pode reduzir interrupções de notificações durante a apresentação. A ativação é sempre manual e fica sob seu controle.", color = SoftGray, fontSize = 11.sp)
+                Text("1. Abra as Configurações rápidas do Android deslizando do topo da tela.\\n2. Toque em Não perturbe. Se não aparecer, edite os botões das Configurações rápidas.\\n3. Confira exceções para chamadas ou alarmes importantes.\\n4. Desative Não perturbe ao terminar o show.", color = PureWhite, fontSize = 12.sp)
+                Text("A disponibilidade e os nomes das opções variam conforme a versão do Android e o fabricante. Este guia não altera notificações nem permissões automaticamente.", color = SoftGray, fontSize = 10.sp)
+            }
         }
     }
 }
